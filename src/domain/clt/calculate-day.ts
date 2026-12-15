@@ -13,8 +13,16 @@ import type {
 } from './types';
 
 export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
-  const { shiftDate, timeZone, schedule, punches, adjustments = [], isHoliday = false } = input;
-  const resolved = resolveDaySchedule(shiftDate, schedule, isHoliday);
+  const {
+    shiftDate,
+    timeZone,
+    schedule,
+    punches,
+    adjustments = [],
+    isHoliday = false,
+    isVacation = false,
+  } = input;
+  const resolved = resolveDaySchedule(shiftDate, schedule, isHoliday || isVacation);
 
   const dayAdjustments = adjustments.filter((a) => a.shiftDate === shiftDate);
 
@@ -85,6 +93,39 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     } else if (p.event.geofenceStatus === 'NO_LOCATION') {
       addFlag('GEOFENCE_NO_LOCATION');
     }
+  }
+
+  // Caso dia de ferias (VACATION): nao gera falta nem hora extra comum; se houver batida, emite flag critica PUNCH_DURING_VACATION
+  if (isVacation) {
+    const workedDuringVacation = pairing.pairs.reduce((acc, p) => acc + p.durationMinutes, 0);
+    if (pairing.shiftPunches.length > 0) {
+      addFlag('PUNCH_DURING_VACATION');
+    }
+    if (pairing.unpairedPunchIds.length > 0) {
+      addFlag('INCOMPLETE_PUNCHES');
+    }
+    return {
+      shiftDate,
+      status: 'VACATION',
+      pairs: pairing.pairs,
+      unpairedPunchIds: pairing.unpairedPunchIds,
+      disregardedPunchIds,
+      includedAdjustmentIds,
+      excusedMinutes: 0,
+      workedClockMinutes: workedDuringVacation,
+      nightClockMinutes: 0,
+      nightExtensionMinutes: 0,
+      nightReductionMinutes: 0,
+      totalComputedMinutes: workedDuringVacation,
+      expectedMinutes: 0,
+      overtimeMinutes: 0,
+      deficitMinutes: 0,
+      breakTakenMinutes: 0,
+      maxBreakMinutes: 0,
+      intrajornadaDeficitMinutes: 0,
+      toleranceApplied: false,
+      flags,
+    };
   }
 
   // Caso sem batidas efetivas no turno

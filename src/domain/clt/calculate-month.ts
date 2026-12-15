@@ -15,6 +15,7 @@ export interface CalculateMonthInput {
   timeZone: string;
   schedule: WorkSchedule;
   holidays: string[];     // YYYY-MM-DD[]
+  vacationDates?: string[]; // YYYY-MM-DD[]
   punches: PunchEvent[];
   adjustments?: ApprovedAdjustment[];
 }
@@ -59,6 +60,7 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
     timeZone,
     schedule,
     holidays,
+    vacationDates = [],
     punches,
     adjustments = [],
   } = input;
@@ -70,6 +72,7 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
   }
 
   const holidaySet = new Set(holidays);
+  const vacationSet = new Set(vacationDates);
   const days: DailyCalculationResult[] = [];
 
   const totals: MonthlyTotals = {
@@ -97,6 +100,7 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
       punches,
       adjustments,
       isHoliday: holidaySet.has(shiftDate),
+      isVacation: vacationSet.has(shiftDate),
     });
 
     days.push(dayResult);

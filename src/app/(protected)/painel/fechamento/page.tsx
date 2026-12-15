@@ -60,6 +60,7 @@ export default async function FechamentoPage({ searchParams }: FechamentoPagePro
         rows={dashboard.rows}
         holidays={dashboard.holidays}
         companies={dashboard.companies}
+        branches={dashboard.branches}
       />
     </div>
   );

@@ -129,6 +129,26 @@ isOneToOne: false
       referencedColumns: ["id","organization_id"]
     }
                   ]
+                },"fiscal_export_logs": {
+                  Row: {
+                    "company_id": string,"export_type": string,"exported_at": string,"exported_by_user_id": string,"file_sha256": string,"id": string,"organization_id": string,"period_end": string,"period_start": string,"record_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"export_type": string,"exported_at"?: string,"exported_by_user_id": string,"file_sha256": string,"id"?: string,"organization_id": string,"period_end": string,"period_start": string,"record_count": number
+                  }
+                  Update: {
+                    "company_id"?: string,"export_type"?: string,"exported_at"?: string,"exported_by_user_id"?: string,"file_sha256"?: string,"id"?: string,"organization_id"?: string,"period_end"?: string,"period_start"?: string,"record_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fiscal_export_logs_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
                 },"holidays": {
                   Row: {
                     "branch_id": string | null,"created_at": string,"holiday_date": string,"id": string,"name": string,"organization_id": string
@@ -169,6 +189,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "monthly_timesheets_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"on_call_shifts": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"ends_at": string,"id": string,"note": string | null,"organization_id": string,"starts_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"created_by_user_id": string,"employee_id": string,"ends_at": string,"id"?: string,"note"?: string | null,"organization_id": string,"starts_at": string,"status"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by_user_id"?: string,"employee_id"?: string,"ends_at"?: string,"id"?: string,"note"?: string | null,"organization_id"?: string,"starts_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "on_call_shifts_employee_company_org_fk"
       columns: ["employee_id","company_id","organization_id"]
 isOneToOne: false
       referencedRelation: "employees"
@@ -313,6 +353,26 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
+                },"vacation_requests": {
+                  Row: {
+                    "abono_pecuniario_days": number,"abono_requires_employer_consent": boolean,"acquisition_end": string,"acquisition_start": string,"company_id": string,"concession_limit": string,"days_count": number,"employee_id": string,"end_date": string,"entitled_days": number,"id": string,"organization_id": string,"requested_at": string,"requested_by_user_id": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by_user_id": string | null,"start_date": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abono_pecuniario_days"?: number,"abono_requires_employer_consent"?: boolean,"acquisition_end": string,"acquisition_start": string,"company_id": string,"concession_limit": string,"days_count": number,"employee_id": string,"end_date": string,"entitled_days"?: number,"id"?: string,"organization_id": string,"requested_at"?: string,"requested_by_user_id": string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"start_date": string,"status"?: string
+                  }
+                  Update: {
+                    "abono_pecuniario_days"?: number,"abono_requires_employer_consent"?: boolean,"acquisition_end"?: string,"acquisition_start"?: string,"company_id"?: string,"concession_limit"?: string,"days_count"?: number,"employee_id"?: string,"end_date"?: string,"entitled_days"?: number,"id"?: string,"organization_id"?: string,"requested_at"?: string,"requested_by_user_id"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"start_date"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vacation_requests_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
                 },"work_schedules": {
                   Row: {
                     "active": boolean,"break_minutes": number,"config": NonNullable<Json>,"created_at": string,"daily_expected_minutes": number,"entry_time": string | null,"exit_time": string | null,"id": string,"name": string,"organization_id": string,"schedule_type": string,"tolerance_daily_minutes": number,"tolerance_per_punch_minutes": number
@@ -342,6 +402,9 @@ isOneToOne: false
             "cancel_punch_adjustment":
 { Args: { "p_adjustment_id": string }; Returns: Json
                            },
+"cancel_vacation_request":
+{ Args: { "p_vacation_id": string }; Returns: Json
+                           },
 "claim_employee_invitation":
 { Args: { "p_cpf": string,"p_token": string }; Returns: Json
                            },
@@ -366,6 +429,9 @@ isOneToOne: false
 "is_org_member":
 { Args: { "p_org_id": string }; Returns: boolean
                            },
+"is_rest_or_holiday_for_employee":
+{ Args: { "p_check_date": string,"p_employee_id": string }; Returns: boolean
+                           },
 "is_valid_cnpj":
 { Args: { "p_cnpj": string }; Returns: boolean
                            },
@@ -381,8 +447,14 @@ isOneToOne: false
 "request_punch_adjustment":
 { Args: { "p_absence_category"?: string,"p_adjustment_type": string,"p_employee_id"?: string,"p_excused_minutes"?: number,"p_organization_id"?: string,"p_reason": string,"p_requested_punch_type"?: string,"p_requested_punched_at"?: string,"p_shift_date": string,"p_target_punch_id"?: string }; Returns: Json
                            },
+"request_vacation":
+{ Args: { "p_abono_pecuniario_days"?: number,"p_acquisition_end": string,"p_acquisition_start": string,"p_employee_id"?: string,"p_end_date": string,"p_entitled_days"?: number,"p_organization_id"?: string,"p_start_date": string }; Returns: Json
+                           },
 "review_punch_adjustment":
 { Args: { "p_adjustment_id": string,"p_decision": string,"p_review_note"?: string }; Returns: Json
+                           },
+"review_vacation_request":
+{ Args: { "p_decision": string,"p_review_note"?: string,"p_vacation_id": string }; Returns: Json
                            },
 "sign_monthly_timesheet":
 { Args: { "p_cpf_confirmation": string,"p_ip_address"?: unknown,"p_timesheet_id": string,"p_user_agent"?: string }; Returns: Json

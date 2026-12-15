@@ -75,6 +75,7 @@ export interface CalculateDayInput {
   punches: PunchEvent[];
   adjustments?: ApprovedAdjustment[];
   isHoliday?: boolean;
+  isVacation?: boolean;
 }
 
 export interface PunchPair {
@@ -92,9 +93,17 @@ export type CalculationFlag =
   | 'EXCESSIVE_PAIR_DURATION'
   | 'GEOFENCE_OUT_OF_RANGE'
   | 'GEOFENCE_NO_LOCATION'
-  | 'HAS_ADJUSTMENTS';
+  | 'HAS_ADJUSTMENTS'
+  | 'PUNCH_DURING_VACATION'
+  | 'INTERJORNADA_VIOLATION';
 
-export type DailyStatus = 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF' | 'EXCUSED';
+export type DailyStatus =
+  | 'OK'
+  | 'INCOMPLETE_PUNCHES'
+  | 'ABSENT'
+  | 'DAY_OFF'
+  | 'EXCUSED'
+  | 'VACATION';
 
 export interface DailyCalculationResult {
   shiftDate: string;

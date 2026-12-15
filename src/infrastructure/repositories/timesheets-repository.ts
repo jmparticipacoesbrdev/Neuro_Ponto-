@@ -133,7 +133,7 @@ export async function buildEmployeeMonthClosure(
   const endWindow = new Date(`${periodEnd}T23:59:59Z`);
   endWindow.setUTCDate(endWindow.getUTCDate() + 2);
 
-  const [punchesRes, adjRes, holidaysRes, bankRes] = await Promise.all([
+  const [punchesRes, adjRes, holidaysRes, bankRes, vacRes] = await Promise.all([
     supabase
       .from('time_punches')
       .select('*')
@@ -159,7 +159,26 @@ export async function buildEmployeeMonthClosure(
       .select('*')
       .eq('employee_id', employeeId)
       .order('created_at', { ascending: true }),
+    supabase
+      .from('vacation_requests')
+      .select('start_date, end_date')
+      .eq('employee_id', employeeId)
+      .eq('status', 'APPROVED')
+      .lte('start_date', periodEnd)
+      .gte('end_date', periodStart),
   ]);
+
+  const vacationDates: string[] = [];
+  for (const vr of vacRes.data ?? []) {
+    const start = new Date(`${vr.start_date}T00:00:00Z`);
+    const end = new Date(`${vr.end_date}T00:00:00Z`);
+    for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+      const iso = d.toISOString().slice(0, 10);
+      if (iso >= periodStart && iso <= periodEnd) {
+        vacationDates.push(iso);
+      }
+    }
+  }
 
   const punches: PunchEvent[] = (punchesRes.data ?? []).map((p) => ({
     id: p.id,
@@ -196,6 +215,7 @@ export async function buildEmployeeMonthClosure(
     timeZone: branch.timezone,
     schedule: parseSchedule(sched),
     holidays,
+    vacationDates,
     punches,
     adjustments: approvedAdjustments,
   });
@@ -291,7 +311,7 @@ export interface ClosingEmployeeRowDTO {
 export async function getClosingDashboard(organizationId: string, referenceMonth: string) {
   const supabase = await createSupabaseServerClient();
 
-  const [employeesRes, timesheetsRes, holidaysRes, companiesRes] = await Promise.all([
+  const [employeesRes, timesheetsRes, holidaysRes, companiesRes, branchesRes] = await Promise.all([
     supabase
       .from('employees')
       .select('id, full_name, cpf, companies!inner(id, trade_name, time_bank_policy), branches!inner(name)')
@@ -314,6 +334,12 @@ export async function getClosingDashboard(organizationId: string, referenceMonth
       .eq('organization_id', organizationId)
       .eq('active', true)
       .order('trade_name', { ascending: true }),
+    supabase
+      .from('branches')
+      .select('id, name')
+      .eq('organization_id', organizationId)
+      .eq('active', true)
+      .order('name', { ascending: true }),
   ]);
 
   const tsByEmp = new Map((timesheetsRes.data ?? []).map((t) => [t.employee_id, t]));
@@ -386,6 +412,10 @@ export async function getClosingDashboard(organizationId: string, referenceMonth
       tradeName: c.trade_name,
       cnpj: c.cnpj.trim(),
       timeBankPolicy: c.time_bank_policy as TimeBankPolicy,
+    })),
+    branches: (branchesRes.data ?? []).map((b) => ({
+      id: b.id,
+      name: b.name,
     })),
   };
 }

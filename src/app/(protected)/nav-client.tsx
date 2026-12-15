@@ -80,6 +80,16 @@ export function NavClient({
             >
               Espelho
             </Link>
+            <Link
+              href="/ferias"
+              className={`rounded-md px-3 py-1.5 font-medium transition ${
+                pathname.startsWith('/ferias')
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Ferias
+            </Link>
             {canOpenPanel && (
               <>
                 <Link
@@ -102,6 +112,16 @@ export function NavClient({
                 >
                   Ajustes
                 </Link>
+                <Link
+                  href="/painel/ferias-sobreaviso"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/ferias-sobreaviso')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Ferias/Sobreaviso
+                </Link>
               </>
             )}
             {canOpenDirectory && (
@@ -115,6 +135,16 @@ export function NavClient({
                   }`}
                 >
                   Fechamento
+                </Link>
+                <Link
+                  href="/painel/fiscal"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/fiscal')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Fiscal (AFD/AEJ)
                 </Link>
                 <Link
                   href="/painel/cadastros"

@@ -27,6 +27,12 @@ interface HolidayItem {
   id: string;
   holidayDate: string;
   name: string;
+  branchId: string | null;
+}
+
+interface BranchOption {
+  id: string;
+  name: string;
 }
 
 interface CompanyPolicyItem {
@@ -41,6 +47,7 @@ interface FechamentoClientProps {
   rows: ClosingRow[];
   holidays: HolidayItem[];
   companies: CompanyPolicyItem[];
+  branches: BranchOption[];
 }
 
 export function FechamentoClient({
@@ -48,12 +55,14 @@ export function FechamentoClient({
   rows,
   holidays,
   companies,
+  branches,
 }: FechamentoClientProps) {
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [holidayDate, setHolidayDate] = useState(`${referenceMonth}-25`);
   const [holidayName, setHolidayName] = useState('');
+  const [holidayBranchId, setHolidayBranchId] = useState('');
 
   async function handleCloseTimesheet(employeeId: string, fullName: string) {
     setBusyKey(employeeId);
@@ -107,7 +116,11 @@ export function FechamentoClient({
       const res = await fetch('/api/admin/holidays', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ holidayDate, name: holidayName }),
+        body: JSON.stringify({
+          holidayDate,
+          name: holidayName,
+          branchId: holidayBranchId || null,
+        }),
       });
       const payload = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
@@ -282,9 +295,11 @@ export function FechamentoClient({
           </ul>
         </section>
 
-        {/* Calendario de Feriados */}
+        {/* Calendario de Feriados (Nacional / Estadual / Municipal por Filial) */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Calendario de Feriados</h2>
+          <h2 className="text-base font-semibold text-slate-900">
+            Calendario de Feriados (Nacional / Filial)
+          </h2>
           <form onSubmit={handleAddHoliday} className="mt-3 flex flex-wrap gap-2">
             <input
               type="date"
@@ -296,11 +311,23 @@ export function FechamentoClient({
             <input
               type="text"
               required
-              placeholder="Nome do feriado (ex: Natal)"
+              placeholder="Nome do feriado"
               value={holidayName}
               onChange={(e) => setHolidayName(e.target.value)}
               className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
             />
+            <select
+              value={holidayBranchId}
+              onChange={(e) => setHolidayBranchId(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="">Todas as filiais (Nacional)</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  Filial: {b.name}
+                </option>
+              ))}
+            </select>
             <button
               type="submit"
               disabled={busyKey === 'holiday'}
@@ -314,24 +341,32 @@ export function FechamentoClient({
             {holidays.length === 0 ? (
               <li className="py-3 text-xs text-slate-500">Nenhum feriado cadastrado.</li>
             ) : (
-              holidays.map((h) => (
-                <li key={h.id} className="flex items-center justify-between py-2">
-                  <div>
-                    <span className="font-mono text-xs font-semibold text-slate-700">
-                      {h.holidayDate}
-                    </span>
-                    <span className="ml-2 text-slate-800">{h.name}</span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busyKey === h.id}
-                    onClick={() => void handleDeleteHoliday(h.id)}
-                    className="text-xs text-rose-600 hover:underline"
-                  >
-                    Remover
-                  </button>
-                </li>
-              ))
+              holidays.map((h) => {
+                const branchLabel = h.branchId
+                  ? branches.find((b) => b.id === h.branchId)?.name ?? 'Filial'
+                  : 'Nacional';
+                return (
+                  <li key={h.id} className="flex items-center justify-between py-2">
+                    <div>
+                      <span className="font-mono text-xs font-semibold text-slate-700">
+                        {h.holidayDate}
+                      </span>
+                      <span className="ml-2 text-slate-800">{h.name}</span>
+                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                        {branchLabel}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyKey === h.id}
+                      onClick={() => void handleDeleteHoliday(h.id)}
+                      className="text-xs text-rose-600 hover:underline"
+                    >
+                      Remover
+                    </button>
+                  </li>
+                );
+              })
             )}
           </ul>
         </section>

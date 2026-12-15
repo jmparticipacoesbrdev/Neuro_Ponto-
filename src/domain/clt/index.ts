@@ -19,6 +19,22 @@ export {
   type TimeBankLedgerEntry,
   type TimeBankPolicy,
 } from './time-bank';
+export {
+  calculateOnCallStandby,
+  type CalculateOnCallInput,
+  type CalculateOnCallResult,
+  type OnCallShiftWindow,
+  type WorkedInterval,
+} from './on-call';
+export {
+  computeEntitledVacationDays,
+  computeVacationCycles,
+  validateVacationRequest,
+  type ExistingVacationPeriod,
+  type VacationCycle,
+  type ValidateVacationInput,
+  type ValidateVacationResult,
+} from './vacations';
 export type {
   AbsenceCategory,
   ApprovedAdjustment,
