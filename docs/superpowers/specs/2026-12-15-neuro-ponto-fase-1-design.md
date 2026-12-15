@@ -42,8 +42,9 @@ Repositório único Next.js + Supabase com fronteiras rígidas:
 │   │   └── 0003_time_punches_nsr_and_rpcs.sql
 │   └── seed.ts                        # Cria usuários via auth.admin.createUser() + dados demo
 ├── src/
-│   ├── domain/                        # 100% PURO — 0 imports de Next, React, Supabase ou infra
+│   ├── domain/                        # 100% PURO (server-only) — 0 imports de Next, React, Supabase ou infra
 │   │   ├── clt/
+│   │   │   ├── index.ts               # Entrypoint server-only
 │   │   │   ├── types.ts
 │   │   │   ├── timezone.ts
 │   │   │   ├── pairing.ts
@@ -53,17 +54,19 @@ Repositório único Next.js + Supabase com fronteiras rígidas:
 │   │   │   ├── night-shift.ts
 │   │   │   └── calculate-day.ts
 │   │   ├── punch/
-│   │   │   └── integrity-hash.ts      # SHA-256 compatível 1:1 com Postgres
+│   │   │   └── integrity-hash.ts      # SHA-256 compatível 1:1 com Postgres (server-only)
 │   │   └── validators/
 │   │       ├── cpf.ts
 │   │       └── cnpj.ts
+│   ├── lib/
+│   │   └── formatters.ts              # Formatadores puramente visuais (CPF/CNPJ/data na UI)
 │   ├── infrastructure/
 │   │   ├── supabase/
 │   │   │   ├── client.ts              # Browser client (@supabase/ssr)
-│   │   │   ├── server.ts              # Server client (@supabase/ssr)
+│   │   │   ├── server.ts              # Server client (@supabase/ssr, server-only)
 │   │   │   ├── middleware.ts          # Refresh de sessão
 │   │   │   └── database.types.ts      # Gerado via `supabase gen types typescript --local`
-│   │   └── repositories/
+│   │   └── repositories/              # Repositórios server-only
 │   │       ├── employee-repository.ts
 │   │       └── punch-repository.ts
 │   └── app/
@@ -77,15 +80,18 @@ Repositório único Next.js + Supabase com fronteiras rígidas:
 │       └── api/
 │           └── punches/route.ts       # POST fino (Zod + RPC com JWT do usuário)
 └── tests/
+    ├── mocks/server-only.ts           # Mock vazio para permitir Vitest fora do runtime Next
     ├── domain/                        # Testes unitários TDD (Vitest, TZ=UTC)
     └── integration/                   # Testes reais contra Supabase local (Vitest, TZ=UTC)
 ```
 
-### 2.1 Travas Automáticas de Fronteira e Fuso
-- **ESLint (`no-restricted-imports`)** aplicado a `src/domain/**` proibindo qualquer import de:
-  - `next`, `next/*`, `react`, `react-*`, `@supabase/*`
-  - `../infrastructure/*`, `../../infrastructure/*`, `@/infrastructure/*`
-  - `../app/*`, `../../app/*`, `@/app/*`
+### 2.1 Travas Automáticas de Fronteira, Server-Only e Fuso
+- **Execução exclusiva no servidor (Node + Postgres — zero regras de negócio no bundle do navegador):**
+  - `import 'server-only'` nos entrypoints de domínio (`src/domain/clt/index.ts`, `src/domain/clt/calculate-day.ts`, `src/domain/punch/integrity-hash.ts`) e na camada server (`src/infrastructure/supabase/server.ts`, `src/infrastructure/repositories/**`), garantindo que o build do Next.js falhe imediatamente se qualquer componente `'use client'` tentar importar regras de negócio (com mock vazio para `'server-only'` configurado no `vitest.config.ts`).
+  - Formatadores puramente visuais para UI (ex.: máscara de CPF/CNPJ e data/hora no comprovante) ficam isolados em `src/lib/formatters.ts`, mantendo os componentes `'use client'` sem qualquer dependência de `src/domain/**`.
+- **ESLint (`no-restricted-imports`):**
+  - Em `src/domain/**`: proíbe qualquer import de `next`, `next/*`, `react`, `react-*`, `@supabase/*`, `../infrastructure/*`, `../../infrastructure/*`, `@/infrastructure/*`, `../app/*`, `../../app/*`, `@/app/*` (permitindo apenas `'server-only'` como trava de build).
+  - Em componentes client (`src/app/**/*-client.tsx`, `src/components/client/**`): proíbe imports de `@/domain/*`, `**/domain/*`, `@/infrastructure/supabase/server` e `@/infrastructure/repositories/*`.
 - **Timezone determinístico nos testes:** todos os scripts de teste no `package.json` fixam `TZ=UTC`:
   - `"test": "TZ=UTC vitest run"`
   - `"test:watch": "TZ=UTC vitest"`
