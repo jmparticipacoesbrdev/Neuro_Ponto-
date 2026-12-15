@@ -1,0 +1,373 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "branches": {
+                  Row: {
+                    "active": boolean,"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"timezone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"company_id": string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name": string,"organization_id": string,"timezone"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"company_id"?: string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name"?: string,"organization_id"?: string,"timezone"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "branches_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"companies": {
+                  Row: {
+                    "active": boolean,"cnpj": string,"created_at": string,"id": string,"legal_name": string,"organization_id": string,"trade_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"cnpj": string,"created_at"?: string,"id"?: string,"legal_name": string,"organization_id": string,"trade_name": string
+                  }
+                  Update: {
+                    "active"?: boolean,"cnpj"?: string,"created_at"?: string,"id"?: string,"legal_name"?: string,"organization_id"?: string,"trade_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "companies_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"company_nsr_counters": {
+                  Row: {
+                    "company_id": string,"last_nsr": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"last_nsr"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"last_nsr"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "company_nsr_counters_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: true
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"employees": {
+                  Row: {
+                    "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at"?: string,"full_name": string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id": string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id": string
+                  }
+                  Update: {
+                    "active"?: boolean,"admission_date"?: string,"branch_id"?: string,"company_id"?: string,"cpf"?: string,"created_at"?: string,"full_name"?: string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id"?: string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employees_branch_company_org_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "employees_schedule_org_fk"
+      columns: ["work_schedule_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "work_schedules"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"organization_members": {
+                  Row: {
+                    "active": boolean,"created_at": string,"id": string,"organization_id": string,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"organization_id": string,"role": string,"user_id": string
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"organization_id"?: string,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_members_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "active": boolean,"created_at": string,"id": string,"name": string,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"name": string,"slug": string
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"id"?: string,"name"?: string,"slug"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"punch_rejected_attempts": {
+                  Row: {
+                    "accuracy_meters": number | null,"attempted_at": string,"branch_id": string,"company_id": string,"distance_meters": number | null,"effective_distance_meters": number | null,"employee_id": string,"geofence_radius_meters": number,"id": string,"latitude": number | null,"longitude": number | null,"organization_id": string,"reason": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_meters"?: number | null,"attempted_at"?: string,"branch_id": string,"company_id": string,"distance_meters"?: number | null,"effective_distance_meters"?: number | null,"employee_id": string,"geofence_radius_meters": number,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"organization_id": string,"reason": string,"source": string
+                  }
+                  Update: {
+                    "accuracy_meters"?: number | null,"attempted_at"?: string,"branch_id"?: string,"company_id"?: string,"distance_meters"?: number | null,"effective_distance_meters"?: number | null,"employee_id"?: string,"geofence_radius_meters"?: number,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"organization_id"?: string,"reason"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "punch_rejected_branch_company_org_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "punch_rejected_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"time_punches": {
+                  Row: {
+                    "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_meters"?: number | null,"branch_id": string,"client_recorded_at"?: string | null,"company_id": string,"created_at"?: string,"distance_meters"?: number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id"?: string,"idempotency_key": string,"integrity_hash": string,"latitude"?: number | null,"longitude"?: number | null,"nsr": number,"organization_id": string,"punch_type"?: string | null,"punched_at"?: string,"source": string
+                  }
+                  Update: {
+                    "accuracy_meters"?: number | null,"branch_id"?: string,"client_recorded_at"?: string | null,"company_id"?: string,"created_at"?: string,"distance_meters"?: number | null,"employee_id"?: string,"geofence_mode_applied"?: string,"geofence_status"?: string,"id"?: string,"idempotency_key"?: string,"integrity_hash"?: string,"latitude"?: number | null,"longitude"?: number | null,"nsr"?: number,"organization_id"?: string,"punch_type"?: string | null,"punched_at"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "time_punches_branch_company_org_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "time_punches_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"work_schedules": {
+                  Row: {
+                    "active": boolean,"break_minutes": number,"config": NonNullable<Json>,"created_at": string,"daily_expected_minutes": number,"entry_time": string | null,"exit_time": string | null,"id": string,"name": string,"organization_id": string,"schedule_type": string,"tolerance_daily_minutes": number,"tolerance_per_punch_minutes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"break_minutes"?: number,"config"?: NonNullable<Json>,"created_at"?: string,"daily_expected_minutes": number,"entry_time"?: string | null,"exit_time"?: string | null,"id"?: string,"name": string,"organization_id": string,"schedule_type": string,"tolerance_daily_minutes"?: number,"tolerance_per_punch_minutes"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"break_minutes"?: number,"config"?: NonNullable<Json>,"created_at"?: string,"daily_expected_minutes"?: number,"entry_time"?: string | null,"exit_time"?: string | null,"id"?: string,"name"?: string,"organization_id"?: string,"schedule_type"?: string,"tolerance_daily_minutes"?: number,"tolerance_per_punch_minutes"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_schedules_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "compute_punch_integrity_hash":
+{ Args: { "p_company_id": string,"p_employee_cpf": string,"p_employee_id": string,"p_geofence_status": string,"p_nsr": number,"p_organization_id": string,"p_punch_type": string,"p_punched_at": string }; Returns: string
+                           },
+"has_org_role":
+{ Args: { "p_org_id": string,"p_roles": (string)[] }; Returns: boolean
+                           },
+"haversine_distance_meters":
+{ Args: { "p_lat1": number,"p_lat2": number,"p_lon1": number,"p_lon2": number }; Returns: number
+                           },
+"is_org_member":
+{ Args: { "p_org_id": string }; Returns: boolean
+                           },
+"is_valid_cnpj":
+{ Args: { "p_cnpj": string }; Returns: boolean
+                           },
+"is_valid_cpf":
+{ Args: { "p_cpf": string }; Returns: boolean
+                           },
+"log_rejected_punch_attempt":
+{ Args: { "p_accuracy_meters"?: number,"p_employee_id"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_source": string }; Returns: string
+                           },
+"register_punch":
+{ Args: { "p_accuracy_meters"?: number,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            
+          }
+        }
+} as const

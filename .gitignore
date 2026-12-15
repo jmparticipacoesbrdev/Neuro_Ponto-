@@ -1,0 +1,26 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+
+# Testing
+/coverage
+
+# Env
+.env
+.env*.local
+!.env.example
+
+# Supabase local temp
+/supabase/.temp
+/supabase/.branches
+
+# Debug / OS
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

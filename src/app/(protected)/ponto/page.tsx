@@ -1,0 +1,68 @@
+import { getSelfEmployeeDashboard } from '@/infrastructure/repositories/punch-repository';
+import { getSessionContext } from '@/infrastructure/repositories/session-context';
+import { PontoClient } from './ponto-client';
+
+export default async function PontoPage() {
+  const session = await getSessionContext();
+  const activeOrg = session?.activeOrg;
+
+  if (!session || !activeOrg) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        Nenhuma organizacao ativa vinculada a este usuario.
+      </div>
+    );
+  }
+
+  const dashboard = await getSelfEmployeeDashboard(
+    activeOrg.organizationId,
+    session.userId,
+  );
+
+  if (!dashboard.profile) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
+        <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador nao vinculado</h1>
+        <p className="mt-1">
+          Seu usuario possui acesso administrativo ({activeOrg.role}), mas nao possui um vinculo
+          ativo na tabela de colaboradores para registrar ponto proprio.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <PontoClient
+      organizationId={activeOrg.organizationId}
+      profile={{
+        employeeId: dashboard.profile.employeeId,
+        fullName: dashboard.profile.fullName,
+        cpf: dashboard.profile.cpf,
+        companyLegalName: dashboard.profile.companyLegalName,
+        companyCnpj: dashboard.profile.companyCnpj,
+        branchName: dashboard.profile.branchName,
+        branchTimezone: dashboard.profile.branchTimezone,
+        effectiveGeofenceMode: dashboard.profile.effectiveGeofenceMode,
+        geofenceRadiusMeters: dashboard.profile.geofenceRadiusMeters,
+        scheduleName: dashboard.profile.scheduleName,
+      }}
+      todayDate={dashboard.todayDate}
+      initialPunches={dashboard.todayPunches}
+      todaySummary={
+        dashboard.todayCalculation
+          ? {
+              status: dashboard.todayCalculation.status,
+              workedClockMinutes: dashboard.todayCalculation.workedClockMinutes,
+              expectedMinutes: dashboard.todayCalculation.expectedMinutes,
+              nightClockMinutes: dashboard.todayCalculation.nightClockMinutes,
+              nightReductionMinutes: dashboard.todayCalculation.nightReductionMinutes,
+              overtimeMinutes: dashboard.todayCalculation.overtimeMinutes,
+              deficitMinutes: dashboard.todayCalculation.deficitMinutes,
+              breakTakenMinutes: dashboard.todayCalculation.breakTakenMinutes,
+              flags: dashboard.todayCalculation.flags,
+            }
+          : null
+      }
+    />
+  );
+}
