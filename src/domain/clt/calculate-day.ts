@@ -9,13 +9,55 @@ import type {
   CalculationFlag,
   DailyCalculationResult,
   DailyStatus,
+  PunchEvent,
 } from './types';
 
 export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
-  const { shiftDate, timeZone, schedule, punches } = input;
+  const { shiftDate, timeZone, schedule, punches, adjustments = [] } = input;
   const resolved = resolveDaySchedule(shiftDate, schedule);
+
+  const dayAdjustments = adjustments.filter((a) => a.shiftDate === shiftDate);
+
+  // 1. Aplicar ajustes aprovados de desconsideracao e inclusao sem mutar o array original
+  const disregardTargets = new Set<string>();
+  const includedAdjustmentIds: string[] = [];
+  const virtualPunches: PunchEvent[] = [];
+  let hasFullExcuse = false;
+  let partialExcuseBudget = 0;
+
+  for (const adj of dayAdjustments) {
+    if (adj.adjustmentType === 'DISREGARD_PUNCH') {
+      disregardTargets.add(adj.targetPunchId);
+    } else if (adj.adjustmentType === 'INCLUDE_PUNCH') {
+      includedAdjustmentIds.push(adj.id);
+      virtualPunches.push({
+        id: `adj:${adj.id}`,
+        punchedAtUtc: adj.requestedPunchedAtUtc,
+        punchType: adj.requestedPunchType,
+        geofenceStatus: 'NOT_REQUIRED',
+      });
+    } else if (adj.adjustmentType === 'EXCUSED_ABSENCE') {
+      if (adj.excusedMinutes === null) {
+        hasFullExcuse = true;
+      } else {
+        partialExcuseBudget += adj.excusedMinutes;
+      }
+    }
+  }
+
+  const disregardedPunchIds: string[] = [];
+  const effectivePunches: PunchEvent[] = [];
+  for (const p of punches) {
+    if (disregardTargets.has(p.id)) {
+      disregardedPunchIds.push(p.id);
+    } else {
+      effectivePunches.push(p);
+    }
+  }
+  effectivePunches.push(...virtualPunches);
+
   const pairing = pairShiftPunches(
-    punches,
+    effectivePunches,
     shiftDate,
     timeZone,
     resolved.maxSinglePairMinutes,
@@ -28,6 +70,15 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     }
   };
 
+  if (
+    disregardedPunchIds.length > 0 ||
+    includedAdjustmentIds.length > 0 ||
+    hasFullExcuse ||
+    partialExcuseBudget > 0
+  ) {
+    addFlag('HAS_ADJUSTMENTS');
+  }
+
   for (const p of pairing.shiftPunches) {
     if (p.event.geofenceStatus === 'OUT_OF_RANGE') {
       addFlag('GEOFENCE_OUT_OF_RANGE');
@@ -36,13 +87,46 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     }
   }
 
+  // Caso sem batidas efetivas no turno
   if (pairing.shiftPunches.length === 0) {
-    const status: DailyStatus = resolved.expectedMinutes === 0 ? 'DAY_OFF' : 'ABSENT';
+    if (resolved.expectedMinutes === 0) {
+      return {
+        shiftDate,
+        status: 'DAY_OFF',
+        pairs: [],
+        unpairedPunchIds: [],
+        disregardedPunchIds,
+        includedAdjustmentIds,
+        excusedMinutes: 0,
+        workedClockMinutes: 0,
+        nightClockMinutes: 0,
+        nightExtensionMinutes: 0,
+        nightReductionMinutes: 0,
+        totalComputedMinutes: 0,
+        expectedMinutes: 0,
+        overtimeMinutes: 0,
+        deficitMinutes: 0,
+        breakTakenMinutes: 0,
+        maxBreakMinutes: 0,
+        intrajornadaDeficitMinutes: 0,
+        toleranceApplied: false,
+        flags,
+      };
+    }
+
+    const rawExcuse = hasFullExcuse ? resolved.expectedMinutes : partialExcuseBudget;
+    const excusedMinutes = Math.min(resolved.expectedMinutes, rawExcuse);
+    const deficitMinutes = Math.max(0, resolved.expectedMinutes - excusedMinutes);
+    const status: DailyStatus = deficitMinutes === 0 && excusedMinutes > 0 ? 'EXCUSED' : 'ABSENT';
+
     return {
       shiftDate,
       status,
       pairs: [],
       unpairedPunchIds: [],
+      disregardedPunchIds,
+      includedAdjustmentIds,
+      excusedMinutes,
       workedClockMinutes: 0,
       nightClockMinutes: 0,
       nightExtensionMinutes: 0,
@@ -50,7 +134,7 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
       totalComputedMinutes: 0,
       expectedMinutes: resolved.expectedMinutes,
       overtimeMinutes: 0,
-      deficitMinutes: resolved.expectedMinutes,
+      deficitMinutes,
       breakTakenMinutes: 0,
       maxBreakMinutes: 0,
       intrajornadaDeficitMinutes: 0,
@@ -111,6 +195,11 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     totalComputedMinutes,
   });
 
+  // Abono (integral ou parcial) abate exclusivamente deficitMinutes — nunca gera hora extra
+  const rawExcuseBudget = hasFullExcuse ? balance.deficitMinutes : partialExcuseBudget;
+  const excusedMinutes = Math.min(balance.deficitMinutes, rawExcuseBudget);
+  const finalDeficitMinutes = Math.max(0, balance.deficitMinutes - excusedMinutes);
+
   const status: DailyStatus =
     pairing.unpairedPunchIds.length > 0 ? 'INCOMPLETE_PUNCHES' : 'OK';
 
@@ -119,6 +208,9 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     status,
     pairs: pairing.pairs,
     unpairedPunchIds: pairing.unpairedPunchIds,
+    disregardedPunchIds,
+    includedAdjustmentIds,
+    excusedMinutes,
     workedClockMinutes,
     nightClockMinutes: night.nightClockMinutes,
     nightExtensionMinutes: night.nightExtensionMinutes,
@@ -126,7 +218,7 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     totalComputedMinutes,
     expectedMinutes: resolved.expectedMinutes,
     overtimeMinutes: balance.overtimeMinutes,
-    deficitMinutes: balance.deficitMinutes,
+    deficitMinutes: finalDeficitMinutes,
     breakTakenMinutes,
     maxBreakMinutes,
     intrajornadaDeficitMinutes: intrajornada.intrajornadaDeficitMinutes,

@@ -1,5 +1,6 @@
 import { getSelfEmployeeDashboard } from '@/infrastructure/repositories/punch-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
+import { SelfAdjustmentsClient } from './adjustments-client';
 import { PontoClient } from './ponto-client';
 
 export default async function PontoPage() {
@@ -32,37 +33,49 @@ export default async function PontoPage() {
   }
 
   return (
-    <PontoClient
-      organizationId={activeOrg.organizationId}
-      profile={{
-        employeeId: dashboard.profile.employeeId,
-        fullName: dashboard.profile.fullName,
-        cpf: dashboard.profile.cpf,
-        companyLegalName: dashboard.profile.companyLegalName,
-        companyCnpj: dashboard.profile.companyCnpj,
-        branchName: dashboard.profile.branchName,
-        branchTimezone: dashboard.profile.branchTimezone,
-        effectiveGeofenceMode: dashboard.profile.effectiveGeofenceMode,
-        geofenceRadiusMeters: dashboard.profile.geofenceRadiusMeters,
-        scheduleName: dashboard.profile.scheduleName,
-      }}
-      todayDate={dashboard.todayDate}
-      initialPunches={dashboard.todayPunches}
-      todaySummary={
-        dashboard.todayCalculation
-          ? {
-              status: dashboard.todayCalculation.status,
-              workedClockMinutes: dashboard.todayCalculation.workedClockMinutes,
-              expectedMinutes: dashboard.todayCalculation.expectedMinutes,
-              nightClockMinutes: dashboard.todayCalculation.nightClockMinutes,
-              nightReductionMinutes: dashboard.todayCalculation.nightReductionMinutes,
-              overtimeMinutes: dashboard.todayCalculation.overtimeMinutes,
-              deficitMinutes: dashboard.todayCalculation.deficitMinutes,
-              breakTakenMinutes: dashboard.todayCalculation.breakTakenMinutes,
-              flags: dashboard.todayCalculation.flags,
-            }
-          : null
-      }
-    />
+    <div className="space-y-6">
+      <PontoClient
+        organizationId={activeOrg.organizationId}
+        profile={{
+          employeeId: dashboard.profile.employeeId,
+          fullName: dashboard.profile.fullName,
+          cpf: dashboard.profile.cpf,
+          companyLegalName: dashboard.profile.companyLegalName,
+          companyCnpj: dashboard.profile.companyCnpj,
+          branchName: dashboard.profile.branchName,
+          branchTimezone: dashboard.profile.branchTimezone,
+          effectiveGeofenceMode: dashboard.profile.effectiveGeofenceMode,
+          geofenceRadiusMeters: dashboard.profile.geofenceRadiusMeters,
+          scheduleName: dashboard.profile.scheduleName,
+        }}
+        todayDate={dashboard.todayDate}
+        initialPunches={dashboard.todayPunches}
+        todaySummary={
+          dashboard.todayCalculation
+            ? {
+                status: dashboard.todayCalculation.status,
+                workedClockMinutes: dashboard.todayCalculation.workedClockMinutes,
+                expectedMinutes: dashboard.todayCalculation.expectedMinutes,
+                nightClockMinutes: dashboard.todayCalculation.nightClockMinutes,
+                nightReductionMinutes: dashboard.todayCalculation.nightReductionMinutes,
+                overtimeMinutes: dashboard.todayCalculation.overtimeMinutes,
+                deficitMinutes: dashboard.todayCalculation.deficitMinutes,
+                breakTakenMinutes: dashboard.todayCalculation.breakTakenMinutes,
+                flags: dashboard.todayCalculation.flags,
+              }
+            : null
+        }
+      />
+
+      <div className="mx-auto max-w-2xl">
+        <SelfAdjustmentsClient
+          organizationId={activeOrg.organizationId}
+          employeeId={dashboard.profile.employeeId}
+          todayDate={dashboard.todayDate}
+          todayPunches={dashboard.todayPunches}
+          adjustments={dashboard.adjustments}
+        />
+      </div>
+    </div>
   );
 }

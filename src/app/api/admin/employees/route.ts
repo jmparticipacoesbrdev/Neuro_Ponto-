@@ -1,0 +1,110 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { isValidCpf } from '@/domain/validators/cpf';
+import {
+  canManageDirectory,
+  getSessionContext,
+} from '@/infrastructure/repositories/session-context';
+import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+
+const createEmployeeSchema = z.object({
+  companyId: z.string().uuid(),
+  branchId: z.string().uuid(),
+  workScheduleId: z.string().uuid(),
+  fullName: z.string().trim().min(2),
+  cpf: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ''))
+    .refine((v) => isValidCpf(v), 'CPF invalido.'),
+  admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  geofenceModeOverride: z.enum(['STRICT', 'AUDIT', 'NONE']).nullable().optional(),
+});
+
+const patchEmployeeSchema = z.object({
+  id: z.string().uuid(),
+  fullName: z.string().trim().min(2).optional(),
+  branchId: z.string().uuid().optional(),
+  workScheduleId: z.string().uuid().optional(),
+  geofenceModeOverride: z.enum(['STRICT', 'AUDIT', 'NONE']).nullable().optional(),
+  active: z.boolean().optional(),
+  terminatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+export async function POST(request: Request) {
+  const session = await getSessionContext();
+  if (!session?.activeOrg || !canManageDirectory(session.activeOrg.role)) {
+    return NextResponse.json({ message: 'Sem permissao.' }, { status: 403 });
+  }
+
+  const parsed = createEmployeeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: parsed.error.issues[0]?.message ?? 'Dados de colaborador invalidos.' },
+      { status: 400 },
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from('employees')
+    .insert({
+      organization_id: session.activeOrg.organizationId,
+      company_id: parsed.data.companyId,
+      branch_id: parsed.data.branchId,
+      work_schedule_id: parsed.data.workScheduleId,
+      user_id: null,
+      full_name: parsed.data.fullName,
+      cpf: parsed.data.cpf,
+      admission_date: parsed.data.admissionDate,
+      geofence_mode_override: parsed.data.geofenceModeOverride ?? null,
+    })
+    .select('*')
+    .single();
+
+  if (error) {
+    return NextResponse.json(
+      { message: error.message },
+      { status: error.code === '23505' ? 409 : 422 },
+    );
+  }
+
+  return NextResponse.json({ employee: data }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const session = await getSessionContext();
+  if (!session?.activeOrg || !canManageDirectory(session.activeOrg.role)) {
+    return NextResponse.json({ message: 'Sem permissao.' }, { status: 403 });
+  }
+
+  const parsed = patchEmployeeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ message: 'Dados invalidos.' }, { status: 400 });
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from('employees')
+    .update({
+      ...(parsed.data.fullName !== undefined ? { full_name: parsed.data.fullName } : {}),
+      ...(parsed.data.branchId !== undefined ? { branch_id: parsed.data.branchId } : {}),
+      ...(parsed.data.workScheduleId !== undefined
+        ? { work_schedule_id: parsed.data.workScheduleId }
+        : {}),
+      ...(parsed.data.geofenceModeOverride !== undefined
+        ? { geofence_mode_override: parsed.data.geofenceModeOverride }
+        : {}),
+      ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
+      ...(parsed.data.terminatedAt !== undefined ? { terminated_at: parsed.data.terminatedAt } : {}),
+    })
+    .eq('id', parsed.data.id)
+    .eq('organization_id', session.activeOrg.organizationId)
+    .select('*')
+    .single();
+
+  if (error) {
+    return NextResponse.json({ message: error.message }, { status: 422 });
+  }
+
+  return NextResponse.json({ employee: data });
+}

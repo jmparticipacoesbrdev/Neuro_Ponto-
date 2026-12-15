@@ -40,11 +40,40 @@ export interface PunchEvent {
   geofenceStatus: GeofenceStatus;
 }
 
+export type AbsenceCategory =
+  | 'MEDICAL_CERTIFICATE'
+  | 'LEGAL_LEAVE'
+  | 'COMPANY_EXCUSED'
+  | 'OTHER';
+
+export type ApprovedAdjustment =
+  | {
+      id: string;
+      adjustmentType: 'INCLUDE_PUNCH';
+      shiftDate: string;
+      requestedPunchedAtUtc: string;
+      requestedPunchType: PunchType | null;
+    }
+  | {
+      id: string;
+      adjustmentType: 'DISREGARD_PUNCH';
+      shiftDate: string;
+      targetPunchId: string;
+    }
+  | {
+      id: string;
+      adjustmentType: 'EXCUSED_ABSENCE';
+      shiftDate: string;
+      excusedMinutes: number | null;
+      absenceCategory: AbsenceCategory;
+    };
+
 export interface CalculateDayInput {
   shiftDate: string; // YYYY-MM-DD
   timeZone: string;  // IANA timezone, ex.: America/Sao_Paulo
   schedule: WorkSchedule;
   punches: PunchEvent[];
+  adjustments?: ApprovedAdjustment[];
 }
 
 export interface PunchPair {
@@ -61,15 +90,19 @@ export type CalculationFlag =
   | 'WORK_ON_REST_DAY'
   | 'EXCESSIVE_PAIR_DURATION'
   | 'GEOFENCE_OUT_OF_RANGE'
-  | 'GEOFENCE_NO_LOCATION';
+  | 'GEOFENCE_NO_LOCATION'
+  | 'HAS_ADJUSTMENTS';
 
-export type DailyStatus = 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF';
+export type DailyStatus = 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF' | 'EXCUSED';
 
 export interface DailyCalculationResult {
   shiftDate: string;
   status: DailyStatus;
   pairs: PunchPair[];
   unpairedPunchIds: string[];
+  disregardedPunchIds: string[];
+  includedAdjustmentIds: string[];
+  excusedMinutes: number;
   workedClockMinutes: number;
   nightClockMinutes: number;
   nightExtensionMinutes: number;

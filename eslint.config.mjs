@@ -15,6 +15,7 @@ const eslintConfig = [
       '.next/**',
       'node_modules/**',
       'out/**',
+      'next-env.d.ts',
       'supabase/.temp/**',
       'src/infrastructure/supabase/database.types.ts',
     ],

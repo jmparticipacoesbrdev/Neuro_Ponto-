@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   calculateDay,
+  type ApprovedAdjustment,
   type DailyCalculationResult,
   type PunchEvent,
   type WorkSchedule,
@@ -8,6 +9,11 @@ import {
 } from '@/domain/clt';
 import type { GeofenceStatus, PunchType } from '@/domain/punch/integrity-hash';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import {
+  listEmployeeAdjustments,
+  toApprovedDomainAdjustment,
+  type AdjustmentListItemDTO,
+} from './adjustments-repository';
 
 export interface PunchReceiptDTO {
   id: string;
@@ -112,6 +118,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
   todayDate: string;
   todayPunches: PunchReceiptDTO[];
   todayCalculation: DailyCalculationResult | null;
+  adjustments: AdjustmentListItemDTO[];
 }> {
   const supabase = await createSupabaseServerClient();
 
@@ -159,6 +166,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
       todayDate: getLocalDateString(new Date(), 'America/Sao_Paulo'),
       todayPunches: [],
       todayCalculation: null,
+      adjustments: [],
     };
   }
 
@@ -190,14 +198,26 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
   const todayDate = getLocalDateString(now, branch.timezone);
   const sinceIso = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
 
-  const { data: punchRows } = await supabase
-    .from('time_punches')
-    .select('*')
-    .eq('employee_id', empRow.id)
-    .gte('punched_at', sinceIso)
-    .order('punched_at', { ascending: true });
+  const [{ data: punchRows }, { data: approvedAdjRows }, adjustments] = await Promise.all([
+    supabase
+      .from('time_punches')
+      .select('*')
+      .eq('employee_id', empRow.id)
+      .gte('punched_at', sinceIso)
+      .order('punched_at', { ascending: true }),
+    supabase
+      .from('punch_adjustments')
+      .select('*')
+      .eq('employee_id', empRow.id)
+      .eq('shift_date', todayDate)
+      .eq('status', 'APPROVED'),
+    listEmployeeAdjustments(empRow.id),
+  ]);
 
   const rawPunches = punchRows ?? [];
+  const approvedAdjustments: ApprovedAdjustment[] = (approvedAdjRows ?? [])
+    .map(toApprovedDomainAdjustment)
+    .filter((a): a is ApprovedAdjustment => a !== null);
 
   const receipts: PunchReceiptDTO[] = rawPunches.map((p) => ({
     id: p.id,
@@ -233,6 +253,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     timeZone: branch.timezone,
     schedule,
     punches: cltEvents,
+    adjustments: approvedAdjustments,
   });
 
   const todayPunches = receipts.filter(
@@ -244,6 +265,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     todayDate,
     todayPunches: todayPunches.reverse(),
     todayCalculation,
+    adjustments,
   };
 }
 
@@ -297,13 +319,30 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
   const endWindow = new Date(`${targetDate}T23:59:59Z`);
   endWindow.setUTCDate(endWindow.getUTCDate() + 2);
 
-  const { data: punches } = await supabase
-    .from('time_punches')
-    .select('*')
-    .eq('organization_id', organizationId)
-    .gte('punched_at', startWindow.toISOString())
-    .lte('punched_at', endWindow.toISOString())
-    .order('punched_at', { ascending: true });
+  const [{ data: punches }, { data: approvedAdjRows }] = await Promise.all([
+    supabase
+      .from('time_punches')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .gte('punched_at', startWindow.toISOString())
+      .lte('punched_at', endWindow.toISOString())
+      .order('punched_at', { ascending: true }),
+    supabase
+      .from('punch_adjustments')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('shift_date', targetDate)
+      .eq('status', 'APPROVED'),
+  ]);
+
+  const adjustmentsByEmp = new Map<string, ApprovedAdjustment[]>();
+  for (const row of approvedAdjRows ?? []) {
+    const mapped = toApprovedDomainAdjustment(row);
+    if (!mapped) continue;
+    const list = adjustmentsByEmp.get(row.employee_id) ?? [];
+    list.push(mapped);
+    adjustmentsByEmp.set(row.employee_id, list);
+  }
 
   const punchesByEmp = new Map<string, PunchEvent[]>();
   for (const p of punches ?? []) {
@@ -350,6 +389,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
       timeZone: branch.timezone,
       schedule: parseSchedule(schedRow),
       punches: punchesByEmp.get(emp.id) ?? [],
+      adjustments: adjustmentsByEmp.get(emp.id) ?? [],
     });
 
     return {

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import {
   canAccessPanel,
+  canManageDirectory,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
 import { NavClient } from './nav-client';
@@ -22,6 +23,7 @@ export default async function ProtectedLayout({
         memberships={session.memberships}
         activeOrgId={session.activeOrg?.organizationId ?? null}
         canOpenPanel={canAccessPanel(session.activeOrg?.role)}
+        canOpenDirectory={canManageDirectory(session.activeOrg?.role)}
       />
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>

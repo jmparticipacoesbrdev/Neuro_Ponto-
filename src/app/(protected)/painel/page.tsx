@@ -18,6 +18,7 @@ const FLAG_STYLES: Record<string, string> = {
   INCOMPLETE_PUNCHES: 'bg-amber-50 text-amber-800 border-amber-200',
   GEOFENCE_OUT_OF_RANGE: 'bg-orange-50 text-orange-800 border-orange-200',
   GEOFENCE_NO_LOCATION: 'bg-slate-100 text-slate-700 border-slate-300',
+  HAS_ADJUSTMENTS: 'bg-sky-50 text-sky-700 border-sky-200',
 };
 
 export default async function PainelPage({ searchParams }: PainelPageProps) {

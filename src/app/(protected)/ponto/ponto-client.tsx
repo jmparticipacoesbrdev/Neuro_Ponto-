@@ -29,7 +29,7 @@ interface PunchReceiptView {
 }
 
 interface DailySummaryView {
-  status: 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF';
+  status: 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF' | 'EXCUSED';
   workedClockMinutes: number;
   expectedMinutes: number;
   nightClockMinutes: number;

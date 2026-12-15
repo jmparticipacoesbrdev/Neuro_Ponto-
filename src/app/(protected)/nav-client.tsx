@@ -16,6 +16,7 @@ interface NavClientProps {
   memberships: MembershipItem[];
   activeOrgId: string | null;
   canOpenPanel: boolean;
+  canOpenDirectory: boolean;
 }
 
 export function NavClient({
@@ -23,6 +24,7 @@ export function NavClient({
   memberships,
   activeOrgId,
   canOpenPanel,
+  canOpenDirectory,
 }: NavClientProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -69,15 +71,39 @@ export function NavClient({
               Registrar Ponto
             </Link>
             {canOpenPanel && (
+              <>
+                <Link
+                  href="/painel"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname === '/painel'
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Painel RH
+                </Link>
+                <Link
+                  href="/painel/ajustes"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/ajustes')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Ajustes
+                </Link>
+              </>
+            )}
+            {canOpenDirectory && (
               <Link
-                href="/painel"
+                href="/painel/cadastros"
                 className={`rounded-md px-3 py-1.5 font-medium transition ${
-                  pathname.startsWith('/painel')
+                  pathname.startsWith('/painel/cadastros')
                     ? 'bg-indigo-50 text-indigo-700'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                Painel RH
+                Cadastros
               </Link>
             )}
           </nav>

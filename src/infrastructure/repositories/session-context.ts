@@ -13,6 +13,12 @@ export const PANEL_ALLOWED_ROLES: ReadonlyArray<OrgRole> = [
   'manager',
 ];
 
+export const ADMIN_DIRECTORY_ROLES: ReadonlyArray<OrgRole> = [
+  'owner',
+  'admin',
+  'hr',
+];
+
 export interface OrgMembershipContext {
   organizationId: string;
   organizationName: string;
@@ -29,6 +35,10 @@ export interface SessionContext {
 
 export function canAccessPanel(role: OrgRole | null | undefined): boolean {
   return Boolean(role && PANEL_ALLOWED_ROLES.includes(role));
+}
+
+export function canManageDirectory(role: OrgRole | null | undefined): boolean {
+  return Boolean(role && ADMIN_DIRECTORY_ROLES.includes(role));
 }
 
 export async function getSessionContext(): Promise<SessionContext | null> {

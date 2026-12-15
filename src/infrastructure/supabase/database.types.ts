@@ -83,6 +83,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"employee_invitations": {
+                  Row: {
+                    "claimed_at": string | null,"claimed_by_user_id": string | null,"company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"expires_at": string,"id": string,"organization_id": string,"revoked_at": string | null,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claimed_at"?: string | null,"claimed_by_user_id"?: string | null,"company_id": string,"created_at"?: string,"created_by_user_id": string,"employee_id": string,"expires_at": string,"id"?: string,"organization_id": string,"revoked_at"?: string | null,"token_hash": string
+                  }
+                  Update: {
+                    "claimed_at"?: string | null,"claimed_by_user_id"?: string | null,"company_id"?: string,"created_at"?: string,"created_by_user_id"?: string,"employee_id"?: string,"expires_at"?: string,"id"?: string,"organization_id"?: string,"revoked_at"?: string | null,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_invitations_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
                 },"employees": {
                   Row: {
                     "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
@@ -142,6 +162,32 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"punch_adjustments": {
+                  Row: {
+                    "absence_category": string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes": number | null,"id": string,"organization_id": string,"reason": string,"requested_at": string,"requested_by_user_id": string,"requested_punch_type": string | null,"requested_punched_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by_user_id": string | null,"shift_date": string,"status": string,"target_punch_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "absence_category"?: string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes"?: number | null,"id"?: string,"organization_id": string,"reason": string,"requested_at"?: string,"requested_by_user_id": string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date": string,"status"?: string,"target_punch_id"?: string | null
+                  }
+                  Update: {
+                    "absence_category"?: string | null,"adjustment_type"?: string,"company_id"?: string,"employee_id"?: string,"excused_minutes"?: number | null,"id"?: string,"organization_id"?: string,"reason"?: string,"requested_at"?: string,"requested_by_user_id"?: string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date"?: string,"status"?: string,"target_punch_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "punch_adjustments_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "punch_adjustments_target_punch_id_fkey"
+      columns: ["target_punch_id"]
+isOneToOne: false
+      referencedRelation: "time_punches"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"punch_rejected_attempts": {
                   Row: {
@@ -221,8 +267,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "compute_punch_integrity_hash":
+            "cancel_punch_adjustment":
+{ Args: { "p_adjustment_id": string }; Returns: Json
+                           },
+"claim_employee_invitation":
+{ Args: { "p_cpf": string,"p_token": string }; Returns: Json
+                           },
+"compute_punch_integrity_hash":
 { Args: { "p_company_id": string,"p_employee_cpf": string,"p_employee_id": string,"p_geofence_status": string,"p_nsr": number,"p_organization_id": string,"p_punch_type": string,"p_punched_at": string }; Returns: string
+                           },
+"create_employee_invitation":
+{ Args: { "p_employee_id": string,"p_expires_hours"?: number }; Returns: Json
                            },
 "has_org_role":
 { Args: { "p_org_id": string,"p_roles": (string)[] }; Returns: boolean
@@ -244,6 +299,12 @@ isOneToOne: false
                            },
 "register_punch":
 { Args: { "p_accuracy_meters"?: number,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
+                           },
+"request_punch_adjustment":
+{ Args: { "p_absence_category"?: string,"p_adjustment_type": string,"p_employee_id"?: string,"p_excused_minutes"?: number,"p_organization_id"?: string,"p_reason": string,"p_requested_punch_type"?: string,"p_requested_punched_at"?: string,"p_shift_date": string,"p_target_punch_id"?: string }; Returns: Json
+                           },
+"review_punch_adjustment":
+{ Args: { "p_adjustment_id": string,"p_decision": string,"p_review_note"?: string }; Returns: Json
                            }
           }
           Enums: {
