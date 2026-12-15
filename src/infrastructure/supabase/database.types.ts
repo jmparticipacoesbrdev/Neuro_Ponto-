@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "active": boolean,"cnpj": string,"created_at": string,"id": string,"legal_name": string,"organization_id": string,"trade_name": string
+                    "active": boolean,"cnpj": string,"created_at": string,"id": string,"legal_name": string,"organization_id": string,"time_bank_policy": string,"trade_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"cnpj": string,"created_at"?: string,"id"?: string,"legal_name": string,"organization_id": string,"trade_name": string
+                    "active"?: boolean,"cnpj": string,"created_at"?: string,"id"?: string,"legal_name": string,"organization_id": string,"time_bank_policy"?: string,"trade_name": string
                   }
                   Update: {
-                    "active"?: boolean,"cnpj"?: string,"created_at"?: string,"id"?: string,"legal_name"?: string,"organization_id"?: string,"trade_name"?: string
+                    "active"?: boolean,"cnpj"?: string,"created_at"?: string,"id"?: string,"legal_name"?: string,"organization_id"?: string,"time_bank_policy"?: string,"trade_name"?: string
                   }
                   Relationships: [
                     {
@@ -127,6 +127,52 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "work_schedules"
       referencedColumns: ["id","organization_id"]
+    }
+                  ]
+                },"holidays": {
+                  Row: {
+                    "branch_id": string | null,"created_at": string,"holiday_date": string,"id": string,"name": string,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "branch_id"?: string | null,"created_at"?: string,"holiday_date": string,"id"?: string,"name": string,"organization_id": string
+                  }
+                  Update: {
+                    "branch_id"?: string | null,"created_at"?: string,"holiday_date"?: string,"id"?: string,"name"?: string,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "holidays_branch_id_fkey"
+      columns: ["branch_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "holidays_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"monthly_timesheets": {
+                  Row: {
+                    "closed_at": string,"closed_by_user_id": string,"company_id": string,"employee_id": string,"id": string,"organization_id": string,"period_end": string,"period_start": string,"reference_month": string,"signature_hash": string | null,"signature_ip": unknown,"signature_user_agent": string | null,"signed_at": string | null,"signed_by_user_id": string | null,"snapshot_json": NonNullable<Json>,"status": string,"time_bank_policy_applied": string,"timesheet_hash": string,"totals_json": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string,"closed_by_user_id": string,"company_id": string,"employee_id": string,"id"?: string,"organization_id": string,"period_end": string,"period_start": string,"reference_month": string,"signature_hash"?: string | null,"signature_ip"?: unknown,"signature_user_agent"?: string | null,"signed_at"?: string | null,"signed_by_user_id"?: string | null,"snapshot_json": NonNullable<Json>,"status"?: string,"time_bank_policy_applied": string,"timesheet_hash": string,"totals_json": NonNullable<Json>
+                  }
+                  Update: {
+                    "closed_at"?: string,"closed_by_user_id"?: string,"company_id"?: string,"employee_id"?: string,"id"?: string,"organization_id"?: string,"period_end"?: string,"period_start"?: string,"reference_month"?: string,"signature_hash"?: string | null,"signature_ip"?: unknown,"signature_user_agent"?: string | null,"signed_at"?: string | null,"signed_by_user_id"?: string | null,"snapshot_json"?: NonNullable<Json>,"status"?: string,"time_bank_policy_applied"?: string,"timesheet_hash"?: string,"totals_json"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "monthly_timesheets_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
                 },"organization_members": {
@@ -215,6 +261,32 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
+                },"time_bank_entries": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"entry_type": string,"expires_at": string | null,"id": string,"minutes": number,"note": string | null,"organization_id": string,"reference_month": string,"timesheet_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"created_at"?: string,"created_by_user_id": string,"employee_id": string,"entry_type": string,"expires_at"?: string | null,"id"?: string,"minutes": number,"note"?: string | null,"organization_id": string,"reference_month": string,"timesheet_id"?: string | null
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by_user_id"?: string,"employee_id"?: string,"entry_type"?: string,"expires_at"?: string | null,"id"?: string,"minutes"?: number,"note"?: string | null,"organization_id"?: string,"reference_month"?: string,"timesheet_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "time_bank_entries_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "time_bank_entries_timesheet_id_fkey"
+      columns: ["timesheet_id"]
+isOneToOne: false
+      referencedRelation: "monthly_timesheets"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"time_punches": {
                   Row: {
                     "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string
@@ -273,8 +345,14 @@ isOneToOne: false
 "claim_employee_invitation":
 { Args: { "p_cpf": string,"p_token": string }; Returns: Json
                            },
+"close_monthly_timesheet":
+{ Args: { "p_bank_entries_json"?: Json,"p_employee_id": string,"p_period_end": string,"p_period_start": string,"p_reference_month": string,"p_snapshot_json": Json,"p_timesheet_hash": string,"p_totals_json": Json }; Returns: Json
+                           },
 "compute_punch_integrity_hash":
 { Args: { "p_company_id": string,"p_employee_cpf": string,"p_employee_id": string,"p_geofence_status": string,"p_nsr": number,"p_organization_id": string,"p_punch_type": string,"p_punched_at": string }; Returns: string
+                           },
+"compute_timesheet_signature_hash":
+{ Args: { "p_employee_cpf": string,"p_signed_at": string,"p_signed_by_user_id": string,"p_timesheet_hash": string }; Returns: string
                            },
 "create_employee_invitation":
 { Args: { "p_employee_id": string,"p_expires_hours"?: number }; Returns: Json
@@ -305,6 +383,9 @@ isOneToOne: false
                            },
 "review_punch_adjustment":
 { Args: { "p_adjustment_id": string,"p_decision": string,"p_review_note"?: string }; Returns: Json
+                           },
+"sign_monthly_timesheet":
+{ Args: { "p_cpf_confirmation": string,"p_ip_address"?: unknown,"p_timesheet_id": string,"p_user_agent"?: string }; Returns: Json
                            }
           }
           Enums: {

@@ -13,8 +13,8 @@ import type {
 } from './types';
 
 export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
-  const { shiftDate, timeZone, schedule, punches, adjustments = [] } = input;
-  const resolved = resolveDaySchedule(shiftDate, schedule);
+  const { shiftDate, timeZone, schedule, punches, adjustments = [], isHoliday = false } = input;
+  const resolved = resolveDaySchedule(shiftDate, schedule, isHoliday);
 
   const dayAdjustments = adjustments.filter((a) => a.shiftDate === shiftDate);
 

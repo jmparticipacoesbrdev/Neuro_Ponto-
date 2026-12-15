@@ -74,6 +74,7 @@ export interface CalculateDayInput {
   schedule: WorkSchedule;
   punches: PunchEvent[];
   adjustments?: ApprovedAdjustment[];
+  isHoliday?: boolean;
 }
 
 export interface PunchPair {

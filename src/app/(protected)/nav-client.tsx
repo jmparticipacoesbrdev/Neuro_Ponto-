@@ -59,7 +59,7 @@ export function NavClient({
             Neuro Ponto
           </Link>
 
-          <nav className="flex items-center gap-2 text-sm">
+          <nav className="flex flex-wrap items-center gap-2 text-sm">
             <Link
               href="/ponto"
               className={`rounded-md px-3 py-1.5 font-medium transition ${
@@ -69,6 +69,16 @@ export function NavClient({
               }`}
             >
               Registrar Ponto
+            </Link>
+            <Link
+              href="/espelho"
+              className={`rounded-md px-3 py-1.5 font-medium transition ${
+                pathname.startsWith('/espelho')
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Espelho
             </Link>
             {canOpenPanel && (
               <>
@@ -95,16 +105,28 @@ export function NavClient({
               </>
             )}
             {canOpenDirectory && (
-              <Link
-                href="/painel/cadastros"
-                className={`rounded-md px-3 py-1.5 font-medium transition ${
-                  pathname.startsWith('/painel/cadastros')
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Cadastros
-              </Link>
+              <>
+                <Link
+                  href="/painel/fechamento"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/fechamento')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Fechamento
+                </Link>
+                <Link
+                  href="/painel/cadastros"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/cadastros')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Cadastros
+                </Link>
+              </>
             )}
           </nav>
         </div>

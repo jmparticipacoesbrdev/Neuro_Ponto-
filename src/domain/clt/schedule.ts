@@ -18,6 +18,7 @@ export interface ResolvedDaySchedule {
 export function resolveDaySchedule(
   shiftDate: string,
   schedule: WorkSchedule,
+  isHoliday = false,
 ): ResolvedDaySchedule {
   const { scheduleType, config } = schedule;
   const maxSinglePairMinutes = config.maxSinglePairMinutes ?? 840;
@@ -26,7 +27,9 @@ export function resolveDaySchedule(
     config.nightExtensionEnabled ?? (scheduleType !== '12x36');
 
   let isWorkDay = false;
-  if (scheduleType === '12x36') {
+  if (isHoliday) {
+    isWorkDay = false;
+  } else if (scheduleType === '12x36') {
     const anchorDate = config.anchorDate;
     if (!anchorDate) {
       throw new Error('12x36 schedule requires config.anchorDate (YYYY-MM-DD)');

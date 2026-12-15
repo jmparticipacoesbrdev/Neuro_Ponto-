@@ -20,6 +20,7 @@ const patchCompanySchema = z.object({
   id: z.string().uuid(),
   legalName: z.string().trim().min(2).optional(),
   tradeName: z.string().trim().min(2).optional(),
+  timeBankPolicy: z.enum(['NONE', 'BANK_6M', 'BANK_12M']).optional(),
   active: z.boolean().optional(),
 });
 
@@ -73,6 +74,9 @@ export async function PATCH(request: Request) {
     .update({
       ...(parsed.data.legalName !== undefined ? { legal_name: parsed.data.legalName } : {}),
       ...(parsed.data.tradeName !== undefined ? { trade_name: parsed.data.tradeName } : {}),
+      ...(parsed.data.timeBankPolicy !== undefined
+        ? { time_bank_policy: parsed.data.timeBankPolicy }
+        : {}),
       ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
     })
     .eq('id', parsed.data.id)
