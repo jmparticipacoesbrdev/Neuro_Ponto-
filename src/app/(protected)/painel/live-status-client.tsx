@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type LivePresenceState =
   | 'WORKING'
@@ -91,16 +91,30 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
   const [stateFilter, setStateFilter] = useState<string>('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
+  // Uma requisicao por vez: a anterior e abortada para nunca sobrescrever dados novos com antigos.
+  const inflightRef = useRef<AbortController | null>(null);
+
   const refresh = useCallback(async () => {
+    inflightRef.current?.abort();
+    const controller = new AbortController();
+    inflightRef.current = controller;
     setRefreshing(true);
     try {
-      const res = await fetch('/api/panel/live-status', { cache: 'no-store' });
+      const res = await fetch('/api/panel/live-status', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       if (res.ok) {
         const json = (await res.json()) as LiveStatusInitialData;
         setData(json);
       }
+    } catch {
+      // abortada ou falha de rede: mantem o ultimo estado valido
     } finally {
-      setRefreshing(false);
+      if (inflightRef.current === controller) {
+        inflightRef.current = null;
+        setRefreshing(false);
+      }
     }
   }, []);
 
@@ -110,7 +124,16 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
         void refresh();
       }
     }, 15_000);
-    return () => window.clearInterval(interval);
+    // Ao voltar para a aba, atualiza na hora em vez de esperar o proximo ciclo
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      inflightRef.current?.abort();
+    };
   }, [refresh]);
 
   const filtered = data.employees.filter((emp) => {

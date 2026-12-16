@@ -22,6 +22,7 @@ import {
   hashTotemDeviceKey,
   signTotemCredsProof,
   signTotemDeviceProof,
+  signTotemFailureProof,
   signTotemIdProof,
   signTotemPunchProof,
   verifyTotpCode,
@@ -611,5 +612,55 @@ describe('Fase 3A Integration — Modo Totem (QR TOTP + Kiosk PIN/Biometria) e L
 
     expect(activeDeviceKeyHash).toMatch(/^[a-f0-9]{64}$/);
     expect(activeTotpSecret).toMatch(/^[a-f0-9]{64}$/);
+  });
+  it('bloqueia o kiosk por força bruta de PIN: 5 falhas/15min por colaborador e 20 por dispositivo (Fase 3C)', async () => {
+    const fail = (cpf: string, proof = signTotemFailureProof(activeDeviceId, cpf, CLOSURE_HMAC_KEY)) =>
+      anon.rpc('register_kiosk_credential_failure', {
+        p_device_id: activeDeviceId,
+        p_cpf: cpf,
+        p_proof: proof,
+      });
+    const resolve = (cpf: string) =>
+      anon.rpc('resolve_kiosk_employee_credentials', {
+        p_device_id: activeDeviceId,
+        p_cpf: cpf,
+        p_proof: signTotemCredsProof(activeDeviceId, cpf, CLOSURE_HMAC_KEY),
+      });
+
+    // Prova HMAC obrigatória: ninguém registra (ou apaga) falhas pelo PostgREST
+    const { error: badProofErr } = await fail(emp.cpf, 'f'.repeat(64));
+    expect(badProofErr?.code).toBe('42501');
+
+    // Estado do bloqueio é privado (sem SELECT para anon/authenticated)
+    const { error: directReadErr } = await hr.client.from('kiosk_credential_lockouts').select('*');
+    expect(directReadErr?.code).toBe('42501');
+
+    for (let i = 1; i <= 4; i++) {
+      const { data, error } = await fail(emp.cpf);
+      expect(error).toBeNull();
+      expect((data as { locked_until: string | null }).locked_until).toBeNull();
+    }
+    const { error: stillOpenErr } = await resolve(emp.cpf);
+    expect(stillOpenErr).toBeNull();
+
+    const { data: fifth, error: fifthErr } = await fail(emp.cpf);
+    expect(fifthErr).toBeNull();
+    expect((fifth as { locked_until: string | null }).locked_until).not.toBeNull();
+
+    const { error: lockedErr } = await resolve(emp.cpf);
+    expect(lockedErr?.message).toMatch(/^KIOSK_LOCKED/);
+
+    // Outro colaborador no mesmo totem continua liberado
+    const { error: otherErr } = await resolve(kioskOnlyEmp.cpf);
+    expect(otherErr).toBeNull();
+
+    // Varredura de CPFs inexistentes trava o dispositivo inteiro
+    const unknownCpf = makeValidCpf(seedBase + 777);
+    for (let i = 0; i < 15; i++) {
+      const { error } = await fail(unknownCpf);
+      expect(error).toBeNull();
+    }
+    const { error: deviceLockedErr } = await resolve(kioskOnlyEmp.cpf);
+    expect(deviceLockedErr?.message).toMatch(/^KIOSK_LOCKED/);
   });
 });

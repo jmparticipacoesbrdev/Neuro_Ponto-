@@ -123,6 +123,24 @@ test('Maria bate via QR TOTP em /ponto e o codigo nao pode ser reutilizado', asy
   await kiosk.close();
 });
 
+test('kiosk bloqueia o CPF apos 5 PINs invalidos (anti forca bruta)', async ({ request }) => {
+  const attempt = (pin: string) =>
+    request.post('/api/totem/kiosk-punch', {
+      headers: { 'X-Totem-Device-Key': deviceKey },
+      data: { idempotencyKey: crypto.randomUUID(), cpf: CPF.maria, pin },
+    });
+
+  for (let i = 0; i < 4; i++) {
+    expect((await attempt(String(100000 + i))).status()).toBe(401);
+  }
+  const fifth = await attempt('100004');
+  expect(fifth.status()).toBe(429);
+  expect(((await fifth.json()) as { code: string }).code).toBe('KIOSK_LOCKED');
+
+  // Durante o bloqueio, nem um PIN qualquer chega a ser avaliado
+  expect((await attempt('999999')).status()).toBe(429);
+});
+
 test('RH revoga o totem e o kiosk deixa de aceitar a chave', async ({ browser, request }) => {
   const hr = await browser.newContext({ storageState: USERS.hr.storage });
   const page = await hr.newPage();

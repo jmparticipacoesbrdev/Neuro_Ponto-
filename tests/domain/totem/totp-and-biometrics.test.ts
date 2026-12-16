@@ -11,6 +11,7 @@ import {
   parseTotemQrPayload,
   signTotemCredsProof,
   signTotemDeviceProof,
+  signTotemFailureProof,
   signTotemIdProof,
   signTotemPunchProof,
   verifyTotpCode,
@@ -145,6 +146,19 @@ describe('Domínio Totem — TOTP RFC 6238, AES-256-GCM e Provas HMAC', () => {
       ),
     ).toBe(
       expected(`totem-punch-v1|${deviceId}|${employeeId}|${idempotencyKey}|TOTEM_QR_TOTP`),
+    );
+  });
+
+  it('gera a prova HMAC de falha de credencial do kiosk idêntica à fórmula SQL da migração 0009', () => {
+    const expected = (msg: string) =>
+      createHmac('sha256', Buffer.from(TEST_HMAC_KEY, 'hex')).update(msg, 'utf8').digest('hex');
+    const deviceId = '11111111-2222-4333-8444-555555555555';
+
+    expect(signTotemFailureProof(deviceId, '123.456.789-09', TEST_HMAC_KEY)).toBe(
+      expected(`totem-fail-v1|${deviceId}|12345678909`),
+    );
+    expect(signTotemFailureProof(deviceId, '123.456.789-09', TEST_HMAC_KEY)).not.toBe(
+      signTotemCredsProof(deviceId, '123.456.789-09', TEST_HMAC_KEY),
     );
   });
 });

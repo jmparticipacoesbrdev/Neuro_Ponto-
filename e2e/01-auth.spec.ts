@@ -25,6 +25,19 @@ test.describe('Autenticacao e controle de acesso', () => {
     expect([401, 403]).toContain((await request.get('/api/panel/live-status')).status());
   });
 
+  test('paginas e APIs enviam cabecalhos de seguranca', async ({ request }) => {
+    const page = await request.get('/login');
+    const h = page.headers();
+    expect(h['x-frame-options']).toBe('DENY');
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['permissions-policy']).toContain('geolocation=(self)');
+    expect(h['x-powered-by']).toBeUndefined();
+
+    const api = await request.get('/api/totem/qr');
+    expect(api.headers()['cache-control']).toContain('no-store');
+  });
+
   test('login do RH abre o painel', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('E-mail').fill(USERS.hr.email);
