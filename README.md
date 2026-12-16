@@ -89,7 +89,19 @@ O ambiente é validado ao subir o servidor (`src/instrumentation.ts` e `src/infr
 - Logs: uma linha JSON por evento (`ts`, `level`, `msg`, `requestId`), com nível definido por `LOG_LEVEL`. O logger mascara CPF, PIN, senhas, tokens, chaves, cookies, provas e JWT antes de escrever.
 - `x-request-id`: o middleware aceita um id seguro recebido ou gera um UUID e devolve o valor na resposta. O cliente Supabase do servidor repassa o id ao PostgREST, e as triggers gravam o mesmo id na auditoria.
 - `GET /api/health`: verifica o ambiente e o banco (`health_ping` com a chave anônima, limite de 2 s) e responde 200 ou 503. `GET /api/health?probe=live` só confirma que o processo responde. Nenhuma das rotas expõe segredos.
-- Auditoria: a tabela `public.security_audit_events` aceita só inclusões. As triggers retornam o código `42501` para alteração ou exclusão, inclusive com `service_role`. Ela registra totens, PIN do kiosk, desbloqueios, fechamento e assinatura de espelho, exportações fiscal e de folha, mudança da política de banco de horas, consentimento LGPD e papéis de membros. Os eventos são gravados por triggers nas tabelas de origem, o que impede que uma rota os omita. A exportação de folha usa a RPC `log_payroll_export` e não entrega o arquivo se o registro falhar. A consulta fica em `/painel/auditoria` (proprietário, administrador e RH). Os eventos não guardam CPF, PIN nem hashes de prova.
+- Auditoria: a tabela `public.security_audit_events` aceita só inclusões. As triggers retornam o código `42501` para alteração ou exclusão, inclusive com `service_role`. Ela registra totens, PIN do kiosk, desbloqueios, fechamento e assinatura de espelho, exportações fiscal e de folha, mudança da política de banco de horas, consentimento LGPD, papéis de membros e rotação de chaves (`KEY_ROTATED`). Os eventos são gravados por triggers nas tabelas de origem, o que impede que uma rota os omita. A exportação de folha usa a RPC `log_payroll_export` e não entrega o arquivo se o registro falhar. A consulta fica em `/painel/auditoria` (proprietário, administrador e RH). Os eventos não guardam CPF, PIN nem hashes de prova.
+
+## Backup e rotação de chaves
+
+Procedimentos de produção (backup, janela de manutenção, guarda legal de 5 anos, LGPD no desligamento, certificados A1 e INPI) estão em [docs/operacao-producao.md](docs/operacao-producao.md). Os scripts usam conexão Postgres direta e não fazem parte da imagem.
+
+```bash
+scripts/ops/backup-verify.sh                       # local: dump + SHA-256 + restauração verificada em banco temporário
+DB_URL=... node scripts/ops/rotate-keys.mjs biometric --old-key-file F --new-key-file F [--apply]
+DB_URL=... node scripts/ops/rotate-keys.mjs closure --out-file F [--apply]
+```
+
+Sem `--apply`, a rotação roda em dry-run. Os backups locais vão para `./backups/` (ignorado pelo git).
 
 ## Fechamento mensal verificado
 

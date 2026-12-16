@@ -36,3 +36,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# Backups lógicos (scripts/ops/backup-verify.sh)
+/backups/
