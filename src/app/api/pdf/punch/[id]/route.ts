@@ -34,8 +34,7 @@ export async function GET(
       geofence_status,
       distance_meters,
       integrity_hash,
-      companies!inner ( legal_name, cnpj ),
-      branches!inner ( name, timezone ),
+      branches!inner ( name, timezone, companies!inner ( legal_name, cnpj ) ),
       employees!inner ( full_name, cpf )
     `,
     )
@@ -47,8 +46,9 @@ export async function GET(
     return NextResponse.json({ message: 'Comprovante não encontrado.' }, { status: 404 });
   }
 
-  const company = Array.isArray(row.companies) ? row.companies[0]! : row.companies;
+  // time_punches nao tem FK direta para companies: a empresa vem pela FK composta da filial.
   const branch = Array.isArray(row.branches) ? row.branches[0]! : row.branches;
+  const company = Array.isArray(branch.companies) ? branch.companies[0]! : branch.companies;
   const emp = Array.isArray(row.employees) ? row.employees[0]! : row.employees;
 
   const pdfBytes = await generatePunchReceiptPdf({

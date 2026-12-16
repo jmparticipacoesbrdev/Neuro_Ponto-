@@ -15,7 +15,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:seed": "tsx supabase/seed.ts",
-    "db:types": "supabase gen types typescript --local > src/infrastructure/supabase/database.types.ts"
+    "db:types": "supabase gen types typescript --local > src/infrastructure/supabase/database.types.ts",
+    "test:e2e": "node scripts/e2e-prepare.mjs && playwright test",
+    "test:e2e:only": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.15.0",
     "@types/qrcode": "^1.5.6",

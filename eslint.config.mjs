@@ -85,6 +85,23 @@ const eslintConfig = [
       ],
     },
   },
+  {
+    // E2E testa somente pela interface/HTTP: sem regras de negocio nem modulos de runtime do app.
+    files: ['e2e/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/domain/*', '@/app/*', '@/lib/*', '@/infrastructure/repositories/*', '@/infrastructure/supabase/server', '@/infrastructure/supabase/client'],
+              message: 'Testes E2E devem exercitar a aplicacao pelo browser/HTTP, nao importar codigo interno.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;
