@@ -101,3 +101,104 @@ test.describe('colaborador', () => {
     expect((await violations()).some((v) => v.startsWith('script-src'))).toBe(true);
   });
 });
+
+test.describe('coletor de violações (report-to / report-uri)', () => {
+  test('respostas anunciam o endpoint de relatório', async ({ request }) => {
+    const res = await request.get('/login');
+    const csp = res.headers()['content-security-policy'];
+    expect(csp).toContain('report-to csp-endpoint');
+    expect(csp).toContain('report-uri /api/csp-report');
+    expect(res.headers()['reporting-endpoints']).toBe(
+      'csp-endpoint="http://127.0.0.1:3100/api/csp-report"',
+    );
+  });
+
+  test.describe('no navegador', () => {
+    test.use({ storageState: USERS.joao.storage });
+
+    test('Chrome gera o relatório csp-violation do XSS bloqueado para o endpoint do coletor', async ({ page }) => {
+      type Report = { type: string; destination: string; status: string; body: Record<string, unknown> };
+      const cdp = await page.context().newCDPSession(page);
+      const reports: Report[] = [];
+      cdp.on('Network.reportingApiReportAdded', (e: { report: Report }) => reports.push(e.report));
+      await cdp.send('Network.enable');
+      await cdp.send('Network.enableReportingApi', { enable: true });
+
+      await page.goto('/ponto');
+      await expect(page.getByRole('button', { name: 'Registrar Ponto Agora' })).toBeEnabled();
+      await page.evaluate(() => {
+        const holder = document.createElement('div');
+        holder.innerHTML = '<img src="data:image/gif;base64,R0lGODlh" onerror="window.__xss = true">';
+        document.body.appendChild(holder);
+      });
+
+      // O Chrome aceita Reporting-Endpoints + report-to e enfileira o relatório para o coletor.
+      // (A entrega é feita em lote pelo serviço de rede, sem prazo garantido; o contrato
+      // HTTP do /api/csp-report é verificado nos testes acima.)
+      await expect
+        .poll(() => reports.find((r) => r.type === 'csp-violation')?.destination, { timeout: 15_000 })
+        .toBe('csp-endpoint');
+      const report = reports.find((r) => r.type === 'csp-violation')!;
+      expect(report.body.effectiveDirective).toBe('script-src-attr');
+    });
+  });
+
+  test('aceita os formatos legado e Reporting API sem sessão', async ({ request }) => {
+    const legacy = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/csp-report' },
+      data: JSON.stringify({
+        'csp-report': {
+          'document-uri': 'http://127.0.0.1:3100/ativar?token=segredo',
+          'blocked-uri': 'inline',
+          'violated-directive': 'script-src-attr',
+          disposition: 'enforce',
+        },
+      }),
+    });
+    expect(legacy.status()).toBe(204);
+
+    const modern = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/reports+json' },
+      data: JSON.stringify([
+        {
+          type: 'csp-violation',
+          age: 0,
+          url: 'http://127.0.0.1:3100/ponto',
+          body: {
+            documentURL: 'http://127.0.0.1:3100/ponto',
+            blockedURL: 'https://evil.example/x.js',
+            effectiveDirective: 'script-src-elem',
+            disposition: 'enforce',
+          },
+        },
+      ]),
+    });
+    expect(modern.status()).toBe(204);
+  });
+
+  test('recusa content-type errado, corpo inválido e corpo grande demais', async ({ request }) => {
+    const wrongType = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'text/plain' },
+      data: '{}',
+    });
+    expect(wrongType.status()).toBe(415);
+
+    const garbage = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/csp-report' },
+      data: '{"csp-report": "não é objeto"}',
+    });
+    expect(garbage.status()).toBe(400);
+
+    const notJson = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/reports+json' },
+      data: 'isso não é json',
+    });
+    expect(notJson.status()).toBe(400);
+
+    const huge = await request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/reports+json' },
+      data: JSON.stringify([{ type: 'csp-violation', body: { pad: 'x'.repeat(70 * 1024) } }]),
+    });
+    expect(huge.status()).toBe(413);
+  });
+});
