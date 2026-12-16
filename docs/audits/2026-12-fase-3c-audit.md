@@ -8,9 +8,9 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 |---|---|---|
 | Alta | 2 | 0 |
 | Média | 2 | 0 |
-| Baixa | 7 | 4 |
+| Baixa | 8 | 3 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 44/44.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 79/79 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 48/48.
 
 ## Achados corrigidos
 
@@ -103,6 +103,23 @@ Incluí o `@axe-core/playwright` no E2E (`e2e/07-a11y.spec.ts`), com as regras W
 
 As telas são avaliadas já com os dados reais gerados pelos fluxos anteriores. O axe encontrou uma única regra violada: contraste de `text-slate-400` sobre branco (2,63:1, mínimo 4,5:1), em 4 pontos de 3 telas. Troquei por `text-slate-500` (cerca de 4,8:1). No `/totem`, de fundo escuro, o `slate-400` passa.
 
+### C12 · Baixa · CSP sem restrição de scripts (antes R4)
+A política anterior cobria só `frame-ancestors`, `base-uri`, `form-action` e `object-src`. Um XSS conseguiria executar scripts inline.
+**Correção:**
+- `src/middleware.ts` gera um nonce de 128 bits por requisição e emite a política montada pela função pura `src/lib/csp.ts`:
+  - `script-src 'self' 'nonce-…' 'strict-dynamic'`, sem `'unsafe-inline'`; `'unsafe-eval'` só em desenvolvimento;
+  - `connect-src` restrito à própria origem e ao Supabase (HTTP e WS);
+  - `img-src 'self' data: blob:`, por causa do QR do totem;
+  - `default-src`, `object-src 'none'`, `base-uri`, `form-action` e `frame-ancestors 'none'`.
+- O nonce chega ao Next.js pelo cabeçalho da requisição, e o Next o aplica aos próprios scripts. O cabeçalho é preservado (com os cookies sincronizados) quando o Supabase renova a sessão no middleware.
+- O layout raiz passou a ser `force-dynamic`, porque páginas estáticas, como o `/totem`, não teriam como receber o nonce.
+- `style-src` mantém `'unsafe-inline'`: os atributos `style` do React (barras de progresso) exigem isso, e CSS não executa código.
+
+**Testes:**
+- unitário (`tests/domain/csp.test.ts`): diretivas, nonce em base64 de 128 bits, URL do Supabase maliciosa ignorada e nonce inválido rejeitado;
+- E2E (`e2e/08-csp.spec.ts`): o nonce muda a cada requisição; todo `<script>` do HTML usa o nonce da própria resposta, inclusive no `/totem`; login, navegação do RH, `/ponto` e `/totem` funcionam sem nenhuma violação; HTML injetado com `onerror` não executa e o navegador registra a violação de `script-src`;
+- toda a suíte E2E e o axe passaram sob a nova política.
+
 ## Verificado sem achado
 
 - **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
@@ -121,7 +138,7 @@ As telas são avaliadas já com os dados reais gerados pelos fluxos anteriores. 
 1. **Anti-replay do TOTP:** resolvido no Postgres (ver C10). O resgate do código e a batida ainda são duas transações: se a batida falhar depois do resgate, o colaborador espera o próximo código (≤ 30 s).
 2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
-4. **CSP parcial:** sem `script-src` com nonce. *Recomendação:* CSP com nonce via middleware antes da produção.
+4. **CSP:** resolvida com nonce por requisição (ver C12). Custo: todas as rotas passaram a ter render dinâmico (sem cache estático do HTML), o que é aceitável para um app autenticado. Monitorar violações em produção com `report-to` quando houver um coletor.
 5. **Acessibilidade:** campos com nome acessível (C9) e WCAG 2.1 AA verificado pelo axe a cada execução do E2E (C11). O axe cobre só as regras automatizáveis: um teste manual com leitor de tela (NVDA/VoiceOver) e navegação só por teclado continua recomendado antes da produção.
 6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
 7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.

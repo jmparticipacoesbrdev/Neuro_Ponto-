@@ -2,8 +2,12 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from './database.types';
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+// requestHeaders: cabeçalhos repassados ao render (ex.: CSP com nonce); preservados
+// também quando o Supabase reescreve a resposta para renovar cookies de sessão.
+export async function updateSession(request: NextRequest, requestHeaders?: Headers) {
+  const next = () =>
+    NextResponse.next({ request: requestHeaders ? { headers: requestHeaders } : request });
+  let supabaseResponse = next();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -20,7 +24,11 @@ export async function updateSession(request: NextRequest) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
-        supabaseResponse = NextResponse.next({ request });
+        if (requestHeaders) {
+          // O render lê os cookies do cabeçalho repassado: sincroniza com os renovados
+          requestHeaders.set('cookie', request.cookies.toString());
+        }
+        supabaseResponse = next();
         for (const { name, value, options } of cookiesToSet) {
           supabaseResponse.cookies.set(name, value, options);
         }
