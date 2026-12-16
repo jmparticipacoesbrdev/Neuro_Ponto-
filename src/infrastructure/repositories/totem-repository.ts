@@ -26,6 +26,7 @@ import {
   signTotemFailureProof,
   signTotemIdProof,
   signTotemPunchProof,
+  signTotemTotpClaimProof,
   type TotemVerificationMethod,
   type TotpStepSeconds,
   verifyTotpCode,
@@ -42,31 +43,6 @@ export class TotemServiceError extends Error {
     this.code = code;
     this.status = status;
   }
-}
-
-// Protecao leve contra reuso do mesmo codigo TOTP em janelas distintas de idempotencyKey
-const usedTotpBuckets = new Map<string, { idempotencyKey: string; expiresAt: number }>();
-
-function checkAndRememberTotpBucket(
-  bucketKey: string,
-  idempotencyKey: string,
-  nowMs: number,
-): void {
-  // Limpa entradas expiradas
-  if (usedTotpBuckets.size > 500) {
-    for (const [k, v] of usedTotpBuckets) {
-      if (v.expiresAt <= nowMs) usedTotpBuckets.delete(k);
-    }
-  }
-  const existing = usedTotpBuckets.get(bucketKey);
-  if (existing && existing.expiresAt > nowMs && existing.idempotencyKey !== idempotencyKey) {
-    throw new TotemServiceError(
-      'TOTP_REPLAYED',
-      'Este código QR já foi utilizado. Aguarde a rotação do próximo código no Totem.',
-      409,
-    );
-  }
-  usedTotpBuckets.set(bucketKey, { idempotencyKey, expiresAt: nowMs + 120_000 });
 }
 
 function createSupabaseAnonClient() {
@@ -111,6 +87,13 @@ function mapRpcError(message: string): TotemServiceError {
   }
   if (code === 'FORBIDDEN' || code === 'INVALID_TOTEM_PROOF') {
     return new TotemServiceError(code, 'Acesso negado para esta operação.', 403);
+  }
+  if (code === 'TOTP_REPLAYED') {
+    return new TotemServiceError(
+      code,
+      'Este código QR já foi utilizado. Aguarde a rotação do próximo código no Totem.',
+      409,
+    );
   }
   if (code === 'LOCKOUT_NOT_FOUND') {
     return new TotemServiceError(code, 'Bloqueio já expirado ou liberado.', 404);
@@ -532,11 +515,26 @@ export async function registerPunchViaTotemQr(
     );
   }
 
-  checkAndRememberTotpBucket(
-    `${dev.id}:${emp.id}:${verification.matchedCounter}`,
-    input.idempotencyKey,
-    nowMs,
-  );
+  // Anti-replay no Postgres: o mesmo codigo so pode ser resgatado uma vez por colaborador
+  // (retry com a mesma idempotencyKey e aceito). Vale entre instancias e restarts.
+  const { error: claimErr } = await supabase.rpc('claim_totem_totp', {
+    p_totem_device_id: dev.id,
+    p_employee_id: emp.id,
+    p_totp_counter: verification.matchedCounter,
+    p_idempotency_key: input.idempotencyKey,
+    p_proof: signTotemTotpClaimProof(
+      {
+        totemDeviceId: dev.id,
+        employeeId: emp.id,
+        totpCounter: verification.matchedCounter,
+        idempotencyKey: input.idempotencyKey,
+      },
+      hmacKey,
+    ),
+  });
+  if (claimErr) {
+    throw mapRpcError(claimErr.message);
+  }
 
   const proof = signTotemPunchProof(
     {

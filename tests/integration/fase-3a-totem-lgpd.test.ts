@@ -25,6 +25,7 @@ import {
   signTotemFailureProof,
   signTotemIdProof,
   signTotemPunchProof,
+  signTotemTotpClaimProof,
   verifyTotpCode,
 } from '@/domain/totem/totp';
 
@@ -741,5 +742,53 @@ describe('Fase 3A Integration — Modo Totem (QR TOTP + Kiosk PIN/Biometria) e L
     });
     const { error: delErr } = await admin.from('kiosk_unlock_events').delete().eq('organization_id', orgId);
     expect(delErr).not.toBeNull();
+  });
+  it('anti-replay do QR TOTP no Postgres: um resgate por colaborador/contador, retry idempotente (Fase 3C)', async () => {
+    const counter = Math.floor(Date.now() / 30_000);
+    const claim = (
+      client: SupabaseClient,
+      employeeId: string,
+      idempotencyKey: string,
+      proof = signTotemTotpClaimProof(
+        { totemDeviceId: activeDeviceId, employeeId, totpCounter: counter, idempotencyKey },
+        CLOSURE_HMAC_KEY,
+      ),
+    ) =>
+      client.rpc('claim_totem_totp', {
+        p_totem_device_id: activeDeviceId,
+        p_employee_id: employeeId,
+        p_totp_counter: counter,
+        p_idempotency_key: idempotencyKey,
+        p_proof: proof,
+      });
+
+    const idemA = randomUUID();
+    const { error: badProofErr } = await claim(emp.client, emp.employeeId, idemA, 'a'.repeat(64));
+    expect(badProofErr?.code).toBe('42501');
+
+    // Anônimo não resgata; RH não resgata em nome de outro colaborador
+    const { error: anonErr } = await claim(anon, emp.employeeId, idemA);
+    expect(anonErr).not.toBeNull();
+    const { error: otherErr } = await claim(hr.client, emp.employeeId, idemA);
+    expect(otherErr?.code).toBe('42501');
+
+    const { error: firstErr } = await claim(emp.client, emp.employeeId, idemA);
+    expect(firstErr).toBeNull();
+
+    // Retry de rede com a mesma idempotency key: aceito
+    const { error: retryErr } = await claim(emp.client, emp.employeeId, idemA);
+    expect(retryErr).toBeNull();
+
+    // Mesmo código com nova tentativa: replay
+    const { error: replayErr } = await claim(emp.client, emp.employeeId, randomUUID());
+    expect(replayErr?.message).toMatch(/^TOTP_REPLAYED/);
+
+    // Outro colaborador pode usar o mesmo código exibido no totem
+    const { error: hrOwnErr } = await claim(hr.client, hr.employeeId, randomUUID());
+    expect(hrOwnErr).toBeNull();
+
+    // Estado privado: sem leitura direta
+    const { error: readErr } = await emp.client.from('totem_totp_redemptions').select('*');
+    expect(readErr?.code).toBe('42501');
   });
 });
