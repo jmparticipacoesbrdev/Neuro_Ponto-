@@ -354,13 +354,21 @@ export function PontoClient({
                 NSR #{formatNsr(selectedReceipt.nsr)}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="no-print rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              Imprimir / Salvar PDF
-            </button>
+            <div className="no-print flex items-center gap-2">
+              <a
+                href={`/api/pdf/punch/${selectedReceipt.id}`}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                Baixar PDF Oficial
+              </a>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Imprimir
+              </button>
+            </div>
           </div>
 
           <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">

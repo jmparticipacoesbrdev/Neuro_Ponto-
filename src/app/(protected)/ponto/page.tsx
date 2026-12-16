@@ -1,7 +1,9 @@
+import { getSelfNoticesForEmployee } from '@/infrastructure/repositories/notices-repository';
 import { getSelfEmployeeDashboard } from '@/infrastructure/repositories/punch-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { getSelfTotemLgpdContext } from '@/infrastructure/repositories/totem-repository';
 import { SelfAdjustmentsClient } from './adjustments-client';
+import { SelfNoticesClient } from './notices-client';
 import { PontoClient } from './ponto-client';
 import { TotemLgpdClient } from './totem-lgpd-client';
 
@@ -34,13 +36,15 @@ export default async function PontoPage() {
     );
   }
 
-  const totemLgpd = await getSelfTotemLgpdContext(
-    activeOrg.organizationId,
-    dashboard.profile.employeeId,
-  );
+  const [totemLgpd, notices] = await Promise.all([
+    getSelfTotemLgpdContext(activeOrg.organizationId, dashboard.profile.employeeId),
+    getSelfNoticesForEmployee(activeOrg.organizationId, dashboard.profile.employeeId),
+  ]);
 
   return (
     <div className="space-y-6">
+      <SelfNoticesClient notices={notices} />
+
       <PontoClient
         organizationId={activeOrg.organizationId}
         profile={{
