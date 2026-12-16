@@ -2,6 +2,9 @@ import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/infrastructure/supabase/database.types';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { getServerEnv } from '@/infrastructure/config/env';
+import { getRequestId } from '@/infrastructure/observability/request-context';
+import { REQUEST_ID_HEADER } from '@/lib/request-id';
 import {
   BIOMETRIC_MATCH_THRESHOLD,
   CURRENT_BIOMETRIC_TERM_TEXT,
@@ -45,39 +48,30 @@ export class TotemServiceError extends Error {
   }
 }
 
-function createSupabaseAnonClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+function coreEnvOrThrow() {
+  try {
+    return getServerEnv();
+  } catch {
     throw new TotemServiceError(
       'SERVER_CONFIG_ERROR',
-      'Configuração Supabase indisponível no servidor.',
+      'Configuração do servidor indisponível para o totem.',
       500,
     );
   }
-  return createClient<Database>(url, anonKey, {
+}
+
+async function createSupabaseAnonClient() {
+  const { supabaseUrl, supabaseAnonKey } = coreEnvOrThrow();
+  const requestId = await getRequestId();
+  return createClient<Database>(supabaseUrl, supabaseAnonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: requestId ? { [REQUEST_ID_HEADER]: requestId } : {} },
   });
 }
 
 function getServerKeys(): { hmacKey: string; encryptionKey: string } {
-  const hmacKey = process.env.CLOSURE_HMAC_KEY?.trim() ?? '';
-  const encryptionKey = process.env.BIOMETRIC_ENCRYPTION_KEY?.trim() ?? '';
-  if (!/^[a-f0-9]{64}$/i.test(hmacKey)) {
-    throw new TotemServiceError(
-      'SERVER_CONFIG_ERROR',
-      'Chave de assinatura do servidor (CLOSURE_HMAC_KEY) indisponível.',
-      500,
-    );
-  }
-  if (!/^[a-f0-9]{64}$/i.test(encryptionKey)) {
-    throw new TotemServiceError(
-      'SERVER_CONFIG_ERROR',
-      'Chave de criptografia biométrica (BIOMETRIC_ENCRYPTION_KEY) indisponível.',
-      500,
-    );
-  }
-  return { hmacKey, encryptionKey };
+  const { closureHmacKey, biometricEncryptionKey } = coreEnvOrThrow();
+  return { hmacKey: closureHmacKey, encryptionKey: biometricEncryptionKey };
 }
 
 function mapRpcError(message: string): TotemServiceError {
@@ -397,7 +391,7 @@ export async function getLiveTotemQr(rawDeviceKey: string): Promise<LiveTotemQrP
   const { hmacKey, encryptionKey } = getServerKeys();
   const deviceKeyHash = hashTotemDeviceKey(rawDeviceKey);
   const proof = signTotemDeviceProof(deviceKeyHash, hmacKey);
-  const anon = createSupabaseAnonClient();
+  const anon = await createSupabaseAnonClient();
 
   const { data, error } = await anon.rpc('resolve_totem_device_for_server', {
     p_device_key_hash: deviceKeyHash,
@@ -565,7 +559,7 @@ export async function registerPunchViaTotemQr(
 // Registra a falha no Postgres (bloqueio progressivo compartilhado entre instancias)
 // e devolve o erro a ser exibido. Falha ao registrar nao pode liberar a tentativa.
 async function recordKioskFailure(
-  anon: ReturnType<typeof createSupabaseAnonClient>,
+  anon: Awaited<ReturnType<typeof createSupabaseAnonClient>>,
   deviceId: string,
   cpf: string,
   hmacKey: string,
@@ -600,7 +594,7 @@ export async function registerKioskPunch(input: {
   punchType?: 'IN' | 'BREAK_OUT' | 'BREAK_IN' | 'OUT' | null;
 }) {
   const { hmacKey, encryptionKey } = getServerKeys();
-  const anon = createSupabaseAnonClient();
+  const anon = await createSupabaseAnonClient();
   const deviceKeyHash = hashTotemDeviceKey(input.rawDeviceKey);
 
   const { data: devRaw, error: devErr } = await anon.rpc('resolve_totem_device_for_server', {

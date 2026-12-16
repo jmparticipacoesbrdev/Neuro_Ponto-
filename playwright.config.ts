@@ -38,5 +38,8 @@ export default defineConfig({
     timeout: 300_000,
     stdout: 'ignore',
     stderr: 'pipe',
+    // Regra "zero service_role no runtime": em produção o servidor não sobe com a chave.
+    // Valor vazio impede o Next de carregá-la do .env.local (o verificador do E2E a lê à parte).
+    env: { SUPABASE_SERVICE_ROLE_KEY: '' },
   },
 });

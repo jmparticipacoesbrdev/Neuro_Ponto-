@@ -5,6 +5,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
+import { getServerEnv } from '@/infrastructure/config/env';
 import { check, field, FiscalError, idType, inpiNumber, sha256 } from '@/domain/fiscal/common';
 
 const run = promisify(execFile);
@@ -54,8 +55,13 @@ export async function checkRegistrationDocument(path: string, expected: string) 
 }
 
 export function auditProof(userId: string, manifest: string) {
-  const key = process.env.CLOSURE_HMAC_KEY;
-  check(key && /^[a-f0-9]{64}$/i.test(key), 'Chave de auditoria indisponível.');
+  let key: string | undefined;
+  try {
+    key = getServerEnv().closureHmacKey;
+  } catch {
+    key = undefined;
+  }
+  check(key, 'Chave de auditoria indisponível.');
   return createHmac('sha256', Buffer.from(key, 'hex'))
     .update('fiscal-v1|' + userId + '|' + manifest)
     .digest('hex');
