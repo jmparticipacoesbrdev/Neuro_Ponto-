@@ -607,6 +607,32 @@ isOneToOne: false
       referencedColumns: ["id","organization_id"]
     }
                   ]
+                },"totem_totp_redemptions": {
+                  Row: {
+                    "employee_id": string,"idempotency_key": string,"redeemed_at": string,"totem_device_id": string,"totp_counter": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "employee_id": string,"idempotency_key": string,"redeemed_at"?: string,"totem_device_id": string,"totp_counter": number
+                  }
+                  Update: {
+                    "employee_id"?: string,"idempotency_key"?: string,"redeemed_at"?: string,"totem_device_id"?: string,"totp_counter"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "totem_totp_redemptions_employee_id_fkey"
+      columns: ["employee_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "totem_totp_redemptions_totem_device_id_fkey"
+      columns: ["totem_device_id"]
+isOneToOne: false
+      referencedRelation: "totem_devices"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"vacation_requests": {
                   Row: {
                     "abono_pecuniario_days": number,"abono_requires_employer_consent": boolean,"acquisition_end": string,"acquisition_start": string,"company_id": string,"concession_limit": string,"days_count": number,"employee_id": string,"end_date": string,"entitled_days": number,"id": string,"organization_id": string,"requested_at": string,"requested_by_user_id": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by_user_id": string | null,"start_date": string,"status": string
@@ -670,6 +696,9 @@ isOneToOne: false
                            },
 "claim_employee_invitation":
 { Args: { "p_cpf": string,"p_token": string }; Returns: Json
+                           },
+"claim_totem_totp":
+{ Args: { "p_employee_id": string,"p_idempotency_key": string,"p_proof": string,"p_totem_device_id": string,"p_totp_counter": number }; Returns: Json
                            },
 "close_monthly_timesheet":
 { Args: { "p_employee_id": string,"p_proof": string,"p_reference_month": string,"p_snapshot": string,"p_timesheet_hash": string,"p_totals": string }; Returns: Json

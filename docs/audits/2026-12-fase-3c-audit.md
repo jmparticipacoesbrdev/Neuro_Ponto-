@@ -8,9 +8,9 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 |---|---|---|
 | Alta | 2 | 0 |
 | Média | 2 | 0 |
-| Baixa | 5 | 6 |
+| Baixa | 6 | 5 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 26/26 · `test:e2e` 30/30.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 30/30.
 
 ## Achados corrigidos
 
@@ -83,6 +83,18 @@ Havia 66 campos sem nome acessível em 13 telas: rótulos sem `htmlFor` ou campo
 
 Uma varredura automática confirma que não sobrou nenhum campo sem nome. O E2E passou a localizar campos pelo rótulo (`getByLabel`) em vez do placeholder.
 
+### C10 · Baixa · Anti-replay do QR TOTP em memória (antes R1)
+O `Map` no processo do Next.js não era compartilhado entre instâncias e se perdia no restart.
+**Correção:** migration `20261216001100`:
+- tabela privada `totem_totp_redemptions`, com PK `(totem, colaborador, contador TOTP)`;
+- RPC `claim_totem_totp`, com prova HMAC `totem-totp-v1`. Exige que o colaborador seja o usuário autenticado, ativo e da empresa do totem ativo;
+- retry com a mesma `idempotency_key` é aceito;
+- nova tentativa com o mesmo código recebe `TOTP_REPLAYED` (API 409);
+- linhas com mais de 10 min são removidas de forma oportunista.
+
+O `Map` do processo foi removido.
+**Testes:** domínio (prova = fórmula SQL), integração (prova inválida, anônimo e RH em nome de outro recusados, retry idempotente, replay recusado, outro colaborador pode usar o mesmo código, tabela ilegível) e E2E (`03-totem`, replay da Maria).
+
 ## Verificado sem achado
 
 - **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
@@ -98,12 +110,7 @@ Uma varredura automática confirma que não sobrou nenhum campo sem nome. O E2E 
 
 ## Riscos aceitos e recomendações
 
-1. **Anti-replay do TOTP em memória** (`usedTotpBuckets`, regra `server-no-shared-module-state`). O estado não é compartilhado entre instâncias e se perde no restart. Mitigações atuais:
-   - a chave do bucket é por colaborador;
-   - a janela é de ±1 passo;
-   - há debounce de 60 s no banco.
-
-   *Recomendação:* antes de escalar horizontalmente, mover para uma tabela com PK `(device, employee, counter)`.
+1. **Anti-replay do TOTP:** resolvido no Postgres (ver C10). O resgate do código e a batida ainda são duas transações: se a batida falhar depois do resgate, o colaborador espera o próximo código (≤ 30 s).
 2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
 4. **CSP parcial:** sem `script-src` com nonce. *Recomendação:* CSP com nonce via middleware antes da produção.

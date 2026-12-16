@@ -218,6 +218,26 @@ export function signTotemFailureProof(
   return hmacServerProof(`totem-fail-v1|${deviceId}|${cleanCpf}`, hmacKeyHex);
 }
 
+// Prova para resgatar (uma única vez por colaborador) o contador TOTP validado no servidor.
+// O anti-replay vive no Postgres (PK device+colaborador+contador), valendo entre instâncias.
+export function signTotemTotpClaimProof(
+  input: {
+    totemDeviceId: string;
+    employeeId: string;
+    totpCounter: number;
+    idempotencyKey: string;
+  },
+  hmacKeyHex: string,
+): string {
+  if (!Number.isSafeInteger(input.totpCounter) || input.totpCounter < 0) {
+    throw new Error('Contador TOTP inválido.');
+  }
+  return hmacServerProof(
+    `totem-totp-v1|${input.totemDeviceId}|${input.employeeId}|${input.totpCounter}|${input.idempotencyKey}`,
+    hmacKeyHex,
+  );
+}
+
 export function signTotemPunchProof(
   input: {
     totemDeviceId: string;
