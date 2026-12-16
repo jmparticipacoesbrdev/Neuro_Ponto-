@@ -1,0 +1,86 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { verifierDb } from './support/env';
+import { USERS } from './support/users';
+
+// Auditoria automática WCAG 2.1 A/AA (axe-core) nas telas principais, já com os dados
+// gerados pelos fluxos anteriores (batidas, avisos, espelho fechado, bloqueios).
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function expectNoA11yViolations(page: Page, path: string, prepare?: (page: Page) => Promise<void>) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  await prepare?.(page);
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const summary = violations.map((v) => ({
+    rule: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes.slice(0, 5).map((n) => `${n.target.join(' ')} :: ${n.failureSummary?.split('\n')[1]?.trim() ?? ''}`),
+    total: v.nodes.length,
+  }));
+  expect(summary, `Violações WCAG em ${path}`).toEqual([]);
+}
+
+test.describe('Acessibilidade — telas públicas', () => {
+  for (const path of ['/login', '/totem']) {
+    test(`sem violações WCAG 2.1 AA em ${path}`, async ({ page }) => {
+      await expectNoA11yViolations(page, path);
+    });
+  }
+
+  test('sem violações WCAG 2.1 AA no /totem pareado (QR ativo)', async ({ browser, page }) => {
+    const hr = await browser.newContext({ storageState: USERS.hr.storage });
+    const { data: branch } = await verifierDb()
+      .from('branches')
+      .select('id')
+      .eq('name', 'Matriz Paulista (STRICT)')
+      .single();
+    const created = await hr.request.post('/api/totem/devices', {
+      data: { branchId: branch!.id, name: 'Tablet A11y E2E', totpStepSeconds: 30 },
+    });
+    expect(created.ok()).toBe(true);
+    const { deviceKey } = (await created.json()) as { deviceKey: string };
+    await hr.close();
+
+    await page.addInitScript((key) => window.localStorage.setItem('np_totem_device_key', key), deviceKey);
+    await expectNoA11yViolations(page, '/totem', async (p) => {
+      await expect(p.getByRole('img', { name: 'QR Code TOTP do Totem' })).toBeVisible();
+    });
+  });
+});
+
+test.describe('Acessibilidade — colaborador', () => {
+  test.use({ storageState: USERS.joao.storage });
+
+  for (const path of ['/ponto', '/espelho', '/ferias']) {
+    test(`sem violações WCAG 2.1 AA em ${path}`, async ({ page }) => {
+      await expectNoA11yViolations(page, path);
+    });
+  }
+});
+
+test.describe('Acessibilidade — painel do RH', () => {
+  test.use({ storageState: USERS.hr.storage });
+
+  test('sem violações WCAG 2.1 AA em /painel/avisos com as leituras expandidas', async ({ page }) => {
+    await expectNoA11yViolations(page, '/painel/avisos', async (p) => {
+      await p.getByRole('button', { name: /^Leituras \(/ }).first().click();
+      await expect(p.getByText(/Confirmaram Leitura/).first()).toBeVisible();
+    });
+  });
+
+  for (const path of [
+    '/painel',
+    '/painel/totens',
+    '/painel/cadastros',
+    '/painel/ajustes',
+    '/painel/fechamento',
+    '/painel/ferias-sobreaviso',
+    '/painel/fiscal',
+  ]) {
+    test(`sem violações WCAG 2.1 AA em ${path}`, async ({ page }) => {
+      await expectNoA11yViolations(page, path);
+    });
+  }
+});

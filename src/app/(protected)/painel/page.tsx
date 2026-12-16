@@ -147,7 +147,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-900">
                       {formatMinutesAsHours(item.calculation.workedClockMinutes)}
-                      <span className="ml-1 text-xs text-slate-400">
+                      <span className="ml-1 text-xs text-slate-500">
                         / {formatMinutesAsHours(item.calculation.expectedMinutes)}
                       </span>
                     </td>
@@ -163,7 +163,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
                     </td>
                     <td className="px-4 py-3">
                       {item.calculation.flags.length === 0 ? (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-slate-500">—</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {item.calculation.flags.map((flag) => (
