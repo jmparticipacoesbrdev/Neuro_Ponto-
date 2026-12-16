@@ -147,6 +147,16 @@ export function NavClient({
                   Fechamento
                 </Link>
                 <Link
+                  href="/painel/relatorios"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/relatorios')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Relatórios
+                </Link>
+                <Link
                   href="/painel/fiscal"
                   className={`rounded-md px-3 py-1.5 font-medium transition ${
                     pathname.startsWith('/painel/fiscal')

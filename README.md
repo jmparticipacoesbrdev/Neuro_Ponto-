@@ -43,6 +43,21 @@ A prévia fica disponível até as 16h locais do primeiro dia seguinte à compet
 
 Os testes de integração criam usuários e dados. Use um Supabase descartável com as chaves da mesma instância, inclusive a chave de fechamento.
 
+## Relatórios e exportação de folha
+
+A tela `/painel/relatorios` e a rota `GET /api/payroll/export?companyId=&month=YYYY-MM&branchId=&format=csv|xlsx` ficam restritas a proprietário, administrador e RH, com leitura pela sessão do usuário (RLS). As verbas vêm somente dos espelhos fechados (`totals_json` e `snapshot_json` congelados). Nada é recalculado. Os espelhos ainda não fechados ficam fora do arquivo e são listados na tela, na aba Resumo do XLSX e no cabeçalho `X-Payroll-Open-Timesheets`.
+
+| Código | Verba |
+|---|---|
+| `HE50` e `HE100` | Horas extras pagas na folha. Com banco de horas, `HE50` exclui o vencido, que sai em `BH_EXP` para não ser pago em dobro |
+| `ADN` e `RHN` | Horas noturnas com a prorrogação e a redução da hora noturna |
+| `FALTA` | Faltas e atrasos descontados na folha, após a compensação no banco |
+| `BH_CRED`, `BH_DEB`, `BH_SALDO` e `BH_EXP` | Movimentos e saldo final do banco de horas |
+| `SOBREAV` e `ACION` | Sobreaviso equivalente (1/3) e horas acionadas |
+| `ABONO_MIN`, `FERIAS_DIAS` e `ABONO_PEC_DIAS` | Ausências abonadas, dias de férias e abono pecuniário das férias iniciadas na competência |
+
+O CSV usa UTF-8 com BOM, `;`, CRLF e horas centesimais com vírgula, e neutraliza fórmulas nos campos de texto. O XLSX traz horas decimais exatas na aba Folha e indicadores e totais na aba Resumo. O filtro de filial usa a filial atual do colaborador, e o arquivo mostra a filial gravada no espelho. Os valores em reais e o mapeamento para as rubricas do software de folha ficam fora do sistema.
+
 ## Permissões por organização
 
 A migration `20261216000400_tenant_permissions.sql` mantém as decisões de acesso no PostgreSQL. As APIs de escrita também conferem a organização ativa da sessão. Convites são resgatados antes da seleção da organização.
