@@ -34,10 +34,20 @@ interface EmployeeLgpdItem {
   termVersion: string | null;
 }
 
+interface KioskLockoutItem {
+  scope: 'EMPLOYEE' | 'DEVICE';
+  subjectId: string;
+  label: string;
+  detail: string | null;
+  failedCount: number;
+  lockedUntil: string;
+}
+
 interface TotensClientProps {
   initialDevices: TotemDeviceItem[];
   branches: BranchOption[];
   employeesLgpd: EmployeeLgpdItem[];
+  lockouts: KioskLockoutItem[];
 }
 
 function formatDateTime(iso: string | null): string {
@@ -62,6 +72,7 @@ export function TotensClient({
   initialDevices,
   branches,
   employeesLgpd,
+  lockouts,
 }: TotensClientProps) {
   const router = useRouter();
   const [name, setName] = useState('');
@@ -79,6 +90,8 @@ export function TotensClient({
   const [pinTargetId, setPinTargetId] = useState<string | null>(null);
   const [pinValue, setPinValue] = useState('');
   const [pinFeedback, setPinFeedback] = useState<string | null>(null);
+  const pinTargetName = employeesLgpd.find((e) => e.employeeId === pinTargetId)?.fullName ?? null;
+  const [unlockReasons, setUnlockReasons] = useState<Record<string, string>>({});
 
   async function handleCreateDevice(e: React.FormEvent) {
     e.preventDefault();
@@ -183,6 +196,41 @@ export function TotensClient({
     }
   }
 
+  async function handleReleaseLockout(item: KioskLockoutItem) {
+    const key = `${item.scope}:${item.subjectId}`;
+    const reason = (unlockReasons[key] ?? '').trim();
+    if (reason.length < 3) {
+      setError('Informe o motivo do desbloqueio (mínimo 3 caracteres).');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setPinFeedback(null);
+    try {
+      const res = await fetch('/api/totem/lockouts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: item.scope, subjectId: item.subjectId, reason }),
+      });
+      const json = (await res.json().catch(() => null)) as { message?: string } | null;
+      if (!res.ok) {
+        setError(json?.message ?? 'Erro ao liberar o bloqueio do kiosk.');
+        return;
+      }
+      setUnlockReasons((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      setPinFeedback(`Bloqueio de ${item.label} liberado e registrado na trilha de auditoria.`);
+      router.refresh();
+    } catch {
+      setError('Falha de rede ao liberar o bloqueio.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copyKey(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -215,13 +263,13 @@ export function TotensClient({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
         </div>
       )}
 
       {pinFeedback && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {pinFeedback}
         </div>
       )}
@@ -261,10 +309,11 @@ export function TotensClient({
         <h2 className="text-lg font-semibold text-slate-900">Cadastrar Novo Dispositivo Totem</h2>
         <form onSubmit={handleCreateDevice} className="mt-4 grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="totem-device-name" className="block text-xs font-medium text-slate-700">
               Nome do Equipamento
             </label>
             <input
+              id="totem-device-name"
               type="text"
               required
               minLength={2}
@@ -276,8 +325,11 @@ export function TotensClient({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">Filial</label>
+            <label htmlFor="totem-device-branch" className="block text-xs font-medium text-slate-700">
+              Filial
+            </label>
             <select
+              id="totem-device-branch"
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
               required
@@ -292,8 +344,11 @@ export function TotensClient({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">Rotação QR TOTP</label>
+            <label htmlFor="totem-device-step" className="block text-xs font-medium text-slate-700">
+              Rotação QR TOTP
+            </label>
             <select
+              id="totem-device-step"
               value={totpStepSeconds}
               onChange={(e) => setTotpStepSeconds(Number(e.target.value) as 15 | 30)}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -370,6 +425,7 @@ export function TotensClient({
                           type="button"
                           disabled={busy}
                           onClick={() => handleRevokeDevice(d.id)}
+                          aria-label={`Revogar totem ${d.name}`}
                           className="rounded-md border border-rose-300 px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                         >
                           Revogar
@@ -382,6 +438,87 @@ export function TotensClient({
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section
+        id="bloqueios"
+        aria-labelledby="bloqueios-titulo"
+        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+      >
+        <div>
+          <h2 id="bloqueios-titulo" className="text-lg font-semibold text-slate-900">
+            Bloqueios Ativos do Kiosk ({lockouts.length})
+          </h2>
+          <p className="text-xs text-slate-600">
+            Após 5 PINs/biometrias inválidos em 15 minutos (por colaborador) ou 20 (por totem), o
+            registro no kiosk fica bloqueado por 15 minutos. Confirme a identidade antes de liberar:
+            cada liberação fica gravada com seu usuário e o motivo.
+          </p>
+        </div>
+
+        {lockouts.length === 0 ? (
+          <p className="text-sm text-slate-500">Nenhum bloqueio ativo.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {lockouts.map((item) => {
+              const key = `${item.scope}:${item.subjectId}`;
+              const reasonId = `unlock-reason-${item.subjectId}`;
+              return (
+                <li key={key} className="flex flex-wrap items-end justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                        {item.scope === 'EMPLOYEE' ? 'Colaborador' : 'Totem'}
+                      </span>
+                      <span className="font-medium text-slate-900">{item.label}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {item.detail ? `${item.detail} • ` : ''}
+                      {item.failedCount} falha(s) • bloqueado até{' '}
+                      {new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' }).format(
+                        new Date(item.lockedUntil),
+                      )}
+                    </p>
+                  </div>
+                  <form
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleReleaseLockout(item);
+                    }}
+                  >
+                    <div>
+                      <label htmlFor={reasonId} className="block text-xs font-medium text-slate-700">
+                        Motivo do desbloqueio — {item.label}
+                      </label>
+                      <input
+                        id={reasonId}
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={300}
+                        value={unlockReasons[key] ?? ''}
+                        onChange={(e) =>
+                          setUnlockReasons((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
+                        placeholder="Ex.: identidade conferida pelo RH"
+                        className="mt-1 w-64 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      aria-label={`Desbloquear ${item.label}`}
+                      className="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-60"
+                    >
+                      Desbloquear
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
@@ -401,10 +538,13 @@ export function TotensClient({
             className="flex flex-wrap items-end gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4"
           >
             <div>
-              <label className="block text-xs font-semibold text-indigo-950">
+              <label htmlFor="totem-employee-pin" className="block text-xs font-semibold text-indigo-950">
                 Novo PIN de 6 dígitos (numérico)
+                {pinTargetName ? ` — ${pinTargetName}` : ''}
               </label>
               <input
+                id="totem-employee-pin"
+                autoComplete="off"
                 type="password"
                 inputMode="numeric"
                 pattern="\d{6}"
@@ -487,6 +627,7 @@ export function TotensClient({
                     <button
                       type="button"
                       disabled={busy}
+                      aria-label={`Definir PIN de ${emp.fullName}`}
                       onClick={() => {
                         setPinTargetId(emp.employeeId);
                         setPinValue('');
@@ -500,6 +641,7 @@ export function TotensClient({
                         type="button"
                         disabled={busy}
                         onClick={() => handleRevokeConsentForEmployee(emp.employeeId)}
+                        aria-label={`Revogar LGPD de ${emp.fullName}`}
                         className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
                       >
                         Revogar LGPD

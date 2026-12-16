@@ -248,10 +248,11 @@ export function TotemKioskClient() {
 
           <form onSubmit={handlePair} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300">
+              <label htmlFor="kiosk-chave-do-dispositivo" className="block text-xs font-medium text-slate-300">
                 Chave do Dispositivo (X-Totem-Device-Key)
               </label>
               <input
+                id="kiosk-chave-do-dispositivo"
                 type="password"
                 required
                 minLength={16}
@@ -397,10 +398,11 @@ export function TotemKioskClient() {
 
               <form onSubmit={handleKioskPinPunch} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300">
+                  <label htmlFor="kiosk-cpf" className="block text-xs font-medium text-slate-300">
                     CPF (somente números)
                   </label>
                   <input
+                    id="kiosk-cpf"
                     type="text"
                     inputMode="numeric"
                     required
@@ -413,10 +415,11 @@ export function TotemKioskClient() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300">
+                  <label htmlFor="kiosk-pin-de-6" className="block text-xs font-medium text-slate-300">
                     PIN de 6 dígitos
                   </label>
                   <input
+                    id="kiosk-pin-de-6"
                     type="password"
                     inputMode="numeric"
                     required

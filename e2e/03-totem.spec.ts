@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { verifierDb } from './support/env';
 import { CPF, USERS } from './support/users';
 
 // Fluxo completo do Modo Totem:
@@ -24,7 +25,7 @@ test('RH cadastra o totem e define o PIN do colaborador sem conta', async ({ bro
   deviceName = `Tablet E2E ${Date.now()}`;
 
   await page.goto('/painel/totens');
-  await page.getByPlaceholder('Ex.: Tablet Portaria Principal').fill(deviceName);
+  await page.getByLabel('Nome do Equipamento').fill(deviceName);
   await page.getByRole('button', { name: 'Gerar Dispositivo & Chave' }).click();
   await expect(page.getByText('Chave de Pareamento Gerada (Exibida Uma Única Vez)')).toBeVisible();
   deviceKey = (await page.locator('div.font-mono.break-all', { hasText: /^np_totem_/ }).innerText()).trim();
@@ -33,7 +34,7 @@ test('RH cadastra o totem e define o PIN do colaborador sem conta', async ({ bro
   const carlosRow = page.getByRole('row', { name: /Carlos Pereira/ });
   await expect(carlosRow).toContainText('Somente Totem');
   await carlosRow.getByRole('button', { name: 'Definir PIN' }).click();
-  await page.getByPlaceholder('000000').fill(CARLOS_PIN);
+  await page.getByLabel(/Novo PIN de 6 dígitos.*Carlos Pereira/).fill(CARLOS_PIN);
   await page.getByRole('button', { name: 'Salvar PIN' }).click();
   await expect(page.getByText('PIN de 6 dígitos configurado com sucesso')).toBeVisible();
   await hr.close();
@@ -54,22 +55,22 @@ test('Carlos bate no kiosk por CPF/PIN e o painel do RH atualiza sem recarregar'
   const kiosk = await browser.newContext();
   const totem = await kiosk.newPage();
   await totem.goto('/totem');
-  await totem.getByPlaceholder('np_totem_...').fill(deviceKey);
+  await totem.getByLabel('Chave do Dispositivo (X-Totem-Device-Key)').fill(deviceKey);
   const firstQr = readTotemCode(totem);
   await totem.getByRole('button', { name: 'Ativar Modo Totem' }).click();
   await firstQr;
   await expect(totem.getByRole('heading', { level: 1 })).toContainText(deviceName);
 
   // PIN errado: recusado, sem NSR
-  await totem.getByPlaceholder('00000000000').fill(CPF.carlos);
-  await totem.getByPlaceholder('••••••').fill('000001');
+  await totem.getByLabel('CPF (somente números)').fill(CPF.carlos);
+  await totem.getByLabel('PIN de 6 dígitos').fill('000001');
   await totem.getByRole('button', { name: 'Confirmar Registro de Ponto' }).click();
   await expect(totem.getByText(/CPF ou credencial inválida|PIN/i).first()).toBeVisible();
   await expect(totem.getByText('Comprovante REP-P Emitido')).toHaveCount(0);
 
   // PIN correto
-  await totem.getByPlaceholder('00000000000').fill(CPF.carlos);
-  await totem.getByPlaceholder('••••••').fill(CARLOS_PIN);
+  await totem.getByLabel('CPF (somente números)').fill(CPF.carlos);
+  await totem.getByLabel('PIN de 6 dígitos').fill(CARLOS_PIN);
   await totem.getByRole('button', { name: 'Confirmar Registro de Ponto' }).click();
   await expect(totem.getByText('Comprovante REP-P Emitido')).toBeVisible();
   await expect(totem.getByText('Carlos Pereira', { exact: false }).last()).toBeVisible();
@@ -95,8 +96,8 @@ test('Maria bate via QR TOTP em /ponto e o codigo nao pode ser reutilizado', asy
   const page = await maria.newPage();
   await page.goto('/ponto');
 
-  const deviceInput = page.getByPlaceholder('UUID exibido no rodapé do Totem');
-  const codeInput = page.getByPlaceholder('000000');
+  const deviceInput = page.getByLabel('ID do Totem');
+  const codeInput = page.getByLabel('Código 6 dígitos');
   const submit = page.getByRole('button', { name: 'Confirmar Batida via Totem' });
 
   // Codigo invalido
@@ -139,6 +140,38 @@ test('kiosk bloqueia o CPF apos 5 PINs invalidos (anti forca bruta)', async ({ r
 
   // Durante o bloqueio, nem um PIN qualquer chega a ser avaliado
   expect((await attempt('999999')).status()).toBe(429);
+});
+
+test('RH ve o alerta no painel e desbloqueia o CPF com motivo registrado', async ({ browser, request }) => {
+  const hr = await browser.newContext({ storageState: USERS.hr.storage });
+  const page = await hr.newPage();
+
+  await page.goto('/painel');
+  const alert = page.getByRole('alert').filter({ hasText: 'bloqueio(s) ativo(s) no kiosk' });
+  await expect(alert).toContainText('Maria Oliveira');
+  await alert.getByRole('link', { name: 'Revisar bloqueios' }).click();
+  await expect(page).toHaveURL(/\/painel\/totens#bloqueios$/);
+
+  const section = page.getByRole('region', { name: /Bloqueios Ativos do Kiosk/ });
+  await expect(section).toContainText('5 falha(s)');
+  await section.getByLabel('Motivo do desbloqueio — Maria Oliveira').fill('Identidade conferida pelo RH (E2E)');
+  await section.getByRole('button', { name: 'Desbloquear Maria Oliveira' }).click();
+  await expect(page.getByRole('status')).toContainText('Bloqueio de Maria Oliveira liberado');
+  await expect(section).toContainText('Nenhum bloqueio ativo.');
+
+  const { data: events } = await verifierDb()
+    .from('kiosk_unlock_events')
+    .select('reason, failed_count_at_release')
+    .eq('reason', 'Identidade conferida pelo RH (E2E)');
+  expect(events).toEqual([{ reason: 'Identidade conferida pelo RH (E2E)', failed_count_at_release: 5 }]);
+  await hr.close();
+
+  // Depois do desbloqueio o kiosk volta a avaliar o PIN (401, nao 429)
+  const retry = await request.post('/api/totem/kiosk-punch', {
+    headers: { 'X-Totem-Device-Key': deviceKey },
+    data: { idempotencyKey: crypto.randomUUID(), cpf: CPF.maria, pin: '123123' },
+  });
+  expect(retry.status()).toBe(401);
 });
 
 test('RH revoga o totem e o kiosk deixa de aceitar a chave', async ({ browser, request }) => {

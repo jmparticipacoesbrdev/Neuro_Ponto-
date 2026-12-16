@@ -1,5 +1,8 @@
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
-import { getTotensPanelData } from '@/infrastructure/repositories/totem-repository';
+import {
+  getTotensPanelData,
+  listKioskLockoutsForOrg,
+} from '@/infrastructure/repositories/totem-repository';
 import { TotensClient } from './totens-client';
 
 export default async function TotensPage() {
@@ -14,13 +17,17 @@ export default async function TotensPage() {
     );
   }
 
-  const data = await getTotensPanelData(activeOrg.organizationId);
+  const [data, lockouts] = await Promise.all([
+    getTotensPanelData(activeOrg.organizationId),
+    listKioskLockoutsForOrg(activeOrg.organizationId),
+  ]);
 
   return (
     <TotensClient
       initialDevices={data.devices}
       branches={data.branches}
       employeesLgpd={data.employeesLgpd}
+      lockouts={lockouts}
     />
   );
 }

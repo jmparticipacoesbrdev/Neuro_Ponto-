@@ -14,10 +14,10 @@ test('RH publica aviso segmentado por filial', async ({ browser }) => {
   const page = await hr.newPage();
   await page.goto('/painel/avisos');
 
-  await page.getByPlaceholder('Ex.: Fechamento de ponto').fill(title);
-  await page.getByPlaceholder('Escreva as orientações para a equipe...').fill(body);
-  await page.locator('select').filter({ hasText: 'Toda a Organização' }).selectOption('BRANCH');
-  const branchSelect = page.locator('select').filter({ hasText: 'Matriz Paulista' });
+  await page.getByLabel('Título').fill(title);
+  await page.getByLabel('Mensagem').fill(body);
+  await page.getByLabel('Segmentação').selectOption('BRANCH');
+  const branchSelect = page.getByLabel('Filial');
   const matrizValue = await branchSelect.locator('option', { hasText: 'Matriz Paulista' }).getAttribute('value');
   await branchSelect.selectOption(matrizValue!);
   await page.getByRole('button', { name: 'Publicar Aviso' }).click();

@@ -221,6 +221,7 @@ export function FeriasSobreavisoClient({
         </h2>
         <form onSubmit={handleScheduleOnCall} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
           <select
+            aria-label="Colaborador do sobreaviso"
             value={empId}
             onChange={(e) => setEmpId(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -232,6 +233,7 @@ export function FeriasSobreavisoClient({
             ))}
           </select>
           <input
+            aria-label="Início do sobreaviso"
             type="datetime-local"
             required
             value={startsAt}
@@ -239,6 +241,7 @@ export function FeriasSobreavisoClient({
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
           <input
+            aria-label="Fim do sobreaviso"
             type="datetime-local"
             required
             value={endsAt}
@@ -253,6 +256,7 @@ export function FeriasSobreavisoClient({
             Agendar Sobreaviso
           </button>
           <input
+            aria-label="Observação do sobreaviso"
             type="text"
             placeholder="Observacao opcional (ex: Plantao N2)"
             value={note}

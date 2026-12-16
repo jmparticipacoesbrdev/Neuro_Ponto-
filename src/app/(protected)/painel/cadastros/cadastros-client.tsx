@@ -345,6 +345,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               Pre-cadastrar Colaborador (user_id NULL ate ativacao por convite)
             </h2>
             <input
+              aria-label="Nome completo do colaborador"
               required
               placeholder="Nome completo"
               value={empName}
@@ -352,6 +353,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
+              aria-label="CPF do colaborador (11 dígitos)"
               required
               placeholder="CPF (11 digitos)"
               value={empCpf}
@@ -359,6 +361,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
             />
             <input
+              aria-label="Matrícula eSocial"
               placeholder="Matrícula eSocial (múltiplos vínculos)"
               maxLength={30}
               value={registration}
@@ -366,6 +369,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
+              aria-label="Data de admissão"
               required
               type="date"
               value={empAdmission}
@@ -373,6 +377,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <select
+              aria-label="Filial do colaborador"
               required
               value={empBranchId}
               onChange={(e) => setEmpBranchId(e.target.value)}
@@ -385,6 +390,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               ))}
             </select>
             <select
+              aria-label="Escala de trabalho do colaborador"
               required
               value={empScheduleId}
               onChange={(e) => setEmpScheduleId(e.target.value)}
@@ -484,6 +490,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4"
           >
             <input
+              aria-label="Razão social da empresa"
               required
               placeholder="Razao Social"
               value={compLegal}
@@ -491,6 +498,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
+              aria-label="Nome fantasia da empresa"
               required
               placeholder="Nome Fantasia"
               value={compTrade}
@@ -498,6 +506,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
+              aria-label="CNPJ da empresa (14 dígitos)"
               required
               placeholder="CNPJ (14 digitos)"
               value={compCnpj}
@@ -548,6 +557,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3"
           >
             <select
+              aria-label="Empresa da filial"
               required
               value={brCompanyId}
               onChange={(e) => setBrCompanyId(e.target.value)}
@@ -560,6 +570,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               ))}
             </select>
             <input
+              aria-label="Nome da filial"
               required
               placeholder="Nome da Filial"
               value={brName}
@@ -567,6 +578,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
+              aria-label="Fuso horário IANA da filial"
               required
               placeholder="Timezone IANA"
               value={brTz}
@@ -574,6 +586,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
             />
             <select
+              aria-label="Modo da cerca eletrônica"
               value={brMode}
               onChange={(e) => setBrMode(e.target.value as 'STRICT' | 'AUDIT' | 'NONE')}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -585,6 +598,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             {brMode !== 'NONE' && (
               <>
                 <input
+                  aria-label="Latitude da filial"
                   required
                   type="number"
                   step="any"
@@ -594,6 +608,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                   className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
                 <input
+                  aria-label="Longitude da filial"
                   required
                   type="number"
                   step="any"
@@ -603,6 +618,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                   className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
                 <input
+                  aria-label="Raio da cerca eletrônica em metros"
                   required
                   type="number"
                   min={10}
@@ -661,6 +677,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3"
           >
             <input
+              aria-label="Nome da escala"
               required
               placeholder="Nome da Escala"
               value={schName}
@@ -668,6 +685,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <select
+              aria-label="Tipo de escala"
               value={schType}
               onChange={(e) => {
                 setSchType(e.target.value as '5x2' | '6x1' | '12x36' | 'flexible');
@@ -685,12 +703,14 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             {schType === '12x36' ? (
               <>
                 <input
+                  aria-label="Data âncora do ciclo 12x36"
                   type="date"
                   value={schAnchor}
                   onChange={(e) => setSchAnchor(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
                 <select
+                  aria-label="Modo de intervalo da escala 12x36"
                   value={schBreakMode12x36}
                   onChange={(e) => setSchBreakMode12x36(e.target.value as 'TAKEN' | 'INDEMNIFIED')}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -702,6 +722,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             ) : (
               <>
                 <input
+                  aria-label="Minutos previstos por dia"
                   type="number"
                   placeholder="Minutos previstos/dia (ex: 480)"
                   value={schExpected}
@@ -709,6 +730,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
                 <input
+                  aria-label="Intervalo em minutos"
                   type="number"
                   placeholder="Intervalo em min (ex: 60)"
                   value={schBreak}
@@ -720,12 +742,14 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             {schType !== 'flexible' && (
               <>
                 <input
+                  aria-label="Horário de entrada"
                   type="time"
                   value={schEntry}
                   onChange={(e) => setSchEntry(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
                 <input
+                  aria-label="Horário de saída"
                   type="time"
                   value={schExit}
                   onChange={(e) => setSchExit(e.target.value)}

@@ -147,8 +147,9 @@ export function SelfAdjustmentsClient({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3 rounded-xl bg-slate-50 p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-600">Tipo</label>
+              <label htmlFor="ajuste-tipo" className="block text-xs font-medium text-slate-600">Tipo</label>
               <select
+                id="ajuste-tipo"
                 value={adjType}
                 onChange={(e) =>
                   setAdjType(
@@ -163,8 +164,9 @@ export function SelfAdjustmentsClient({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600">Data competencia</label>
+              <label htmlFor="ajuste-data-competencia" className="block text-xs font-medium text-slate-600">Data competencia</label>
               <input
+                id="ajuste-data-competencia"
                 type="date"
                 required
                 value={shiftDate}
@@ -176,8 +178,9 @@ export function SelfAdjustmentsClient({
 
           {adjType === 'INCLUDE_PUNCH' && (
             <div>
-              <label className="block text-xs font-medium text-slate-600">Horario esquecido</label>
+              <label htmlFor="ajuste-horario-esquecido" className="block text-xs font-medium text-slate-600">Horario esquecido</label>
               <input
+                id="ajuste-horario-esquecido"
                 type="time"
                 required
                 value={timeStr}
@@ -189,8 +192,9 @@ export function SelfAdjustmentsClient({
 
           {adjType === 'DISREGARD_PUNCH' && (
             <div>
-              <label className="block text-xs font-medium text-slate-600">Batida alvo</label>
+              <label htmlFor="ajuste-batida-alvo" className="block text-xs font-medium text-slate-600">Batida alvo</label>
               <select
+                id="ajuste-batida-alvo"
                 required
                 value={targetPunchId}
                 onChange={(e) => setTargetPunchId(e.target.value)}
@@ -213,8 +217,9 @@ export function SelfAdjustmentsClient({
           {adjType === 'EXCUSED_ABSENCE' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-slate-600">Categoria</label>
+                <label htmlFor="ajuste-categoria" className="block text-xs font-medium text-slate-600">Categoria</label>
                 <select
+                  id="ajuste-categoria"
                   value={absenceCategory}
                   onChange={(e) =>
                     setAbsenceCategory(
@@ -234,10 +239,11 @@ export function SelfAdjustmentsClient({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600">
+                <label htmlFor="ajuste-minutos-abonados" className="block text-xs font-medium text-slate-600">
                   Minutos abonados (vazio = dia inteiro)
                 </label>
                 <input
+                  id="ajuste-minutos-abonados"
                   type="number"
                   min={1}
                   max={1440}
@@ -251,10 +257,11 @@ export function SelfAdjustmentsClient({
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-600">
+            <label htmlFor="ajuste-justificativa" className="block text-xs font-medium text-slate-600">
               Justificativa (minimo 10 caracteres)
             </label>
             <textarea
+              id="ajuste-justificativa"
               required
               minLength={10}
               rows={2}

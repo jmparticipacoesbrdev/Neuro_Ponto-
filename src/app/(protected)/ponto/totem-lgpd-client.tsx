@@ -191,10 +191,11 @@ export function TotemLgpdClient({
 
         <form onSubmit={handleTotemQrPunch} className="mt-4 space-y-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="lgpd-payload-qr-do" className="block text-xs font-medium text-slate-700">
               Payload QR do Totem (opcional se preencher ID + código abaixo)
             </label>
             <input
+              id="lgpd-payload-qr-do"
               type="text"
               value={qrInput}
               onChange={(e) => setQrInput(e.target.value)}
@@ -205,8 +206,9 @@ export function TotemLgpdClient({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700">ID do Totem</label>
+              <label htmlFor="lgpd-id-do-totem" className="block text-xs font-medium text-slate-700">ID do Totem</label>
               <input
+                id="lgpd-id-do-totem"
                 type="text"
                 value={deviceIdInput}
                 onChange={(e) => setDeviceIdInput(e.target.value)}
@@ -216,8 +218,9 @@ export function TotemLgpdClient({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Código 6 dígitos</label>
+              <label htmlFor="lgpd-codigo-6-digitos" className="block text-xs font-medium text-slate-700">Código 6 dígitos</label>
               <input
+                id="lgpd-codigo-6-digitos"
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
@@ -358,10 +361,12 @@ export function TotemLgpdClient({
 
         <form onSubmit={handleSavePin} className="border-t border-slate-200 pt-4 flex flex-wrap items-end gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="lgpd-pin-alternativo" className="block text-xs font-medium text-slate-700">
               PIN Alternativo do Totem (6 dígitos)
             </label>
             <input
+              id="lgpd-pin-alternativo"
+              autoComplete="new-password"
               type="password"
               inputMode="numeric"
               maxLength={6}

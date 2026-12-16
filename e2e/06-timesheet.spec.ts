@@ -54,7 +54,7 @@ test('Joao baixa o PDF oficial e assina o espelho com CPF', async ({ browser }) 
   await expectPdf(await dl);
 
   // CPF errado nao assina
-  const cpfInput = page.getByPlaceholder('Digite seu CPF (000.000.000-00)');
+  const cpfInput = page.getByLabel('CPF para assinatura eletrônica do espelho');
   await cpfInput.fill(CPF.maria);
   await page.getByRole('button', { name: 'Assinar Espelho Eletronicamente' }).click();
   await expect(page.getByText('ASSINADO ELETRONICAMENTE', { exact: true })).toHaveCount(0);

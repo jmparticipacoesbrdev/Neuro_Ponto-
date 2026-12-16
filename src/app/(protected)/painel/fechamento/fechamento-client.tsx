@@ -285,6 +285,7 @@ export function FechamentoClient({
                   <p className="font-mono text-xs text-slate-500">{formatCnpj(c.cnpj)}</p>
                 </div>
                 <select
+                  aria-label={`Política de banco de horas — ${c.tradeName}`}
                   value={c.timeBankPolicy}
                   disabled={busyKey === c.id}
                   onChange={(e) =>
@@ -311,6 +312,7 @@ export function FechamentoClient({
           </h2>
           <form onSubmit={handleAddHoliday} className="mt-3 flex flex-wrap gap-2">
             <input
+              aria-label="Data do feriado"
               type="date"
               required
               value={holidayDate}
@@ -318,6 +320,7 @@ export function FechamentoClient({
               className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
             />
             <input
+              aria-label="Nome do feriado"
               type="text"
               required
               placeholder="Nome do feriado"
@@ -326,6 +329,7 @@ export function FechamentoClient({
               className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
             />
             <select
+              aria-label="Abrangência do feriado (nacional ou filial)"
               value={holidayBranchId}
               onChange={(e) => setHolidayBranchId(e.target.value)}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"

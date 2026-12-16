@@ -99,6 +99,7 @@ export function FiscalClient({
 
           <div className="mt-4 space-y-3">
             <select
+              aria-label="Empresa do arquivo fiscal"
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -111,12 +112,14 @@ export function FiscalClient({
             </select>
             <div className="grid grid-cols-2 gap-3">
               <input
+                aria-label="Data inicial do AFD"
                 type="date"
                 value={afdStart}
                 onChange={(e) => setAfdStart(e.target.value)}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <input
+                aria-label="Data final do AFD"
                 type="date"
                 value={afdEnd}
                 onChange={(e) => setAfdEnd(e.target.value)}
@@ -152,6 +155,7 @@ export function FiscalClient({
 
           <div className="mt-4 space-y-3">
             <select
+              aria-label="Empresa do arquivo fiscal"
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -163,6 +167,7 @@ export function FiscalClient({
               ))}
             </select>
             <input
+              aria-label="Competência do AEJ"
               type="month"
               value={aejMonth}
               onChange={(e) => setAejMonth(e.target.value)}

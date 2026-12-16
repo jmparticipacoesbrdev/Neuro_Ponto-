@@ -112,6 +112,9 @@ function mapRpcError(message: string): TotemServiceError {
   if (code === 'FORBIDDEN' || code === 'INVALID_TOTEM_PROOF') {
     return new TotemServiceError(code, 'Acesso negado para esta operação.', 403);
   }
+  if (code === 'LOCKOUT_NOT_FOUND') {
+    return new TotemServiceError(code, 'Bloqueio já expirado ou liberado.', 404);
+  }
   if (code === 'KIOSK_LOCKED') {
     return kioskLockedError();
   }
@@ -355,6 +358,56 @@ export interface LiveTotemQrPayload {
   stepSeconds: TotpStepSeconds;
   expiresInSeconds: number;
   serverTimeUtc: string;
+}
+
+export interface KioskLockoutItem {
+  scope: 'EMPLOYEE' | 'DEVICE';
+  subjectId: string;
+  label: string;
+  detail: string | null;
+  failedCount: number;
+  lockedUntil: string;
+}
+
+// Bloqueios ativos do kiosk (anti força bruta). A RPC exige owner/admin/hr;
+// para outros papeis (ou falha) devolve lista vazia, pois e usado tambem no alerta do /painel.
+export async function listKioskLockoutsForOrg(organizationId: string): Promise<KioskLockoutItem[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc('list_kiosk_lockouts', {
+    p_organization_id: organizationId,
+  });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<{
+    scope: 'EMPLOYEE' | 'DEVICE';
+    subject_id: string;
+    label: string;
+    detail: string | null;
+    failed_count: number;
+    locked_until: string;
+  }>).map((row) => ({
+    scope: row.scope,
+    subjectId: row.subject_id,
+    label: row.label,
+    detail: row.detail,
+    failedCount: row.failed_count,
+    lockedUntil: row.locked_until,
+  }));
+}
+
+export async function releaseKioskLockoutForOrg(
+  supabase: ServerSupabase,
+  input: { organizationId: string; scope: 'EMPLOYEE' | 'DEVICE'; subjectId: string; reason: string },
+) {
+  const { data, error } = await supabase.rpc('release_kiosk_lockout', {
+    p_organization_id: input.organizationId,
+    p_scope: input.scope,
+    p_subject_id: input.subjectId,
+    p_reason: input.reason,
+  });
+  if (error) {
+    throw mapRpcError(error.message);
+  }
+  return data;
 }
 
 export async function getLiveTotemQr(rawDeviceKey: string): Promise<LiveTotemQrPayload> {

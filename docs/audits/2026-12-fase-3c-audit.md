@@ -8,9 +8,9 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 |---|---|---|
 | Alta | 2 | 0 |
 | Média | 2 | 0 |
-| Baixa | 3 | 8 |
+| Baixa | 5 | 6 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 25/25 · `test:e2e` 29/29.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 26/26 · `test:e2e` 30/30.
 
 ## Achados corrigidos
 
@@ -63,6 +63,26 @@ Criados índices para:
 - `fiscal_export_logs.company_id`
 - `time_punches.branch_id`
 
+### C8 · Baixa · Bloqueio do kiosk sem desbloqueio pelo RH (antes R2)
+Um bloqueio legítimo ou provocado (alguém que sabe o CPF de um colega) só expirava após 15 min.
+**Correção:** migration `20261216001000`:
+- RPCs `list_kiosk_lockouts` e `release_kiosk_lockout`, restritas a owner/admin/hr da própria organização;
+- trilha append-only `kiosk_unlock_events` com quem liberou, quando, quantas falhas havia e o motivo obrigatório. `UPDATE`/`DELETE`/`TRUNCATE` são bloqueados por trigger, inclusive para o `service_role`;
+- seção "Bloqueios Ativos do Kiosk" em `/painel/totens`;
+- alerta no `/painel` com link direto para essa seção.
+
+**Testes:** integração (colaborador recebe 42501; organização errada falha; liberar o colaborador não libera o dispositivo; a trilha é imutável) e E2E (`03-totem`: alerta → desbloqueio com motivo → o kiosk volta a responder 401).
+
+### C9 · Baixa · Acessibilidade dos formulários (antes R5)
+Havia 66 campos sem nome acessível em 13 telas: rótulos sem `htmlFor` ou campos só com placeholder.
+**Correção:**
+- rótulos visíveis associados por `htmlFor`/`id` (kiosk, LGPD, ajustes, férias, avisos, totens);
+- `aria-label` descritivo nos campos sem rótulo visível (cadastros, fechamento, fiscal, sobreaviso, espelho, ajustes do RH);
+- `role="alert"`/`role="status"` nas mensagens do painel de totens;
+- botões por linha com nome único ("Definir PIN de …", "Revogar totem …").
+
+Uma varredura automática confirma que não sobrou nenhum campo sem nome. O E2E passou a localizar campos pelo rótulo (`getByLabel`) em vez do placeholder.
+
 ## Verificado sem achado
 
 - **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
@@ -84,10 +104,10 @@ Criados índices para:
    - há debounce de 60 s no banco.
 
    *Recomendação:* antes de escalar horizontalmente, mover para uma tabela com PK `(device, employee, counter)`.
-2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega pode bloqueá-lo por 15 min. É o trade-off padrão. *Recomendação:* uma ação de desbloqueio no `/painel/totens` e um alerta ao RH.
+2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
 4. **CSP parcial:** sem `script-src` com nonce. *Recomendação:* CSP com nonce via middleware antes da produção.
-5. **Acessibilidade:** vários `<label>` sem `htmlFor` em `/painel/totens`, `/totem`, `/painel/avisos` e no bloco LGPD de `/ponto`. O E2E usa placeholders nesses pontos. *Recomendação:* associar os rótulos, o que também melhora os seletores do E2E.
+5. **Acessibilidade:** os nomes dos campos foram resolvidos (ver C9). Falta uma auditoria completa com leitor de tela e contraste, por exemplo axe-core no E2E.
 6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
 7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.
 8. **Captura biométrica:** a UI web não captura o rosto. No E2E, o template é enviado pela API autenticada (contrato `enroll`).

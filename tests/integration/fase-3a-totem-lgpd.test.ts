@@ -663,4 +663,83 @@ describe('Fase 3A Integration — Modo Totem (QR TOTP + Kiosk PIN/Biometria) e L
     const { error: deviceLockedErr } = await resolve(kioskOnlyEmp.cpf);
     expect(deviceLockedErr?.message).toMatch(/^KIOSK_LOCKED/);
   });
+  it('RH lista e libera bloqueios do kiosk com trilha imutável; colaborador não pode (Fase 3C)', async () => {
+    type Lock = { scope: 'EMPLOYEE' | 'DEVICE'; subject_id: string; label: string; failed_count: number; locked_until: string };
+    const resolve = (cpf: string) =>
+      anon.rpc('resolve_kiosk_employee_credentials', {
+        p_device_id: activeDeviceId,
+        p_cpf: cpf,
+        p_proof: signTotemCredsProof(activeDeviceId, cpf, CLOSURE_HMAC_KEY),
+      });
+
+    // Colaborador comum não lista nem libera
+    const { error: empListErr } = await emp.client.rpc('list_kiosk_lockouts', { p_organization_id: orgId });
+    expect(empListErr?.code).toBe('42501');
+    const { error: empReleaseErr } = await emp.client.rpc('release_kiosk_lockout', {
+      p_organization_id: orgId,
+      p_scope: 'EMPLOYEE',
+      p_subject_id: emp.employeeId,
+      p_reason: 'tentativa indevida',
+    });
+    expect(empReleaseErr?.code).toBe('42501');
+
+    // RH vê os dois bloqueios do teste anterior (colaborador + dispositivo)
+    const { data: listed, error: listErr } = await hr.client.rpc('list_kiosk_lockouts', { p_organization_id: orgId });
+    expect(listErr).toBeNull();
+    const locks = listed as Lock[];
+    const empLock = locks.find((l) => l.scope === 'EMPLOYEE' && l.subject_id === emp.employeeId);
+    const devLock = locks.find((l) => l.scope === 'DEVICE' && l.subject_id === activeDeviceId);
+    expect(empLock?.label).toBe('Colaborador App 3A');
+    expect(empLock?.failed_count).toBe(5);
+    expect(devLock?.failed_count).toBe(20);
+
+    // Libera o colaborador: o dispositivo continua travado
+    const { error: relEmpErr } = await hr.client.rpc('release_kiosk_lockout', {
+      p_organization_id: orgId,
+      p_scope: 'EMPLOYEE',
+      p_subject_id: emp.employeeId,
+      p_reason: 'Colaborador identificado pelo RH',
+    });
+    expect(relEmpErr).toBeNull();
+    expect((await resolve(emp.cpf)).error?.message).toMatch(/^KIOSK_LOCKED/);
+
+    // Organização errada não encontra o bloqueio
+    const { error: wrongOrgErr } = await hr.client.rpc('release_kiosk_lockout', {
+      p_organization_id: randomUUID(),
+      p_scope: 'DEVICE',
+      p_subject_id: activeDeviceId,
+      p_reason: 'org errada',
+    });
+    expect(wrongOrgErr).not.toBeNull();
+
+    const { error: relDevErr } = await hr.client.rpc('release_kiosk_lockout', {
+      p_organization_id: orgId,
+      p_scope: 'DEVICE',
+      p_subject_id: activeDeviceId,
+      p_reason: 'Totem conferido na portaria',
+    });
+    expect(relDevErr).toBeNull();
+    expect((await resolve(emp.cpf)).error).toBeNull();
+
+    const { data: after } = await hr.client.rpc('list_kiosk_lockouts', { p_organization_id: orgId });
+    expect(after as Lock[]).toHaveLength(0);
+
+    // Trilha append-only: privada e imutável até para o service_role
+    const { error: directErr } = await hr.client.from('kiosk_unlock_events').select('*');
+    expect(directErr?.code).toBe('42501');
+    const { data: events } = await admin
+      .from('kiosk_unlock_events')
+      .select('scope, failed_count_at_release, released_by_user_id, reason')
+      .eq('organization_id', orgId)
+      .order('released_at');
+    expect(events).toHaveLength(2);
+    expect(events?.[0]).toMatchObject({
+      scope: 'EMPLOYEE',
+      failed_count_at_release: 5,
+      released_by_user_id: hr.userId,
+      reason: 'Colaborador identificado pelo RH',
+    });
+    const { error: delErr } = await admin.from('kiosk_unlock_events').delete().eq('organization_id', orgId);
+    expect(delErr).not.toBeNull();
+  });
 });
