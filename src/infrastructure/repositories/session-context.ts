@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
@@ -41,7 +42,11 @@ export function canManageDirectory(role: OrgRole | null | undefined): boolean {
   return Boolean(role && ADMIN_DIRECTORY_ROLES.includes(role));
 }
 
-export async function getSessionContext(): Promise<SessionContext | null> {
+// React.cache: deduplica por requisicao RSC (layouts aninhados + pagina chamam esta funcao),
+// evitando varias idas ao GoTrue (auth.getUser) e ao banco no mesmo render.
+export const getSessionContext = cache(loadSessionContext);
+
+async function loadSessionContext(): Promise<SessionContext | null> {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },

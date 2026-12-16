@@ -23,6 +23,7 @@ import {
   hashTotemDeviceKey,
   signTotemCredsProof,
   signTotemDeviceProof,
+  signTotemFailureProof,
   signTotemIdProof,
   signTotemPunchProof,
   type TotemVerificationMethod,
@@ -110,6 +111,9 @@ function mapRpcError(message: string): TotemServiceError {
   }
   if (code === 'FORBIDDEN' || code === 'INVALID_TOTEM_PROOF') {
     return new TotemServiceError(code, 'Acesso negado para esta operação.', 403);
+  }
+  if (code === 'KIOSK_LOCKED') {
+    return kioskLockedError();
   }
   if (code === 'PUNCH_TOO_SOON') {
     return new TotemServiceError(
@@ -507,6 +511,35 @@ export async function registerPunchViaTotemQr(
   return receipt;
 }
 
+// Registra a falha no Postgres (bloqueio progressivo compartilhado entre instancias)
+// e devolve o erro a ser exibido. Falha ao registrar nao pode liberar a tentativa.
+async function recordKioskFailure(
+  anon: ReturnType<typeof createSupabaseAnonClient>,
+  deviceId: string,
+  cpf: string,
+  hmacKey: string,
+  fallback: TotemServiceError,
+): Promise<TotemServiceError> {
+  const { data, error } = await anon.rpc('register_kiosk_credential_failure', {
+    p_device_id: deviceId,
+    p_cpf: cpf,
+    p_proof: signTotemFailureProof(deviceId, cpf, hmacKey),
+  });
+  if (error) {
+    return mapRpcError(error.message);
+  }
+  const lockedUntil = (data as { locked_until: string | null } | null)?.locked_until ?? null;
+  return lockedUntil ? kioskLockedError() : fallback;
+}
+
+function kioskLockedError(): TotemServiceError {
+  return new TotemServiceError(
+    'KIOSK_LOCKED',
+    'Muitas tentativas inválidas. Registro por PIN/biometria bloqueado por 15 minutos; procure o RH ou use o QR Code no app.',
+    429,
+  );
+}
+
 export async function registerKioskPunch(input: {
   rawDeviceKey: string;
   cpf: string;
@@ -551,10 +584,17 @@ export async function registerKioskPunch(input: {
     throw mapRpcError(credsErr.message);
   }
   if (!credsRaw) {
-    throw new TotemServiceError(
-      'INVALID_KIOSK_CREDENTIALS',
-      'CPF ou credencial inválida para esta unidade.',
-      401,
+    // CPF desconhecido conta para o bloqueio do dispositivo (varredura de CPFs)
+    throw await recordKioskFailure(
+      anon,
+      dev.id,
+      cleanCpf,
+      hmacKey,
+      new TotemServiceError(
+        'INVALID_KIOSK_CREDENTIALS',
+        'CPF ou credencial inválida para esta unidade.',
+        401,
+      ),
     );
   }
 
@@ -595,19 +635,27 @@ export async function registerKioskPunch(input: {
       throw new TotemServiceError('BIOMETRIC_MISMATCH', 'Vetor biométrico incompatível.', 422);
     }
     if (!match.matched) {
-      throw new TotemServiceError(
-        'BIOMETRIC_MISMATCH',
-        'Reconhecimento facial não confirmado. Tente novamente ou use CPF + PIN.',
-        401,
+      throw await recordKioskFailure(
+        anon,
+        dev.id,
+        cleanCpf,
+        hmacKey,
+        new TotemServiceError(
+          'BIOMETRIC_MISMATCH',
+          'Reconhecimento facial não confirmado. Tente novamente ou use CPF + PIN.',
+          401,
+        ),
       );
     }
     method = 'TOTEM_BIOMETRIC';
   } else if (input.pin) {
     if (!creds.pin_hash || !verifyTotemPin(input.pin, creds.pin_hash)) {
-      throw new TotemServiceError(
-        'INVALID_KIOSK_CREDENTIALS',
-        'CPF ou PIN de 6 dígitos inválido.',
-        401,
+      throw await recordKioskFailure(
+        anon,
+        dev.id,
+        cleanCpf,
+        hmacKey,
+        new TotemServiceError('INVALID_KIOSK_CREDENTIALS', 'CPF ou PIN de 6 dígitos inválido.', 401),
       );
     }
     method = 'TOTEM_PIN';

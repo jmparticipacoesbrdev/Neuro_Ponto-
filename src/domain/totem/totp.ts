@@ -207,6 +207,17 @@ export function signTotemCredsProof(
   return hmacServerProof(`totem-creds-v1|${deviceId}|${cleanCpf}`, hmacKeyHex);
 }
 
+// Prova para registrar uma falha de PIN/biometria no kiosk (bloqueio progressivo no Postgres).
+// Usa o CPF digitado (e nao o employee_id) para contar tambem tentativas com CPF inexistente.
+export function signTotemFailureProof(
+  deviceId: string,
+  cpf: string,
+  hmacKeyHex: string,
+): string {
+  const cleanCpf = cpf.replace(/\D/g, '');
+  return hmacServerProof(`totem-fail-v1|${deviceId}|${cleanCpf}`, hmacKeyHex);
+}
+
 export function signTotemPunchProof(
   input: {
     totemDeviceId: string;

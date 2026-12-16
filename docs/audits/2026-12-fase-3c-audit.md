@@ -1,0 +1,101 @@
+# Auditoria final — Fase 3C (16/12/2026)
+
+Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (RLS, `REVOKE`, HMAC, zero `service_role`, validação de entrada) e Next.js/React (`vercel-react-best-practices`), com a suíte E2E Playwright como evidência de comportamento real no browser.
+
+## Resultado
+
+| Gravidade | Corrigidos | Aceitos / recomendações |
+|---|---|---|
+| Alta | 2 | 0 |
+| Média | 2 | 0 |
+| Baixa | 3 | 8 |
+
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 25/25 · `test:e2e` 29/29.
+
+## Achados corrigidos
+
+### C1 · Alta · PDF do comprovante de batida retornava 404 para todos
+`GET /api/pdf/punch/[id]` fazia o join `time_punches → companies`, mas `time_punches` só tem FK composta para `branches` e `employees`. O PostgREST respondia *"Could not find a relationship"* e a rota devolvia "Comprovante não encontrado" a qualquer usuário. A falha passou na 3B porque só o gerador do PDF (domínio) tinha teste.
+**Correção:** a empresa passa a ser lida pela FK da filial (`branches → companies`).
+**Teste:** `e2e/02-punch-pdf.spec.ts` (download + `%PDF-` + nome com NSR).
+
+### C2 · Alta · Força bruta de PIN (e de biometria) no kiosk
+O kiosk aceitava tentativas ilimitadas de CPF + PIN de 6 dígitos (10⁶ combinações), sem conta nem sessão. Também não havia limite para tentativas de biometria nem para varredura de CPFs.
+**Correção:** migration `20261216000900`:
+- tabela privada `kiosk_credential_lockouts` (RLS forçada, `REVOKE ALL`);
+- RPC `register_kiosk_credential_failure` com prova HMAC `totem-fail-v1|device|cpf`;
+- bloqueio de 15 min após **5 falhas em 15 min por colaborador** ou **20 por dispositivo** (pega a varredura de CPFs);
+- `resolve_kiosk_employee_credentials` recusa com `KIOSK_LOCKED` enquanto houver bloqueio.
+
+O estado fica no Postgres, então vale para todas as instâncias. A API responde `429`.
+**Testes:** domínio (prova HMAC = fórmula SQL), integração (`fase-3a-totem-lgpd`: prova obrigatória, tabela ilegível, bloqueio por colaborador e por dispositivo) e E2E (`03-totem`: 4×401 → 429).
+
+### C3 · Média · Sem cabeçalhos de segurança
+Não havia proteção contra clickjacking do botão de batida, do `/totem` e do painel. JSON com dados pessoais não tinha `Cache-Control` explícito e o `X-Powered-By` era exposto.
+**Correção:** `next.config.ts` com:
+- `CSP frame-ancestors 'none'`, `base-uri`, `form-action` e `object-src`;
+- `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` e HSTS;
+- `Permissions-Policy` com geolocalização e câmera só na própria origem;
+- `Cache-Control: private, no-store` em `/api/*`;
+- `poweredByHeader: false`.
+
+**Teste:** `e2e/01-auth.spec.ts`.
+
+### C4 · Média · `getSessionContext` sem deduplicação por request
+Layouts aninhados e páginas chamavam `getSessionContext` até 4 vezes por render, por exemplo em `/painel/totens`. Cada chamada fazia uma ida ao GoTrue (`auth.getUser`) e uma consulta de vínculos.
+**Correção:** `React.cache` (regra `server-cache-react`).
+
+### C5 · Baixa · Polling do painel ao vivo
+Requisições podiam se sobrepor, e uma resposta antiga podia sobrescrever uma nova. Ao voltar para a aba, o painel esperava até 15 s para atualizar.
+**Correção:** `AbortController` cancela a requisição anterior, a atualização é imediata no `visibilitychange` e a limpeza acontece no unmount.
+**Teste:** `03-totem` (o painel atualiza sem reload após a batida no kiosk).
+
+### C6 · Baixa · Privilégio excedente
+Os privilégios padrão do Supabase davam `EXECUTE` ao `anon` em `resolve_totem_by_id_for_server`, que serve só ao fluxo QR com sessão. A função é protegida por HMAC, mas o acesso foi revogado por menor privilégio.
+
+### C7 · Baixa · FKs sem índice em joins
+Criados índices para:
+- `time_bank_entries.timesheet_id`
+- `employee_invitations.employee_id`
+- `holidays.branch_id`
+- `totem_devices.branch_id`
+- `rep_fiscal_records.employee_id`
+- `fiscal_export_logs.company_id`
+- `time_punches.branch_id`
+
+## Verificado sem achado
+
+- **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
+- **Políticas:** nenhuma usa `auth.uid()`/`auth.jwt()` fora de `(select …)`.
+- **Funções:** nenhuma `SECURITY DEFINER` está sem `search_path` fixo. O `anon` não tem grant em nenhuma tabela. Os schemas `np_closure` e `np_fiscal` são inacessíveis para `anon` e `authenticated`.
+- **`anon` em RPC:** só executa as 3 RPCs do kiosk e a nova `register_kiosk_credential_failure`, todas protegidas por prova HMAC.
+- **Append-only:** o E2E confirma que `DELETE` em `biometric_consents` e `notice_acknowledgments` falha **até para o `service_role`**.
+- **Zero `service_role` no runtime:** a única ocorrência em `src/` é um comentário. Ele só aparece em seed, testes de integração e verificações E2E.
+- **Bundle do cliente:** os valores de `CLOSURE_HMAC_KEY`, `BIOMETRIC_ENCRYPTION_KEY` e `SUPABASE_SERVICE_ROLE_KEY` não aparecem em `.next/static`, e o `pdf-lib` também não.
+- **Entrada:** as rotas sem zod (PDFs, ack, live-status, QR) validam UUID por regex ou não recebem entrada. O PIN usa scrypt com salt e `timingSafeEqual`. AFD/AEJ já enviavam `private, no-store`.
+- **Isolamento (IDOR):** Maria não baixa o PDF da batida nem o espelho do João. Aviso segmentado por filial não é visto nem confirmado fora do público-alvo.
+- **Desempenho (`EXPLAIN ANALYZE`, com JWT real):** batidas do dia (RH), batidas próprias (colaborador) e mural de avisos usam index scan, com 1,7–5 ms.
+
+## Riscos aceitos e recomendações
+
+1. **Anti-replay do TOTP em memória** (`usedTotpBuckets`, regra `server-no-shared-module-state`). O estado não é compartilhado entre instâncias e se perde no restart. Mitigações atuais:
+   - a chave do bucket é por colaborador;
+   - a janela é de ±1 passo;
+   - há debounce de 60 s no banco.
+
+   *Recomendação:* antes de escalar horizontalmente, mover para uma tabela com PK `(device, employee, counter)`.
+2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega pode bloqueá-lo por 15 min. É o trade-off padrão. *Recomendação:* uma ação de desbloqueio no `/painel/totens` e um alerta ao RH.
+3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
+4. **CSP parcial:** sem `script-src` com nonce. *Recomendação:* CSP com nonce via middleware antes da produção.
+5. **Acessibilidade:** vários `<label>` sem `htmlFor` em `/painel/totens`, `/totem`, `/painel/avisos` e no bloco LGPD de `/ponto`. O E2E usa placeholders nesses pontos. *Recomendação:* associar os rótulos, o que também melhora os seletores do E2E.
+6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
+7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.
+8. **Captura biométrica:** a UI web não captura o rosto. No E2E, o template é enviado pela API autenticada (contrato `enroll`).
+
+## Como reproduzir
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+npm run test:integration
+npm run test:e2e   # recria o banco local 54420–54429
+```

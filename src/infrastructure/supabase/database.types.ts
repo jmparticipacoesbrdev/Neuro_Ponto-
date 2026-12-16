@@ -247,6 +247,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"kiosk_credential_lockouts": {
+                  Row: {
+                    "failed_count": number,"locked_until": string | null,"organization_id": string,"scope": string,"subject_id": string,"updated_at": string,"window_started_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "failed_count"?: number,"locked_until"?: string | null,"organization_id": string,"scope": string,"subject_id": string,"updated_at"?: string,"window_started_at"?: string
+                  }
+                  Update: {
+                    "failed_count"?: number,"locked_until"?: string | null,"organization_id"?: string,"scope"?: string,"subject_id"?: string,"updated_at"?: string,"window_started_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "kiosk_credential_lockouts_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"monthly_timesheets": {
                   Row: {
                     "closed_at": string,"closed_by_user_id": string,"company_id": string,"employee_id": string,"id": string,"organization_id": string,"period_end": string,"period_start": string,"reference_month": string,"signature_hash": string | null,"signature_ip": unknown,"signature_user_agent": string | null,"signed_at": string | null,"signed_by_user_id": string | null,"snapshot_json": NonNullable<Json>,"status": string,"time_bank_policy_applied": string,"timesheet_hash": string,"totals_json": NonNullable<Json>
@@ -681,6 +701,15 @@ isOneToOne: false
                            },
 "log_rejected_punch_attempt":
 { Args: { "p_accuracy_meters"?: number,"p_employee_id"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_source": string }; Returns: string
+                           },
+"np_kiosk_bump_failure":
+{ Args: { "p_max_failures": number,"p_organization_id": string,"p_scope": string,"p_subject_id": string }; Returns: string
+                           },
+"np_kiosk_is_locked":
+{ Args: { "p_scope": string,"p_subject_id": string }; Returns: boolean
+                           },
+"register_kiosk_credential_failure":
+{ Args: { "p_cpf": string,"p_device_id": string,"p_proof": string }; Returns: Json
                            },
 "register_punch":
 { Args: { "p_accuracy_meters"?: number,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
