@@ -66,6 +66,10 @@ function describe(event: AuditEventDTO, names: AuditPage['names']): string {
       return `Papel ${ROLE_LABELS[String(m.role)] ?? String(m.role ?? '')}`;
     case 'MEMBER_ROLE_CHANGED':
       return `${ROLE_LABELS[String(m.from_role)] ?? ''} → ${ROLE_LABELS[String(m.to_role)] ?? ''}${m.from_active !== m.to_active ? (m.to_active ? ' · reativado' : ' · suspenso') : ''}`;
+    case 'KEY_ROTATED':
+      return m.key === 'BIOMETRIC_ENCRYPTION_KEY'
+        ? `Chave biométrica · segredos TOTP: ${String(m.totem_devices ?? 0)} · templates: ${String(m.biometric_templates ?? 0)}`
+        : 'Chave de integridade (HMAC) do servidor';
   }
 }
 

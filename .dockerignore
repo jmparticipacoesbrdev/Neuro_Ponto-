@@ -26,3 +26,5 @@ supabase/.branches
 *.pfx
 Dockerfile
 docker-compose*.yml
+backups
+*.dump

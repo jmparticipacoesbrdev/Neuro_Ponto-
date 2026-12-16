@@ -12,6 +12,7 @@ export const AUDIT_EVENT_TYPES = [
   'LGPD_CONSENT_REVOKED',
   'MEMBER_ADDED',
   'MEMBER_ROLE_CHANGED',
+  'KEY_ROTATED',
 ] as const;
 
 export type AuditEventType = (typeof AUDIT_EVENT_TYPES)[number];
@@ -30,6 +31,7 @@ export const AUDIT_EVENT_LABELS: Record<AuditEventType, string> = {
   LGPD_CONSENT_REVOKED: 'Consentimento biométrico revogado',
   MEMBER_ADDED: 'Membro adicionado',
   MEMBER_ROLE_CHANGED: 'Papel ou acesso de membro alterado',
+  KEY_ROTATED: 'Rotação de chave',
 };
 
 export function isAuditEventType(value: string): value is AuditEventType {
