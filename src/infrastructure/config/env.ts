@@ -20,6 +20,7 @@ export interface ServerEnv {
   closureHmacKey: string;
   biometricEncryptionKey: string;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
+  trustedProxyCount: number;
   fiscal: { afd: boolean; aej: boolean };
 }
 
@@ -46,6 +47,12 @@ const baseSchema = z.object({
     .trim()
     .regex(HEX64, 'deve ter 64 caracteres hexadecimais'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // Proxies confiáveis à frente da app: 1 = Nginx/Caddy; 2 = Cloudflare + Nginx; 0 = sem proxy.
+  TRUSTED_PROXY_COUNT: z
+    .string()
+    .regex(/^[0-5]$/, 'inteiro de 0 a 5')
+    .default('1')
+    .transform(Number),
 });
 
 const FISCAL_COMMON = [
@@ -112,6 +119,7 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
     CLOSURE_HMAC_KEY: value('CLOSURE_HMAC_KEY'),
     BIOMETRIC_ENCRYPTION_KEY: value('BIOMETRIC_ENCRYPTION_KEY'),
     LOG_LEVEL: value('LOG_LEVEL'),
+    TRUSTED_PROXY_COUNT: value('TRUSTED_PROXY_COUNT'),
   });
   if (!parsed.success) {
     const seen = new Set<string>();
@@ -162,6 +170,7 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
             closureHmacKey: parsed.data.CLOSURE_HMAC_KEY.toLowerCase(),
             biometricEncryptionKey: parsed.data.BIOMETRIC_ENCRYPTION_KEY.toLowerCase(),
             logLevel: parsed.data.LOG_LEVEL,
+            trustedProxyCount: parsed.data.TRUSTED_PROXY_COUNT,
             fiscal,
           }
         : null,
@@ -200,6 +209,7 @@ export function getServerEnv(): CoreServerEnv {
     CLOSURE_HMAC_KEY: process.env.CLOSURE_HMAC_KEY,
     BIOMETRIC_ENCRYPTION_KEY: process.env.BIOMETRIC_ENCRYPTION_KEY,
     LOG_LEVEL: process.env.LOG_LEVEL,
+    TRUSTED_PROXY_COUNT: process.env.TRUSTED_PROXY_COUNT,
     NODE_ENV: process.env.NODE_ENV,
   };
   const fingerprint = Object.values(raw).join('\u0000');

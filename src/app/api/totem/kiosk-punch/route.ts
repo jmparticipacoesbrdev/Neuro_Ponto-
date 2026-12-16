@@ -4,6 +4,11 @@ import {
   TotemServiceError,
   registerKioskPunch,
 } from '@/infrastructure/repositories/totem-repository';
+import {
+  clientIpKey,
+  consumeRateLimit,
+  rateLimitedResponse,
+} from '@/infrastructure/security/rate-limit-guard';
 
 const kioskPunchSchema = z.object({
   idempotencyKey: z.string().uuid(),
@@ -15,6 +20,15 @@ const kioskPunchSchema = z.object({
 
 export async function POST(request: Request) {
   const rawDeviceKey = request.headers.get('x-totem-device-key')?.trim() ?? '';
+
+  // Rate limit persistente antes de qualquer validação: por IP e por dispositivo.
+  const firstChecks = await Promise.all([
+    consumeRateLimit('kiosk_punch:ip', [clientIpKey(request.headers)]),
+    ...(rawDeviceKey.length >= 16 ? [consumeRateLimit('kiosk_punch:device', [rawDeviceKey])] : []),
+  ]);
+  const blocked = firstChecks.find((decision) => !decision.allowed);
+  if (blocked) return rateLimitedResponse(blocked);
+
   if (rawDeviceKey.length < 16) {
     return NextResponse.json(
       { code: 'TOTEM_KEY_REQUIRED', message: 'Dispositivo Totem não autenticado.' },
@@ -36,6 +50,14 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  // Anti força bruta de PIN/biometria no mesmo CPF e dispositivo (10 a cada 15 min; o bloqueio
+  // do banco após 5 falhas, desbloqueável pelo RH, atua antes).
+  const cpfDecision = await consumeRateLimit('kiosk_punch:cpf', [
+    rawDeviceKey,
+    parsed.data.cpf.replace(/\D/g, ''),
+  ]);
+  if (!cpfDecision.allowed) return rateLimitedResponse(cpfDecision);
 
   try {
     const receipt = await registerKioskPunch({

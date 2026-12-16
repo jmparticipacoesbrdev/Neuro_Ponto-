@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import {
+  clientIpKey,
+  consumeRateLimit,
+  rateLimitedResponse,
+} from '@/infrastructure/security/rate-limit-guard';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
 const claimSchema = z.object({
@@ -8,6 +13,10 @@ const claimSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // Rate limit persistente antes de qualquer validação (por IP).
+  const ipDecision = await consumeRateLimit('invitation_claim:ip', [clientIpKey(request.headers)]);
+  if (!ipDecision.allowed) return rateLimitedResponse(ipDecision);
+
   let body: unknown;
   try {
     body = await request.json();
@@ -30,6 +39,9 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
+
+  const userDecision = await consumeRateLimit('invitation_claim:user', [user.id]);
+  if (!userDecision.allowed) return rateLimitedResponse(userDecision);
 
   const { data, error } = await supabase.rpc('claim_employee_invitation', {
     p_token: parsed.data.token,

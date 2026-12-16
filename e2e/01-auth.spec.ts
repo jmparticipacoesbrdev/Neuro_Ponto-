@@ -32,6 +32,13 @@ test.describe('Autenticacao e controle de acesso', () => {
     expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
     expect(h['x-content-type-options']).toBe('nosniff');
     expect(h['permissions-policy']).toContain('geolocation=(self)');
+    expect(h['permissions-policy']).toContain('camera=()');
+    expect(h['permissions-policy']).toContain('microphone=()');
+    expect(h['strict-transport-security']).toBe('max-age=63072000; includeSubDomains');
+    expect(h['cross-origin-opener-policy']).toBe('same-origin');
+    expect(h['cross-origin-resource-policy']).toBe('same-origin');
+    expect(h['origin-agent-cluster']).toBe('?1');
+    expect(h['x-dns-prefetch-control']).toBe('off');
     expect(h['x-powered-by']).toBeUndefined();
 
     const api = await request.get('/api/totem/qr');

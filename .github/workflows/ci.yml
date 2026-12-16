@@ -113,3 +113,52 @@ jobs:
       - name: Parar Supabase
         if: always()
         run: npx supabase stop --no-backup
+
+  docker-build:
+    name: docker-build (imagem de produção)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node major do Dockerfile = Node do CI
+        run: |
+          docker_major="$(sed -nE 's/^ARG NODE_IMAGE=node:([0-9]+)-.*/\1/p' Dockerfile)"
+          if [ "$docker_major" != "$NODE_VERSION" ]; then
+            echo "::error::Dockerfile usa Node ${docker_major:-?}, CI usa Node $NODE_VERSION"
+            exit 1
+          fi
+          echo "Node $docker_major em ambos."
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build da imagem (sem push, cache de layers do GitHub Actions)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: neuro-ponto:ci
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54421
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-build-placeholder-anon-key
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verificar runtime da imagem (não-root, openssl, zip, Node, sem .env)
+        run: |
+          run() { docker run --rm --entrypoint "$1" neuro-ponto:ci "${@:2}"; }
+          uid="$(run id -u)"
+          [ "$uid" != "0" ] || { echo "::error::imagem roda como root"; exit 1; }
+          run openssl version
+          run zip -v > /dev/null
+          image_major="$(run node -p "process.versions.node.split('.')[0]")"
+          [ "$image_major" = "$NODE_VERSION" ] || { echo "::error::Node $image_major na imagem"; exit 1; }
+          if run find / -name '.env*' -not -path '/proc/*' 2> /dev/null | grep -q .; then
+            echo "::error::arquivo .env dentro da imagem"; exit 1
+          fi
