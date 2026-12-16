@@ -211,3 +211,32 @@ export async function getPayrollReport(filter: PayrollReportFilter): Promise<Pay
     vacationAlerts,
   };
 }
+
+export class PayrollAuditError extends Error {
+  constructor() {
+    super('Falha ao registrar a auditoria da exportação.');
+    this.name = 'PayrollAuditError';
+  }
+}
+
+/** Registra PAYROLL_EXPORTED (RPC com a sessão do usuário). Sem auditoria, sem arquivo. */
+export async function logPayrollExport(input: {
+  organizationId: string;
+  companyId: string;
+  referenceMonth: string;
+  branchId: string | null;
+  format: 'csv' | 'xlsx';
+  rowCount: number;
+}): Promise<string> {
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.rpc('log_payroll_export', {
+    p_organization_id: input.organizationId,
+    p_company_id: input.companyId,
+    p_reference_month: input.referenceMonth,
+    p_branch_id: input.branchId as string,
+    p_format: input.format,
+    p_row_count: input.rowCount,
+  });
+  if (error || typeof data !== 'string') throw new PayrollAuditError();
+  return data;
+}

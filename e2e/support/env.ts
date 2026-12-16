@@ -37,3 +37,10 @@ export async function employeeIdByCpf(cpf: string): Promise<string> {
   if (error || !data) throw new Error(`Colaborador ${cpf} nao encontrado: ${error?.message}`);
   return data.id;
 }
+
+/** Valores do .env.local que NUNCA podem aparecer em respostas HTTP da aplicação. */
+export const SECRET_VALUES: string[] = [
+  env.SUPABASE_SERVICE_ROLE_KEY,
+  env.CLOSURE_HMAC_KEY,
+  env.BIOMETRIC_ENCRYPTION_KEY,
+].filter((v): v is string => Boolean(v && v.trim()));

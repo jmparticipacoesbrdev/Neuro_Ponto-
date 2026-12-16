@@ -523,6 +523,32 @@ isOneToOne: false
       referencedColumns: ["id","organization_id"]
     }
                   ]
+                },"security_audit_events": {
+                  Row: {
+                    "actor_user_id": string | null,"company_id": string | null,"event_type": string,"id": string,"metadata": NonNullable<Json>,"occurred_at": string,"organization_id": string,"request_id": string | null,"target_id": string | null,"target_table": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_user_id"?: string | null,"company_id"?: string | null,"event_type": string,"id"?: string,"metadata"?: NonNullable<Json>,"occurred_at"?: string,"organization_id": string,"request_id"?: string | null,"target_id"?: string | null,"target_table": string
+                  }
+                  Update: {
+                    "actor_user_id"?: string | null,"company_id"?: string | null,"event_type"?: string,"id"?: string,"metadata"?: NonNullable<Json>,"occurred_at"?: string,"organization_id"?: string,"request_id"?: string | null,"target_id"?: string | null,"target_table"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "security_audit_events_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "security_audit_events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"time_bank_entries": {
                   Row: {
                     "company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"entry_type": string,"expires_at": string | null,"id": string,"minutes": number,"note": string | null,"organization_id": string,"reference_month": string,"timesheet_id": string | null
@@ -736,6 +762,9 @@ isOneToOne: false
 "haversine_distance_meters":
 { Args: { "p_lat1": number,"p_lat2": number,"p_lon1": number,"p_lon2": number }; Returns: number
                            },
+"health_ping":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_org_member":
 { Args: { "p_org_id": string }; Returns: boolean
                            },
@@ -750,6 +779,12 @@ isOneToOne: false
                            },
 "list_kiosk_lockouts":
 { Args: { "p_organization_id": string }; Returns: Json
+                           },
+"list_security_audit_events":
+{ Args: { "p_before_id"?: string,"p_before_occurred_at"?: string,"p_event_type"?: string,"p_from"?: string,"p_limit"?: number,"p_organization_id": string,"p_to"?: string }; Returns: Json
+                           },
+"log_payroll_export":
+{ Args: { "p_branch_id": string,"p_company_id": string,"p_format": string,"p_organization_id": string,"p_reference_month": string,"p_row_count": number }; Returns: string
                            },
 "log_rejected_punch_attempt":
 { Args: { "p_accuracy_meters"?: number,"p_employee_id"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_source": string }; Returns: string

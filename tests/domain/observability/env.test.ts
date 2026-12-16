@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateServerEnv } from '@/infrastructure/config/env';
+
+const HEX = 'ab'.repeat(32);
+const base = {
+  NEXT_PUBLIC_SUPABASE_URL: 'https://xyz.supabase.co',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key-123',
+  CLOSURE_HMAC_KEY: HEX,
+  BIOMETRIC_ENCRYPTION_KEY: 'cd'.repeat(32),
+  NODE_ENV: 'production',
+};
+
+describe('evaluateServerEnv — validação fail-fast do ambiente', () => {
+  it('aceita a configuração mínima válida e expõe os valores tipados', () => {
+    const result = evaluateServerEnv(base);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([]);
+    expect(result.env?.supabaseUrl).toBe('https://xyz.supabase.co');
+    expect(result.env?.fiscal).toEqual({ afd: false, aej: false });
+    expect(result.serviceRoleKeyPresent).toBe(false);
+  });
+
+  it('lista só os NOMES das variáveis inválidas, nunca os valores', () => {
+    const result = evaluateServerEnv({
+      ...base,
+      NEXT_PUBLIC_SUPABASE_URL: 'nao-e-url',
+      CLOSURE_HMAC_KEY: 'segredo-curto',
+      BIOMETRIC_ENCRYPTION_KEY: undefined,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.issues.map((i) => i.variable).sort()).toEqual([
+      'BIOMETRIC_ENCRYPTION_KEY',
+      'CLOSURE_HMAC_KEY',
+      'NEXT_PUBLIC_SUPABASE_URL',
+    ]);
+    expect(JSON.stringify(result.issues)).not.toContain('segredo-curto');
+  });
+
+  it('opção B: service_role presente em produção é erro; em dev é só aviso; vazio = ausente', () => {
+    const prod = evaluateServerEnv({ ...base, SUPABASE_SERVICE_ROLE_KEY: 'srk' });
+    expect(prod.ok).toBe(false);
+    expect(prod.serviceRoleKeyPresent).toBe(true);
+    expect(prod.issues).toEqual([
+      { variable: 'SUPABASE_SERVICE_ROLE_KEY', problem: expect.stringContaining('runtime') },
+    ]);
+
+    const dev = evaluateServerEnv({ ...base, NODE_ENV: 'development', SUPABASE_SERVICE_ROLE_KEY: 'srk' });
+    expect(dev.ok).toBe(true);
+    expect(dev.warnings.map((w) => w.variable)).toEqual(['SUPABASE_SERVICE_ROLE_KEY']);
+
+    const empty = evaluateServerEnv({ ...base, SUPABASE_SERVICE_ROLE_KEY: '  ' });
+    expect(empty.ok).toBe(true);
+    expect(empty.serviceRoleKeyPresent).toBe(false);
+  });
+
+  it('grupo fiscal é tudo-ou-nada por emissor (AFD=REP_*, AEJ=PTRP_*) + comuns', () => {
+    const rep = {
+      REP_INPI: 'BR512026000001-0',
+      REP_INPI_DOCUMENT: '/etc/np/inpi.pdf',
+      REP_DEVELOPER_ID: '11222333000181',
+      REP_CERT_SHA256: HEX,
+      REP_CERT_PEM: '/etc/np/rep.pem',
+      REP_KEY_PEM: '/etc/np/rep.key',
+      REP_CHAIN_PEM: '/etc/np/chain.pem',
+      ICP_BRASIL_ROOTS_PEM: '/etc/np/roots.pem',
+      ICP_BRASIL_CRL_PEM: '/etc/np/crl.pem',
+      FISCAL_TIME_ZONE: 'America/Sao_Paulo',
+    };
+    const full = evaluateServerEnv({ ...base, ...rep });
+    expect(full.ok).toBe(true);
+    expect(full.env?.fiscal).toEqual({ afd: true, aej: false });
+
+    const partial = evaluateServerEnv({ ...base, REP_DEVELOPER_ID: '11222333000181', REP_CERT_PEM: 'relativo.pem' });
+    expect(partial.ok).toBe(false);
+    const names = partial.issues.map((i) => i.variable);
+    expect(names).toContain('REP_KEY_PEM');
+    expect(names).toContain('REP_CERT_PEM');
+    expect(names).toContain('FISCAL_TIME_ZONE');
+    expect(names).not.toContain('PTRP_DEVELOPER_NAME');
+
+    const badZone = evaluateServerEnv({ ...base, ...rep, FISCAL_TIME_ZONE: 'Mars/Base' });
+    expect(badZone.issues.map((i) => i.variable)).toEqual(['FISCAL_TIME_ZONE']);
+  });
+
+  it('valida LOG_LEVEL opcional', () => {
+    expect(evaluateServerEnv({ ...base, LOG_LEVEL: 'debug' }).env?.logLevel).toBe('debug');
+    expect(evaluateServerEnv(base).env?.logLevel).toBe('info');
+    expect(evaluateServerEnv({ ...base, LOG_LEVEL: 'verbose' }).issues.map((i) => i.variable)).toEqual([
+      'LOG_LEVEL',
+    ]);
+  });
+});

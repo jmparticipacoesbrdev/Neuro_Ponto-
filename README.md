@@ -35,6 +35,15 @@ npm run test:e2e         # E2E Playwright (recria o banco local, sincroniza a ch
 
 O `test:e2e` **apaga e recria o banco local** do Neuro Ponto (`supabase db reset --local`, portas 54420–54429) antes de rodar, porque as tabelas append-only não permitem limpeza. O script se recusa a rodar se o `.env.local` não apontar para `127.0.0.1:54421`. Instale o navegador uma vez com `npx playwright install chromium`. Para repetir só os testes sobre o banco atual, use `npm run test:e2e:only` (os fluxos de batida respeitam o debounce de 60s por colaborador, então prefira o comando completo). Relatório: `playwright-report/`.
 
+## Observabilidade, health check e auditoria
+
+O ambiente é validado ao subir o servidor (`src/instrumentation.ts` e `src/infrastructure/config/env.ts`). Os erros citam apenas o nome da variável. Em produção, uma configuração inválida encerra o processo. O mesmo acontece se `SUPABASE_SERVICE_ROLE_KEY` estiver presente, porque a chave fica restrita a seeds, testes e scripts de operação. Por isso o `npm start` local com o `.env.local` completo não sobe. Use `SUPABASE_SERVICE_ROLE_KEY= npm start`, como o E2E faz. O `npm run dev` apenas avisa.
+
+- Logs: uma linha JSON por evento (`ts`, `level`, `msg`, `requestId`), com nível definido por `LOG_LEVEL`. O logger mascara CPF, PIN, senhas, tokens, chaves, cookies, provas e JWT antes de escrever.
+- `x-request-id`: o middleware aceita um id seguro recebido ou gera um UUID e devolve o valor na resposta. O cliente Supabase do servidor repassa o id ao PostgREST, e as triggers gravam o mesmo id na auditoria.
+- `GET /api/health`: verifica o ambiente e o banco (`health_ping` com a chave anônima, limite de 2 s) e responde 200 ou 503. `GET /api/health?probe=live` só confirma que o processo responde. Nenhuma das rotas expõe segredos.
+- Auditoria: a tabela `public.security_audit_events` aceita só inclusões. As triggers retornam o código `42501` para alteração ou exclusão, inclusive com `service_role`. Ela registra totens, PIN do kiosk, desbloqueios, fechamento e assinatura de espelho, exportações fiscal e de folha, mudança da política de banco de horas, consentimento LGPD e papéis de membros. Os eventos são gravados por triggers nas tabelas de origem, o que impede que uma rota os omita. A exportação de folha usa a RPC `log_payroll_export` e não entrega o arquivo se o registro falhar. A consulta fica em `/painel/auditoria` (proprietário, administrador e RH). Os eventos não guardam CPF, PIN nem hashes de prova.
+
 ## Fechamento mensal verificado
 
 Use Node 24 para a aplicação e os testes do Supabase. Em uma instalação local existente, aplique as migrations com `npx supabase migration up --local`. Após a primeira instalação ou uma recriação do banco, rode `node supabase/configure-closure-key.mjs` com acesso ao Docker e reinicie o Next.js. O script sincroniza a chave local com `.env.local`. Em outros ambientes, provisione o valor hexadecimal de 32 bytes da tabela privada `np_closure.signing_key` pelo gerenciador de segredos do servidor, como `CLOSURE_HMAC_KEY`. Nunca use o prefixo público do Next.js para essa chave.

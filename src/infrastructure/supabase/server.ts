@@ -1,19 +1,19 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
+import { getServerEnv } from '@/infrastructure/config/env';
+import { getRequestId } from '@/infrastructure/observability/request-context';
+import { REQUEST_ID_HEADER } from '@/lib/request-id';
 import type { Database } from './database.types';
 
 export async function createSupabaseServerClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const { supabaseUrl, supabaseAnonKey } = getServerEnv();
+  const [cookieStore, requestId] = await Promise.all([cookies(), getRequestId()]);
 
-  if (!url || !anonKey) {
-    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY');
-  }
-
-  const cookieStore = await cookies();
-
-  return createServerClient<Database>(url, anonKey, {
+  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    // PostgREST expõe os cabeçalhos em request.headers: as triggers de auditoria
+    // gravam o x-request-id, correlacionando evento de auditoria e log da aplicação.
+    global: { headers: requestId ? { [REQUEST_ID_HEADER]: requestId } : {} },
     cookies: {
       getAll() {
         return cookieStore.getAll();

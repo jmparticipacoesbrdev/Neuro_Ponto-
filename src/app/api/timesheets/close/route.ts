@@ -1,3 +1,4 @@
+import { getServerEnv } from '@/infrastructure/config/env';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
@@ -60,8 +61,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const key = process.env.CLOSURE_HMAC_KEY;
-  if (!key || !/^[a-f0-9]{64}$/i.test(key)) {
+  let key: string;
+  try {
+    key = getServerEnv().closureHmacKey;
+  } catch {
     return NextResponse.json({ message: 'Fechamento sem chave de verificação.' }, { status: 503 });
   }
   const supabase = await createSupabaseServerClient();

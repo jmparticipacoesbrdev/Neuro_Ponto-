@@ -1,3 +1,4 @@
+import { requestLogger } from '@/infrastructure/observability/request-context';
 import { NextResponse } from 'next/server';
 import { CSP_REPORT_CONTENT_TYPES, normalizeCspReports } from '@/lib/csp-report';
 import { FixedWindowRateLimiter } from '@/lib/rate-limit';
@@ -29,7 +30,10 @@ export async function POST(request: Request) {
   if (!limit.allowed) {
     if (limit.firstRejectionInWindow) {
       // Uma linha por janela e motivo, sem IP (dado pessoal) e sem o corpo
-      console.warn(JSON.stringify({ type: 'csp-report-rate-limited', reason: limit.reason, at: new Date().toISOString() }));
+      (await requestLogger('/api/csp-report')).warn('csp.report-rate-limited', {
+        type: 'csp-report-rate-limited',
+        reason: limit.reason,
+      });
     }
     return new NextResponse(null, {
       status: 429,
@@ -63,9 +67,9 @@ export async function POST(request: Request) {
     return new NextResponse(null, { status: 400 });
   }
 
-  const receivedAt = new Date().toISOString();
+  const log = await requestLogger('/api/csp-report');
   for (const report of reports) {
-    console.warn(JSON.stringify({ type: 'csp-violation', receivedAt, ...report }));
+    log.warn('csp.violation', { type: 'csp-violation', ...report });
   }
   return new NextResponse(null, { status: 204 });
 }

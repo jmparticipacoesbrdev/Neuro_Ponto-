@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { PayrollDataError, serializePayrollCsv } from '@/domain/payroll/payroll-export';
 import { buildPayrollXlsxParts } from '@/domain/payroll/payroll-xlsx';
 import { zipXlsxParts } from '@/infrastructure/payroll/xlsx-zip';
-import { getPayrollReport } from '@/infrastructure/repositories/payroll-repository';
+import { requestLogger } from '@/infrastructure/observability/request-context';
+import {
+  getPayrollReport,
+  logPayrollExport,
+} from '@/infrastructure/repositories/payroll-repository';
 import {
   canManageDirectory,
   getSessionContext,
@@ -40,6 +44,7 @@ export async function GET(request: Request) {
   }
   const { companyId, month, branchId, format } = parsed.data;
 
+  const log = await requestLogger('/api/payroll/export');
   let report;
   try {
     report = await getPayrollReport({
@@ -52,12 +57,30 @@ export async function GET(request: Request) {
     if (error instanceof PayrollDataError) {
       return NextResponse.json({ message: error.message }, { status: 422 });
     }
-    console.error('[payroll-export] falha ao gerar relatorio');
+    log.error('payroll.export-failed', { err: error, companyId, month });
     return NextResponse.json({ message: 'Falha ao gerar a exportacao.' }, { status: 500 });
   }
   if (!report) {
     return NextResponse.json({ message: 'Empresa ou filial nao encontrada.' }, { status: 404 });
   }
+
+  try {
+    await logPayrollExport({
+      organizationId: session.activeOrg.organizationId,
+      companyId,
+      referenceMonth: month,
+      branchId,
+      format,
+      rowCount: report.lines.length,
+    });
+  } catch (error) {
+    log.error('payroll.audit-failed', { err: error, companyId, month });
+    return NextResponse.json(
+      { message: 'Falha ao registrar a auditoria da exportacao.' },
+      { status: 500 },
+    );
+  }
+  log.info('payroll.exported', { companyId, month, branchId, format, rows: report.lines.length });
 
   const baseName = `folha_${report.company.cnpj}_${month}`;
   const headers = new Headers({
