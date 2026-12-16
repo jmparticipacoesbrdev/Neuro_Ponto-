@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 const reviewSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
@@ -28,13 +28,9 @@ export async function POST(
     return NextResponse.json({ message: 'Decisao invalida.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ message: 'Nao autenticado.' }, { status: 401 });
-  }
+  const scope = await activeWrite(undefined, { table: 'punch_adjustments', id });
+  if (scope instanceof NextResponse) return scope;
+  const { supabase } = scope;
 
   const { data, error } = await supabase.rpc('review_punch_adjustment', {
     p_adjustment_id: id,

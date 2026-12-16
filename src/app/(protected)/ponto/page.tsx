@@ -1,7 +1,9 @@
 import { getSelfEmployeeDashboard } from '@/infrastructure/repositories/punch-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
+import { getSelfTotemLgpdContext } from '@/infrastructure/repositories/totem-repository';
 import { SelfAdjustmentsClient } from './adjustments-client';
 import { PontoClient } from './ponto-client';
+import { TotemLgpdClient } from './totem-lgpd-client';
 
 export default async function PontoPage() {
   const session = await getSessionContext();
@@ -31,6 +33,11 @@ export default async function PontoPage() {
       </div>
     );
   }
+
+  const totemLgpd = await getSelfTotemLgpdContext(
+    activeOrg.organizationId,
+    dashboard.profile.employeeId,
+  );
 
   return (
     <div className="space-y-6">
@@ -66,6 +73,17 @@ export default async function PontoPage() {
             : null
         }
       />
+
+      <div className="mx-auto max-w-2xl">
+        <TotemLgpdClient
+          employeeId={totemLgpd.employeeId}
+          consentStatus={totemLgpd.consentStatus}
+          grantedAt={totemLgpd.grantedAt}
+          revokedAt={totemLgpd.revokedAt}
+          termVersion={totemLgpd.termVersion}
+          termText={totemLgpd.termText}
+        />
+      </div>
 
       <div className="mx-auto max-w-2xl">
         <SelfAdjustmentsClient

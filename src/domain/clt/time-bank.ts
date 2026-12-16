@@ -86,6 +86,10 @@ export function reconstructOpenCreditLots(
     const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
     const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     if (tA !== tB) return tA - tB;
+    // Uma transação grava todos os lançamentos com o mesmo timestamp.
+    if (a.referenceMonth === b.referenceMonth) {
+      return Number(a.entryType === 'CREDIT') - Number(b.entryType === 'CREDIT');
+    }
     return a.referenceMonth.localeCompare(b.referenceMonth);
   });
 
@@ -216,11 +220,12 @@ export function evaluateTimeBankMonth(
       expiresAt,
       note: `Credito HE 50% referente a ${referenceMonth} (vencimento ${expiresAt})`,
     });
-    activeLots.push({
+    const outstanding = Math.max(0, deficitMinutes - openingBalanceMinutes);
+    if (overtime50Minutes > outstanding) activeLots.push({
       referenceMonth,
       expiresAt,
       originalMinutes: overtime50Minutes,
-      remainingMinutes: overtime50Minutes,
+      remainingMinutes: overtime50Minutes - outstanding,
     });
   }
 

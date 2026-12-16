@@ -5,7 +5,7 @@ import {
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
 import { buildEmployeeMonthClosure } from '@/infrastructure/repositories/timesheets-repository';
-import type { Json } from '@/infrastructure/supabase/database.types';
+import { verifiedClosureArgs } from '@/domain/timesheet/closure-proof';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
 const closeSchema = z.object({
@@ -25,14 +25,29 @@ export async function POST(request: Request) {
   }
 
   // Recalcula integralmente no servidor a partir dos fatos do banco (nunca confia em totais do cliente)
-  const closure = await buildEmployeeMonthClosure(
-    session.activeOrg.organizationId,
-    parsed.data.employeeId,
-    parsed.data.referenceMonth,
-  );
+  let closure;
+  try {
+    closure = await buildEmployeeMonthClosure(
+      session.activeOrg.organizationId,
+      parsed.data.employeeId,
+      parsed.data.referenceMonth,
+    );
+  } catch {
+    return NextResponse.json(
+      { code: 'CLOSURE_UNAVAILABLE', message: 'Não foi possível conferir os dados. Fechamento cancelado.' },
+      { status: 503 },
+    );
+  }
 
   if (!closure) {
     return NextResponse.json({ message: 'Colaborador nao encontrado.' }, { status: 404 });
+  }
+
+  if (!closure.periodEnded) {
+    return NextResponse.json(
+      { code: 'PERIOD_OPEN', message: 'Aguarde o fim da janela de jornada da competência.' },
+      { status: 409 },
+    );
   }
 
   if (closure.pendingAdjustmentsCount > 0) {
@@ -45,17 +60,19 @@ export async function POST(request: Request) {
     );
   }
 
+  const key = process.env.CLOSURE_HMAC_KEY;
+  if (!key || !/^[a-f0-9]{64}$/i.test(key)) {
+    return NextResponse.json({ message: 'Fechamento sem chave de verificação.' }, { status: 503 });
+  }
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc('close_monthly_timesheet', {
-    p_employee_id: closure.employeeId,
-    p_reference_month: closure.referenceMonth,
-    p_period_start: closure.periodStart,
-    p_period_end: closure.periodEnd,
-    p_snapshot_json: closure.snapshotJson as Json,
-    p_totals_json: closure.totalsJson as Json,
-    p_timesheet_hash: closure.timesheetHash,
-    p_bank_entries_json: closure.bankEntriesJson as Json,
-  });
+  const { data, error } = await supabase.rpc('close_monthly_timesheet', verifiedClosureArgs({
+    organizationId: closure.organizationId,
+    companyId: closure.companyId,
+    employeeId: closure.employeeId,
+    referenceMonth: closure.referenceMonth,
+    snapshot: closure.snapshotJson,
+    totals: closure.totalsJson,
+  }, session.userId, key));
 
   if (error) {
     const code = error.message.split(':')[0]?.trim() ?? 'CLOSE_ERROR';
@@ -65,7 +82,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    if (code === 'PENDING_ADJUSTMENTS_EXIST') {
+    if (['STALE_CLOSURE', 'PENDING_ADJUSTMENTS_EXIST', 'PERIOD_OPEN', 'LATER_PERIOD_CLOSED'].includes(code)) {
       return NextResponse.json({ code, message: error.message }, { status: 409 });
     }
     return NextResponse.json({ code, message: error.message }, { status: 422 });

@@ -1,6 +1,6 @@
 # Neuro Ponto
 
-SaaS Multi-Tenant de Controle de Ponto (**REP-P** em conformidade com a **Portaria MTE nº 671/2021**), construído com **Next.js (App Router + TypeScript)**, **Supabase Local (Postgres + Auth + RLS + RPCs atômicas)** e **Motor de Cálculo CLT puro (`server-only`, TDD com Vitest)**.
+SaaS Multi-Tenant de Controle de Ponto (**REP-P** em desenvolvimento, com homologação fiscal pendente), construído com **Next.js (App Router + TypeScript)**, **Supabase Local (Postgres + Auth + RLS + RPCs atômicas)** e **Motor de Cálculo CLT puro (`server-only`, TDD com Vitest)**.
 
 ## Setup Local
 
@@ -31,3 +31,31 @@ npm test                 # Testes unitários de domínio (TZ=UTC)
 npm run test:integration # Testes de integração contra o Supabase local (RLS, NSR concorrente, 42501, geofencing, hash)
 npm run build
 ```
+
+## Fechamento mensal verificado
+
+Use Node 24 para a aplicação e os testes do Supabase. Em uma instalação local existente, aplique as migrations com `npx supabase migration up --local`. Após a primeira instalação ou uma recriação do banco, rode `node supabase/configure-closure-key.mjs` com acesso ao Docker e reinicie o Next.js. O script sincroniza a chave local com `.env.local`. Em outros ambientes, provisione o valor hexadecimal de 32 bytes da tabela privada `np_closure.signing_key` pelo gerenciador de segredos do servidor, como `CLOSURE_HMAC_KEY`. Nunca use o prefixo público do Next.js para essa chave.
+
+A prévia fica disponível até as 16h locais do primeiro dia seguinte à competência, cobrindo a janela de pareamento de 16 horas. O cálculo usa o JWT do gestor e o motor TypeScript. A prova HMAC vincula usuário e hash ao conteúdo calculado pelo servidor. O PostgreSQL confere o hash, a revisão dos dados, os dias, os totais e os lançamentos antes da gravação atômica. Em caso de conflito, atualize a prévia. O sobreaviso é dividido nos limites locais do mês. O equivalente de espera fica separado das horas extras e do saldo FIFO. A prova interna não substitui a assinatura do colaborador nem uma assinatura fiscal.
+
+Os testes de integração criam usuários e dados. Use um Supabase descartável com as chaves da mesma instância, inclusive a chave de fechamento.
+
+## Permissões por organização
+
+A migration `20261216000400_tenant_permissions.sql` mantém as decisões de acesso no PostgreSQL. As APIs de escrita também conferem a organização ativa da sessão. Convites são resgatados antes da seleção da organização.
+
+| Papel | Gestão de membros |
+|---|---|
+| Proprietário | Pode cadastrar membros e promover terceiros, inclusive a administrador ou proprietário. Não altera proprietários existentes pela edição comum. |
+| Administrador | Pode gerenciar RH, gestores e funcionários. Não pode editar a própria participação, outros administradores ou proprietários. |
+| RH e gestor | Podem consultar membros. Apenas RH, administrador e proprietário podem emitir convites de funcionário. |
+| Funcionário | Consulta a própria participação enquanto houver vínculo ativo. |
+
+O cadastro de funcionário começa sem conta vinculada. A ativação exige convite válido e CPF. A edição comum preserva CPF, conta e organização. Um convite não reativa uma participação suspensa. A suspensão da participação bloqueia o acesso à organização em novas operações mesmo com sessão aberta.
+
+Os papéis de gestão são independentes do contrato de trabalho. Para remover todo o acesso de um gestor desligado, suspenda também sua participação em `organization_members`. O fim de uma participação não revoga as de outras organizações. Para conceder acesso de proprietário, confirme o destinatário antes da promoção. A remoção ou transferência de proprietários exige um processo separado da edição comum.
+
+
+## Emissão fiscal
+
+O [guia de configuração e validação fiscal](docs/emissao-fiscal.md) descreve as versões dos leiautes, a habilitação do estabelecimento, o cadastro do INPI, a assinatura e a revisão de períodos anteriores. O painel bloqueia a emissão oficial sem a configuração verificada. O ambiente de teste usa certificados descartáveis.

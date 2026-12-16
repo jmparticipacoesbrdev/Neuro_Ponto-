@@ -47,6 +47,8 @@ export interface LocalDateTimeParts {
   relativeMinute: number;
 }
 
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function toRelativeMinuteInTimeZone(
   utcIso: string,
   shiftDate: string,
@@ -57,7 +59,7 @@ export function toRelativeMinuteInTimeZone(
     throw new Error(`Invalid UTC timestamp: ${utcIso}`);
   }
 
-  const formatter = new Intl.DateTimeFormat('en-CA', {
+  const formatter = localFormatters.get(timeZone) ?? new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
@@ -67,6 +69,7 @@ export function toRelativeMinuteInTimeZone(
     hourCycle: 'h23',
   });
 
+  localFormatters.set(timeZone, formatter);
   const parts = formatter.formatToParts(date);
   const getPart = (type: Intl.DateTimeFormatPartTypes): string => {
     const found = parts.find((p) => p.type === type);

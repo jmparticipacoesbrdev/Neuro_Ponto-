@@ -1,257 +1,365 @@
 import 'server-only';
-import { generateAej, type AejAbsenceItem, type AejMarkingItem } from '@/domain/fiscal/aej';
-import { generateAfdRepP } from '@/domain/fiscal/afd';
+import { validateLayout } from '@/domain/fiscal/validate';
+import { generateAej, type Employment, type AejMark } from '@/domain/fiscal/aej';
+import { generateAfdRepP, type RepRecord } from '@/domain/fiscal/afd';
+import { check, dh, FiscalError, validDate } from '@/domain/fiscal/common';
+import { canonicalJson, computeTimesheetHash } from '@/domain/timesheet/timesheet-hash';
+import type { DailyCalculationResult, WorkSchedule } from '@/domain/clt/types';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import {
+  auditProof,
+  checkRegistrationDocument,
+  fiscalConfig,
+  signedArchive,
+  type Kind,
+} from '@/infrastructure/fiscal/sign';
 import { getMonthPeriodBounds } from './timesheets-repository';
+import { readAll } from './complete-read';
 
-export async function exportCompanyAfd(params: {
-  organizationId: string;
-  companyId: string;
-  periodStart: string;
-  periodEnd: string;
-  userId: string;
-}) {
-  const supabase = await createSupabaseServerClient();
+type Client = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+type Scope = { organizationId: string; companyId: string; userId: string };
+type Period = Scope & { periodStart: string; periodEnd: string };
+type Snapshot = {
+  employeeCpf: string;
+  employeeFullName: string;
+  branchTimezone: string;
+  schedule: WorkSchedule;
+  days: DailyCalculationResult[];
+  bankEntries: { entry_type: string; minutes: number; expires_at: string | null; note: string }[];
+};
 
-  const { data: company } = await supabase
-    .from('companies')
-    .select('id, legal_name, cnpj')
-    .eq('id', params.companyId)
-    .eq('organization_id', params.organizationId)
-    .maybeSingle();
-
-  if (!company) return null;
-
-  const { data: punches } = await supabase
-    .from('time_punches')
-    .select('nsr, punched_at, source, integrity_hash, employees!inner(cpf), branches!inner(timezone)')
-    .eq('organization_id', params.organizationId)
-    .eq('company_id', company.id)
-    .gte('punched_at', `${params.periodStart}T00:00:00Z`)
-    .lte('punched_at', `${params.periodEnd}T23:59:59Z`)
-    .order('nsr', { ascending: true });
-
-  const firstBranch = punches?.[0]
-    ? Array.isArray(punches[0].branches)
-      ? punches[0].branches[0]
-      : punches[0].branches
-    : null;
-
-  const afd = generateAfdRepP({
-    companyCnpj: company.cnpj.trim(),
-    companyLegalName: company.legal_name,
-    repPIdentifier: company.cnpj.trim().padStart(17, '9'),
-    periodStart: params.periodStart,
-    periodEnd: params.periodEnd,
-    generatedAtUtc: new Date().toISOString(),
-    timeZone: firstBranch?.timezone ?? 'America/Sao_Paulo',
-    punches: (punches ?? []).map((p) => {
-      const emp = Array.isArray(p.employees) ? p.employees[0]! : p.employees;
-      return {
-        nsr: p.nsr,
-        punchedAtUtc: p.punched_at,
-        employeeCpf: emp.cpf.trim(),
-        source: p.source as 'WEB' | 'MOBILE' | 'TOTEM',
-        integrityHash: p.integrity_hash.trim(),
-      };
-    }),
-  });
-
-  await supabase.from('fiscal_export_logs').insert({
-    organization_id: params.organizationId,
-    company_id: company.id,
-    export_type: 'AFD',
-    period_start: params.periodStart,
-    period_end: params.periodEnd,
-    record_count: afd.recordCount,
-    file_sha256: afd.fileSha256,
-    exported_by_user_id: params.userId,
-  });
-
-  return {
-    filename: `AFD_${company.cnpj.trim()}_${params.periodStart}_${params.periodEnd}.txt`,
-    ...afd,
-  };
+function plusDay(day: string, n: number) {
+  return new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 }
 
-export async function exportCompanyAej(params: {
-  organizationId: string;
-  companyId: string;
-  referenceMonth: string;
-  userId: string;
-}) {
-  const supabase = await createSupabaseServerClient();
-  const { periodStart, periodEnd } = getMonthPeriodBounds(params.referenceMonth);
+async function fiscalRecords(db: Client, p: Period) {
+  return readAll((from, to) =>
+    db
+      .from('rep_fiscal_records')
+      .select('*', { count: 'exact' })
+      .eq('organization_id', p.organizationId)
+      .eq('company_id', p.companyId)
+      .gte('local_day', p.periodStart)
+      .lte('local_day', p.periodEnd)
+      .order('nsr')
+      .range(from, to),
+  );
+}
 
-  const { data: company } = await supabase
-    .from('companies')
-    .select('id, legal_name, cnpj')
-    .eq('id', params.companyId)
-    .eq('organization_id', params.organizationId)
-    .maybeSingle();
-
-  if (!company) return null;
-
-  const [empRes, schRes, punchRes, adjRes, vacRes, bankRes] = await Promise.all([
-    supabase
-      .from('employees')
-      .select('id, cpf, full_name, work_schedule_id, branches!inner(timezone)')
-      .eq('organization_id', params.organizationId)
-      .eq('company_id', company.id)
-      .order('full_name', { ascending: true }),
-    supabase
-      .from('work_schedules')
-      .select('*')
-      .eq('organization_id', params.organizationId),
-    supabase
-      .from('time_punches')
-      .select('id, employee_id, punched_at')
-      .eq('company_id', company.id)
-      .gte('punched_at', `${periodStart}T00:00:00Z`)
-      .lte('punched_at', `${periodEnd}T23:59:59Z`)
-      .order('punched_at', { ascending: true }),
-    supabase
-      .from('punch_adjustments')
-      .select('*')
-      .eq('company_id', company.id)
-      .eq('status', 'APPROVED')
-      .gte('shift_date', periodStart)
-      .lte('shift_date', periodEnd),
-    supabase
-      .from('vacation_requests')
-      .select('employee_id, start_date, end_date')
-      .eq('company_id', company.id)
-      .eq('status', 'APPROVED')
-      .lte('start_date', periodEnd)
-      .gte('end_date', periodStart),
-    supabase
-      .from('time_bank_entries')
-      .select('employee_id, minutes')
-      .eq('company_id', company.id),
+async function employments(db: Client, p: Period): Promise<Employment[]> {
+  const { organizationId, companyId, periodStart, periodEnd } = p;
+  const month = periodStart.slice(0, 7);
+  const before = plusDay(periodStart, -1);
+  const [people, sheets, records, adjustments, ledger] = await Promise.all([
+    readAll((from, to) =>
+      db
+        .from('employees')
+        .select('id,cpf,admission_date,terminated_at,esocial_registration', { count: 'exact' })
+        .eq('organization_id', organizationId)
+        .eq('company_id', companyId)
+        .lte('admission_date', periodEnd)
+        .or('terminated_at.is.null,terminated_at.gte.' + periodStart)
+        .order('id')
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      db
+        .from('monthly_timesheets')
+        .select('id,employee_id,snapshot_json,totals_json,timesheet_hash,reference_month', {
+          count: 'exact',
+        })
+        .eq('organization_id', organizationId)
+        .eq('company_id', companyId)
+        .in('reference_month', [month, before.slice(0, 7)])
+        .order('id')
+        .range(from, to),
+    ),
+    fiscalRecords(db, { ...p, periodEnd: plusDay(periodEnd, 1) }),
+    readAll((from, to) =>
+      db
+        .from('punch_adjustments')
+        .select(
+          'id,employee_id,adjustment_type,target_punch_id,requested_punched_at,reason,shift_date',
+          { count: 'exact' },
+        )
+        .eq('organization_id', organizationId)
+        .eq('company_id', companyId)
+        .eq('status', 'APPROVED')
+        .gte('shift_date', periodStart)
+        .lte('shift_date', periodEnd)
+        .order('id')
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      db
+        .from('time_bank_entries')
+        .select('id,employee_id,timesheet_id,entry_type,minutes,expires_at,note', {
+          count: 'exact',
+        })
+        .eq('organization_id', organizationId)
+        .eq('company_id', companyId)
+        .eq('reference_month', month)
+        .order('id')
+        .range(from, to),
+    ),
   ]);
-
-  const balanceByEmp = new Map<string, number>();
-  for (const b of bankRes.data ?? []) {
-    balanceByEmp.set(b.employee_id, (balanceByEmp.get(b.employee_id) ?? 0) + b.minutes);
-  }
-
-  const disregardedReasons = new Map<string, string>();
-  const markings: AejMarkingItem[] = [];
-  const absences: AejAbsenceItem[] = [];
-
-  for (const adj of adjRes.data ?? []) {
-    if (adj.adjustment_type === 'DISREGARD_PUNCH' && adj.target_punch_id) {
-      disregardedReasons.set(adj.target_punch_id, adj.reason);
-    } else if (adj.adjustment_type === 'INCLUDE_PUNCH' && adj.requested_punched_at) {
-      markings.push({
-        employeeId: adj.employee_id,
-        timestampUtc: adj.requested_punched_at,
-        origin: 'I',
-        reason: adj.reason,
-      });
-    } else if (adj.adjustment_type === 'EXCUSED_ABSENCE') {
-      absences.push({
-        employeeId: adj.employee_id,
-        date: adj.shift_date,
-        type: 'EXCUSED',
-        minutes: adj.excused_minutes ?? 480,
-      });
-    }
-  }
-
-  for (const p of punchRes.data ?? []) {
-    const disReason = disregardedReasons.get(p.id) ?? null;
-    markings.push({
-      employeeId: p.employee_id,
-      timestampUtc: p.punched_at,
-      origin: disReason ? 'D' : 'O',
-      reason: disReason,
-    });
-  }
-
-  for (const v of vacRes.data ?? []) {
-    const s = new Date(`${v.start_date}T00:00:00Z`);
-    const e = new Date(`${v.end_date}T00:00:00Z`);
-    for (let d = new Date(s); d <= e; d.setUTCDate(d.getUTCDate() + 1)) {
-      const iso = d.toISOString().slice(0, 10);
-      if (iso >= periodStart && iso <= periodEnd) {
-        absences.push({
-          employeeId: v.employee_id,
-          date: iso,
-          type: 'VACATION',
-          minutes: 480,
-        });
+  const byEmployee = new Map(
+    sheets.filter((s) => s.reference_month === month).map((s) => [s.employee_id, s]),
+  );
+  const punches = new Map(records.filter((r) => r.punch_id).map((r) => [r.punch_id!, r]));
+  const includes = new Map(
+    adjustments.filter((a) => a.adjustment_type === 'INCLUDE_PUNCH').map((a) => ['adj:' + a.id, a]),
+  );
+  const ignored = new Map(
+    adjustments
+      .filter((a) => a.adjustment_type === 'DISREGARD_PUNCH')
+      .map((a) => [a.target_punch_id, a]),
+  );
+  const consumed = new Set<string>();
+  // Exits from an overnight shift belong to the prior shift's AEJ.
+  for (const sheet of sheets.filter((s) => s.reference_month !== month)) {
+    const snapshot = sheet.snapshot_json as unknown as Snapshot;
+    for (const pair of snapshot.days.at(-1)?.pairs ?? []) {
+      for (const id of [pair.entryPunchId, pair.exitPunchId]) {
+        if (punches.get(id)?.employee_id === sheet.employee_id) consumed.add(id);
       }
     }
   }
-
-  const scheduleCodeMap = new Map<string, string>();
-  const schedules = (schRes.data ?? []).map((s, idx) => {
-    const code = `SCH${idx + 1}`;
-    scheduleCodeMap.set(s.id, code);
-    return {
-      code,
-      entryTime: s.entry_time ? s.entry_time.slice(0, 5) : null,
-      exitTime: s.exit_time ? s.exit_time.slice(0, 5) : null,
-      dailyExpectedMinutes: s.daily_expected_minutes,
-      breakMinutes: s.break_minutes,
+  const result = people.map((person) => {
+    const sheet = byEmployee.get(person.id);
+    check(sheet, 'Feche os espelhos de todos os vínculos da competência antes de emitir o AEJ.');
+    const snapshot = sheet.snapshot_json as unknown as Snapshot;
+    check(
+      computeTimesheetHash({
+        organizationId,
+        companyId,
+        employeeId: person.id,
+        referenceMonth: month,
+        snapshot,
+        totals: sheet.totals_json,
+      }) === sheet.timesheet_hash,
+      'Hash do espelho divergente.',
+    );
+    check(
+      snapshot.schedule && snapshot.bankEntries && snapshot.employeeCpf === person.cpf,
+      'Espelho sem dados contratuais congelados ou com CPF divergente. Revise o histórico.',
+    );
+    const emp: Employment = {
+      cpf: snapshot.employeeCpf,
+      name: snapshot.employeeFullName,
+      schedule: snapshot.schedule,
+      registration: person.esocial_registration,
+      marks: [],
+      events: [],
     };
+    function mark(id: string, type: AejMark['type'], pair: number) {
+      check(!consumed.has(id), 'Marcação duplicada no espelho.');
+      consumed.add(id);
+      const inclusion = includes.get(id);
+      if (inclusion) {
+        check(
+          type !== 'D' && inclusion.employee_id === person.id && inclusion.requested_punched_at,
+          'Inclusão sem vínculo válido.',
+        );
+        emp.marks.push({
+          type,
+          pair,
+          source: 'I',
+          stamp: dh(inclusion.requested_punched_at, snapshot.branchTimezone),
+          reason: inclusion.reason,
+        });
+      } else {
+        const record = punches.get(id);
+        const removal = ignored.get(id);
+        check(
+          record &&
+            record.employee_id === person.id &&
+            (type === 'D') === Boolean(removal) &&
+            (!removal || removal.employee_id === person.id),
+          'Marcação sem correspondência no REP-P.',
+        );
+        emp.marks.push({
+          type,
+          pair,
+          source: 'O',
+          stamp: dh(record.occurred_at, record.zone),
+          reason: removal?.reason,
+        });
+      }
+    }
+    for (const day of snapshot.days) {
+      if (
+        day.shiftDate < person.admission_date ||
+        (person.terminated_at && day.shiftDate > person.terminated_at)
+      )
+        continue;
+      check(
+        !day.unpairedPunchIds.length,
+        'Resolva as marcações incompletas antes de emitir o AEJ.',
+      );
+      const startIndex = emp.marks.length;
+      day.pairs.forEach((pair, i) => {
+        mark(pair.entryPunchId, 'E', i + 1);
+        mark(pair.exitPunchId, 'S', i + 1);
+      });
+      for (const id of day.disregardedPunchIds) mark(id, 'D', 0);
+      const ordered = emp.marks
+        .splice(startIndex)
+        .sort((a, b) => Date.parse(a.stamp) - Date.parse(b.stamp));
+      emp.marks.push(...ordered);
+      if (day.status === 'ABSENT') emp.events.push({ type: '2', date: day.shiftDate });
+      if (
+        day.status === 'DAY_OFF' &&
+        snapshot.schedule.config.dsrWeekday === new Date(day.shiftDate).getUTCDay()
+      )
+        emp.events.push({ type: '1', date: day.shiftDate });
+    }
+    const movements = ledger.filter((l) => l.employee_id === person.id);
+    const actual = movements.map(({ entry_type, minutes, expires_at, note }) =>
+      canonicalJson({ entry_type, minutes, expires_at, note }),
+    );
+    check(
+      movements.every((l) => l.timesheet_id === sheet.id) &&
+        canonicalJson(actual.sort()) ===
+          canonicalJson(snapshot.bankEntries.map(canonicalJson).sort()),
+      'Banco de horas divergente do espelho.',
+    );
+    for (const movement of movements)
+      emp.events.push({ type: '3', date: periodEnd, minutes: movement.minutes });
+    return emp;
   });
+  check(
+    [...punches].every(([id, r]) => r.local_day > periodEnd || consumed.has(id)) &&
+      [...includes.keys()].every((id) => consumed.has(id)) &&
+      [...ignored.keys()].every((id) => id && consumed.has(id)) &&
+      ledger.every((l) => byEmployee.has(l.employee_id)) &&
+      result.length === byEmployee.size,
+    'Existem marcações, vínculos ou movimentos sem correspondência no fechamento.',
+  );
+  return result;
+}
 
-  const employees = (empRes.data ?? []).map((e) => ({
-    id: e.id,
-    cpf: e.cpf.trim(),
-    fullName: e.full_name,
-    scheduleCode: scheduleCodeMap.get(e.work_schedule_id) ?? 'SCH1',
-    bankBalanceMinutes: balanceByEmp.get(e.id) ?? 0,
-  }));
+export function fiscalSetupMessage(type: Kind) {
+  try {
+    if (!process.env.REP_INPI)
+      return 'Falta o registro do software no INPI. A emissão também exige a identificação e o certificado ICP-Brasil do desenvolvedor.';
+    fiscalConfig(type);
+    return null;
+  } catch (error) {
+    return error instanceof FiscalError ? error.message : 'Configuração fiscal inválida.';
+  }
+}
 
-  const firstBranch = empRes.data?.[0]
-    ? Array.isArray(empRes.data[0].branches)
-      ? empRes.data[0].branches[0]
-      : empRes.data[0].branches
-    : null;
-
-  const aej = generateAej({
+async function exportSigned(p: Period, type: Kind) {
+  check(
+    validDate(p.periodStart) && validDate(p.periodEnd) && p.periodStart <= p.periodEnd,
+    'Período fiscal inválido.',
+  );
+  const config = fiscalConfig(type);
+  const db = await createSupabaseServerClient();
+  const { data: revision, error: revisionError } = await db.rpc('fiscal_revision', {
+    p_company_id: p.companyId,
+  });
+  check(!revisionError, 'Falha ao obter a versão fiscal.');
+  if (!revision) return null;
+  const { data: company, error } = await db
+    .from('companies')
+    .select('id,legal_name,cnpj')
+    .eq('organization_id', p.organizationId)
+    .eq('id', p.companyId)
+    .maybeSingle();
+  check(!error, 'Falha ao carregar o empregador.');
+  if (!company) return null;
+  const { data: registration, error: regError } = await db
+    .from('rep_registrations')
+    .select('inpi,inpi_document_sha256,developer_id,ptrp_developer_id,cno,verified_from')
+    .eq('organization_id', p.organizationId)
+    .eq('company_id', p.companyId)
+    .maybeSingle();
+  check(
+    !regError &&
+      registration &&
+      registration.inpi === config.inpi &&
+      (type === 'AFD' ? registration.developer_id : registration.ptrp_developer_id) ===
+        config.developer,
+    'Cadastro fiscal ausente ou divergente. Confira o certificado de registro do INPI e os responsáveis.',
+  );
+  await checkRegistrationDocument(config.inpiDocument, registration.inpi_document_sha256);
+  check(
+    p.periodStart >= registration.verified_from,
+    'Período anterior ao histórico fiscal conferido.',
+  );
+  const employer = {
+    cno: registration.cno ?? undefined,
     companyCnpj: company.cnpj.trim(),
     companyLegalName: company.legal_name,
-    repPIdentifier: company.cnpj.trim().padStart(17, '9'),
-    periodStart,
-    periodEnd,
-    generatedAtUtc: new Date().toISOString(),
-    timeZone: firstBranch?.timezone ?? 'America/Sao_Paulo',
-    schedules,
-    employees,
-    markings,
-    absences,
+    inpi: config.inpi,
+    developer: config.developer,
+    start: p.periodStart,
+    end: p.periodEnd,
+    generated: dh(new Date().toISOString(), config.zone),
+  };
+  const file =
+    type === 'AFD'
+      ? generateAfdRepP(employer, (await fiscalRecords(db, p)) as RepRecord[])
+      : generateAej(
+          { ...employer, developerName: config.developerName, email: config.email },
+          await employments(db, p),
+        );
+  validateLayout(type, file.bytes);
+  const signed = await signedArchive(file, config);
+  const manifest = JSON.stringify({
+    organizationId: p.organizationId,
+    companyId: p.companyId,
+    companyCnpj: employer.companyCnpj,
+    type,
+    version: type === 'AFD' ? '004' : '002',
+    revision,
+    inpi: config.inpi,
+    developer: config.developer,
+    start: p.periodStart,
+    end: p.periodEnd,
+    filename: file.filename,
+    count: file.recordCount,
+    fileHash: file.fileSha256,
+    signatureHash: signed.signatureHash,
+    certificateHash: config.certificateHash,
   });
-
-  await supabase.from('fiscal_export_logs').insert({
-    organization_id: params.organizationId,
-    company_id: company.id,
-    export_type: 'AEJ',
-    period_start: periodStart,
-    period_end: periodEnd,
-    record_count: aej.recordCount,
-    file_sha256: aej.fileSha256,
-    exported_by_user_id: params.userId,
+  const audit = await db.rpc('audit_fiscal_export', {
+    p_manifest: manifest,
+    p_proof: auditProof(p.userId, manifest),
   });
-
+  if (audit.error || !audit.data)
+    throw new FiscalError(
+      audit.error?.message.includes('STALE_FISCAL_DATA')
+        ? 'Dados alterados durante a emissão. Gere o arquivo novamente.'
+        : 'Auditoria indisponível. A entrega do arquivo foi bloqueada.',
+    );
   return {
-    filename: `AEJ_${company.cnpj.trim()}_${params.referenceMonth}.txt`,
-    ...aej,
+    archive: signed.archive,
+    filename: file.filename.replace(/\.txt$/, '.zip'),
+    fileSha256: file.fileSha256,
+    auditId: audit.data,
   };
 }
+
+export const exportCompanyAfd = (p: Period) => exportSigned(p, 'AFD');
+export const exportCompanyAej = (p: Scope & { referenceMonth: string }) =>
+  exportSigned({ ...p, ...getMonthPeriodBounds(p.referenceMonth) }, 'AEJ');
 
 export async function getFiscalDashboard(organizationId: string) {
   const supabase = await createSupabaseServerClient();
   const [companiesRes, logsRes] = await Promise.all([
-    supabase
-      .from('companies')
-      .select('id, legal_name, trade_name, cnpj')
-      .eq('organization_id', organizationId)
-      .eq('active', true)
-      .order('trade_name', { ascending: true }),
+    readAll((from, to) =>
+      supabase
+        .from('companies')
+        .select('id, legal_name, trade_name, cnpj', { count: 'exact' })
+        .eq('organization_id', organizationId)
+        .eq('active', true)
+        .order('trade_name', { ascending: true })
+        .order('id')
+        .range(from, to),
+    ),
     supabase
       .from('fiscal_export_logs')
       .select('*, companies!inner(trade_name, cnpj)')
@@ -260,8 +368,9 @@ export async function getFiscalDashboard(organizationId: string) {
       .limit(30),
   ]);
 
+  if (logsRes.error) throw new FiscalError('Histórico fiscal indisponível.');
   return {
-    companies: (companiesRes.data ?? []).map((c) => ({
+    companies: companiesRes.map((c) => ({
       id: c.id,
       legalName: c.legal_name,
       tradeName: c.trade_name,
@@ -273,7 +382,7 @@ export async function getFiscalDashboard(organizationId: string) {
         id: l.id,
         exportType: l.export_type as 'AFD' | 'AEJ',
         companyName: comp.trade_name,
-        companyCnpj: comp.cnpj.trim(),
+        companyCnpj: l.company_cnpj ?? comp.cnpj.trim(),
         periodStart: l.period_start,
         periodEnd: l.period_end,
         recordCount: l.record_count,

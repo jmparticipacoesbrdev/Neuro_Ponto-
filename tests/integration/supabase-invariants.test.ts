@@ -462,6 +462,26 @@ describe('Supabase Local Integration — Invariantes, RLS, NSR e Geofencing', ()
     expect(crossInsertErr).not.toBeNull();
   });
 
+  it('denies anonymous access and isolates writes even for a dual-tenant HR user', async () => {
+    const guest = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
+    expect((await guest.from('employees').select('id')).error?.code).toBe('42501');
+    expect((await guest.rpc('is_org_member', { p_org_id: orgAId })).error?.code).toBe('42501');
+    const both = await createAuthedClient(`dual-hr-${runTag}@test.local`, 'TestPass123!');
+    expect((await admin.from('organization_members').insert([orgAId, orgBId].map(organization_id =>
+      ({ organization_id, user_id: both.userId, role: 'hr' })))).error).toBeNull();
+    const visible = await both.client.from('organizations').select('id');
+    expect(visible.data?.map(row => row.id).sort()).toEqual([orgAId, orgBId].sort());
+    const move = await both.client.from('companies').update({ organization_id: orgBId }).eq('id', companyAId);
+    expect(move.error?.code).toBe('42501');
+    const other = await hrA.client.from('employees').update({ full_name: 'Teste' })
+      .eq('id', empB.employeeId).select('id');
+    expect(other.data).toEqual([]);
+    const calendar = await hrA.client.rpc('is_rest_or_holiday_for_employee', {
+      p_employee_id: empB.employeeId, p_check_date: '2026-12-13',
+    });
+    expect(calendar.data).toBe(false);
+  });
+
   it('validates STRICT geofencing with 50m GPS accuracy cap, AUDIT, NONE and log_rejected_punch_attempt + rate limit', async () => {
     // 1. STRICT sem GPS -> LOCATION_REQUIRED (nao consome NSR)
     const { error: noLocErr } = await empAStrict.client.rpc('register_punch', {

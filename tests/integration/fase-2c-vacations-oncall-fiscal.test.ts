@@ -1,7 +1,14 @@
+import { withFiscalFixture, enrollFixture } from './fiscal-fixture';
+import { exportCompanyAfd } from '@/infrastructure/repositories/fiscal-repository';
 import { randomUUID } from 'node:crypto';
 import dotenv from 'dotenv';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+let serverClient: SupabaseClient;
+vi.mock('@/infrastructure/supabase/server', () => ({
+  createSupabaseServerClient: async () => serverClient,
+}));
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -14,7 +21,10 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-async function createAuthedClient(email: string, password: string): Promise<{
+async function createAuthedClient(
+  email: string,
+  password: string,
+): Promise<{
   userId: string;
   client: SupabaseClient;
 }> {
@@ -200,6 +210,30 @@ describe('Fase 2C Integration — Ferias Art. 130/134/143, Sobreaviso Art. 244 e
     expect(vacReq.days_count).toBe(16);
     expect(vacReq.abono_requires_employer_consent).toBe(true);
 
+    const setOrganization = (active: boolean) =>
+      admin.from('organizations').update({ active }).eq('id', orgId).select('active').single();
+    expect((await setOrganization(false)).data?.active).toBe(false);
+    try {
+      const cancel = await emp.client.rpc('cancel_vacation_request', { p_vacation_id: vacReq.id });
+      expect(cancel.error?.code).toBe('42501');
+      const denied = await emp.client.rpc('request_vacation', {
+        p_acquisition_start: '2025-01-10',
+        p_acquisition_end: '2026-01-09',
+        p_start_date: '2027-05-03',
+        p_end_date: '2027-05-18',
+        p_entitled_days: 24,
+        p_abono_pecuniario_days: 8,
+      });
+      expect(denied.error?.message).toContain('EMPLOYEE_INACTIVE');
+      const memberships = await hr.client
+        .from('organization_members')
+        .select('id')
+        .eq('organization_id', orgId);
+      expect(memberships.data).toEqual([]);
+    } finally {
+      expect((await setOrganization(true)).data?.active).toBe(true);
+    }
+
     // HR aprova ferias do colaborador -> OK; DELETE bloqueado (42501)
     const { data: approved, error: appErr } = await hr.client.rpc('review_vacation_request', {
       p_vacation_id: vacReq.id,
@@ -235,7 +269,7 @@ describe('Fase 2C Integration — Ferias Art. 130/134/143, Sobreaviso Art. 244 e
       company_id: companyId,
       employee_id: emp.employeeId,
       starts_at: '2026-12-19T08:00:00-03:00', // sabado
-      ends_at: '2026-12-20T09:00:00-03:00',   // 25 horas!
+      ends_at: '2026-12-20T09:00:00-03:00', // 25 horas!
       created_by_user_id: hr.userId,
     });
     expect(over24Err).not.toBeNull();
@@ -274,8 +308,8 @@ describe('Fase 2C Integration — Ferias Art. 130/134/143, Sobreaviso Art. 244 e
     });
     expect(dupShiftErr?.message).toContain('ON_CALL_OVERLAP');
 
-    // 5. Log fiscal append-only (HR insere, DELETE bloqueado com 42501)
-    const { data: logRow, error: logErr } = await hr.client
+    // O log agora só admite o manifesto autenticado do servidor.
+    const { error: logErr } = await hr.client
       .from('fiscal_export_logs')
       .insert({
         organization_id: orgId,
@@ -289,12 +323,76 @@ describe('Fase 2C Integration — Ferias Art. 130/134/143, Sobreaviso Art. 244 e
       })
       .select('id')
       .single();
-    expect(logErr).toBeNull();
+    expect(logErr?.code).toBe('42501');
+  });
 
-    const { error: logDelErr } = await admin
-      .from('fiscal_export_logs')
-      .delete()
-      .eq('id', logRow!.id);
-    expect(logDelErr?.code).toBe('42501');
+  it('exports over 1000 fiscal marks, validates detached CAdES and blocks delivery on audit failure', async () => {
+    serverClient = hr.client;
+    const params = {
+      organizationId: orgId,
+      companyId,
+      userId: hr.userId,
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+    };
+    const company = await admin.from('companies').select('cnpj').eq('id', companyId).single();
+    await enrollFixture(admin, orgId, companyId, hr.userId);
+    const initial = await hr.client
+      .from('rep_fiscal_records')
+      .select('kind')
+      .eq('company_id', companyId)
+      .order('nsr');
+    expect(initial.data?.map((row) => row.kind)).toEqual([2, 5, 5]);
+    const rows = Array.from({ length: 1002 }, (_, i) => ({
+      organization_id: orgId,
+      company_id: companyId,
+      employee_id: emp.employeeId,
+      branch_id: branchId,
+      nsr: i + 4,
+      punched_at:
+        i === 1001
+          ? '2026-12-01T03:00:00Z'
+          : new Date(Date.parse('2026-11-30T10:00:00Z') + i * 60000).toISOString(),
+      idempotency_key: randomUUID(),
+      source: 'WEB',
+      geofence_mode_applied: 'NONE',
+      geofence_status: 'NOT_REQUIRED',
+      integrity_hash: 'a'.repeat(64),
+    }));
+    expect((await admin.from('time_punches').insert(rows)).error).toBeNull();
+    const zoneChange = await admin
+      .from('branches')
+      .update({ timezone: 'America/Campo_Grande' })
+      .eq('id', branchId);
+    expect(zoneChange.error).toBeNull();
+    await withFiscalFixture(async (verify) => {
+      const result = await exportCompanyAfd(params);
+      expect(result).toBeTruthy();
+      const text = verify(result!.archive, 'AFD5120221234567' + company.data!.cnpj + 'REP_P.txt');
+      const lines = text.split('\r\n');
+      expect(lines).toHaveLength(1005);
+      expect(lines[1001]).toContain('2026-11-30T23:40:00-0300');
+      expect(lines[1002]!.slice(-10)).toBe('0000010019');
+      const log = await hr.client
+        .from('fiscal_export_logs')
+        .select('*')
+        .eq('id', result!.auditId)
+        .single();
+      expect(log.data).toMatchObject({
+        company_cnpj: company.data!.cnpj,
+        file_sha256: result!.fileSha256,
+        exported_by_user_id: hr.userId,
+        record_count: 1001,
+        layout_version: '004',
+      });
+      expect(log.data.signature_sha256).toHaveLength(64);
+      const deleted = await admin.from('fiscal_export_logs').delete().eq('id', result!.auditId);
+      expect(deleted.error?.code).toBe('42501');
+      await expect(exportCompanyAfd({ ...params, userId: emp.userId })).rejects.toThrow(
+        /Auditoria/,
+      );
+      const logs = await admin.from('fiscal_export_logs').select('id').eq('company_id', companyId);
+      expect(logs.data).toHaveLength(1);
+    });
   });
 });

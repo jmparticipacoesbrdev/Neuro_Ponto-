@@ -13,6 +13,7 @@ const eslintConfig = [
   {
     ignores: [
       '.next/**',
+      '.agents/**',
       'node_modules/**',
       'out/**',
       'next-env.d.ts',

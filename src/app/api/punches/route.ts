@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 const registerPunchSchema = z.object({
   idempotencyKey: z.string().uuid(),
@@ -43,24 +43,15 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const supabase = await createSupabaseServerClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json(
-      { code: 'UNAUTHORIZED', message: 'Sessao expirada. Faca login novamente.' },
-      { status: 401 },
-    );
-  }
+  const scope = await activeWrite(input.organizationId);
+  if (scope instanceof NextResponse) return scope;
+  const { supabase, organizationId } = scope;
 
   const { data, error } = await supabase.rpc('register_punch', {
     p_idempotency_key: input.idempotencyKey,
     p_source: input.source,
     p_punch_type: input.punchType ?? undefined,
-    p_organization_id: input.organizationId ?? undefined,
+    p_organization_id: organizationId,
     p_employee_id: input.employeeId ?? undefined,
     p_latitude: input.latitude ?? undefined,
     p_longitude: input.longitude ?? undefined,
@@ -75,7 +66,7 @@ export async function POST(request: Request) {
       // Log auditavel da tentativa recusada no modo STRICT usando a sessao do proprio usuario (nunca service_role)
       await supabase.rpc('log_rejected_punch_attempt', {
         p_source: input.source,
-        p_organization_id: input.organizationId ?? undefined,
+        p_organization_id: organizationId,
         p_employee_id: input.employeeId ?? undefined,
         p_latitude: input.latitude ?? undefined,
         p_longitude: input.longitude ?? undefined,

@@ -239,6 +239,15 @@ export function EspelhoClient({
                 </div>
               </div>
 
+              {selected.totals.standbyMinutes != null && (
+                <p className="mt-3 text-sm">
+                  Sobreaviso em espera {formatMinutesAsHours(Number(selected.totals.standbyMinutes))}
+                  {' · '}Equivalente a 1/3 {formatMinutesAsHours(Number(selected.totals.standbyEquivalentPayMinutes))}
+                  {' · '}Acionamentos {formatMinutesAsHours(Number(selected.totals.activatedWorkedMinutes))}
+                  {' · '}Déficit interjornada {formatMinutesAsHours(Number(selected.totals.interjornadaDeficitMinutes))}
+                </p>
+              )}
+
               {/* Tabela dia a dia */}
               <div className="mt-5 overflow-x-auto">
                 <table className="w-full text-left text-xs">

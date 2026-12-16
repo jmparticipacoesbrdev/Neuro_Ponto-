@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 const createInviteSchema = z.object({
   employeeId: z.string().uuid(),
@@ -20,13 +20,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Parametros de convite invalidos.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ message: 'Nao autenticado.' }, { status: 401 });
-  }
+  const scope = await activeWrite(undefined, { table: 'employees', id: parsed.data.employeeId });
+  if (scope instanceof NextResponse) return scope;
+  const { supabase } = scope;
 
   const { data, error } = await supabase.rpc('create_employee_invitation', {
     p_employee_id: parsed.data.employeeId,

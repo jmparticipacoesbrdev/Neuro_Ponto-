@@ -91,19 +91,25 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
     adjustedDaysCount: 0,
   };
 
+  // An overnight exit belongs to the shift that consumed it, never to two days.
+  const consumed = new Set<string>();
   for (let dayNum = startDay; dayNum <= endDay; dayNum++) {
     const shiftDate = formatUtcDayNumberToIsoDate(dayNum);
     const dayResult = calculateDay({
       shiftDate,
       timeZone,
       schedule,
-      punches,
+      punches: punches.filter(p => !consumed.has(p.id)),
       adjustments,
       isHoliday: holidaySet.has(shiftDate),
       isVacation: vacationSet.has(shiftDate),
     });
 
     days.push(dayResult);
+    for (const pair of dayResult.pairs) {
+      consumed.add(pair.entryPunchId);
+      consumed.add(pair.exitPunchId);
+    }
 
     totals.workedClockMinutes += dayResult.workedClockMinutes;
     totals.expectedMinutes += dayResult.expectedMinutes;

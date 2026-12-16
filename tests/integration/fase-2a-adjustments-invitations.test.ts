@@ -196,6 +196,66 @@ describe('Fase 2A Integration — punch_adjustments, segregacao de funcoes e emp
     empPunchId = pData.id;
   });
 
+  it('limits administrators to lower roles and protects membership identity', async () => {
+    const operator = await createAuthedClient(`admin-2a-${runTag}@test.local`, 'TestPass123!');
+    const created = await owner.client.from('organization_members').insert({
+      organization_id: orgId, user_id: operator.userId, role: 'admin',
+    });
+    expect(created.error).toBeNull();
+    const update = (userId: string, fields: Record<string, unknown>) =>
+      operator.client.from('organization_members').update(fields)
+        .eq('organization_id', orgId).eq('user_id', userId).select('role, active');
+    for (const userId of [owner.userId, operator.userId]) {
+      const blocked = await update(userId, { role: 'owner', active: false });
+      expect(blocked.data).toEqual([]);
+    }
+    for (const role of ['owner', 'admin']) {
+      expect((await update(manager.userId, { role })).error?.code).toBe('42501');
+    }
+    expect((await update(manager.userId, { user_id: operator.userId })).error?.code).toBe('42501');
+    expect((await update(manager.userId, { active: false })).data).toEqual([{ role: 'manager', active: false }]);
+    expect((await update(manager.userId, { active: true })).error).toBeNull();
+  });
+
+  it('protects employee identity while allowing normal HR edits', async () => {
+    for (const fields of [{ user_id: hr.userId }, { cpf: makeValidCpf(seedBase + 60) }, { organization_id: orgId }]) {
+      const result = await hr.client.from('employees').update(fields).eq('id', emp.employeeId);
+      expect(result.error?.code).toBe('42501');
+    }
+    const profile = { organization_id: orgId, company_id: companyId, branch_id: branchId,
+      work_schedule_id: scheduleId, full_name: 'Cadastro RH', cpf: makeValidCpf(seedBase + 61),
+      admission_date: '2026-01-01' };
+    const linked = await hr.client.from('employees').insert({ ...profile, user_id: manager.userId });
+    expect(linked.error?.code).toBe('42501');
+    expect((await hr.client.from('employees').insert({ ...profile, user_id: null })).error).toBeNull();
+    const renamed = await hr.client.from('employees').update({ full_name: 'Cadastro atualizado' })
+      .eq('id', emp.employeeId).select('full_name').single();
+    expect(renamed.data?.full_name).toBe('Cadastro atualizado');
+  });
+
+  it('revokes an existing session for reads, requests and cancellations', async () => {
+    const request = { p_adjustment_type: 'EXCUSED_ABSENCE', p_shift_date: '2026-12-10',
+      p_reason: 'Teste de participação inativa', p_absence_category: 'OTHER' };
+    const pending = await emp.client.rpc('request_punch_adjustment', request);
+    expect(pending.error).toBeNull();
+    const setAccess = (active: boolean) => owner.client.from('organization_members').update({ active })
+      .eq('organization_id', orgId).eq('user_id', emp.userId).select('active').single();
+    expect((await setAccess(false)).data?.active).toBe(false);
+    try {
+      for (const table of ['employees', 'companies', 'time_punches', 'punch_adjustments', 'organization_members']) {
+        const rows = await emp.client.from(table).select('id').eq('organization_id', orgId);
+        expect(rows.error).toBeNull();
+        expect(rows.data).toEqual([]);
+      }
+      const blocked = await emp.client.rpc('cancel_punch_adjustment', { p_adjustment_id: pending.data.id });
+      expect(blocked.error?.code).toBe('42501');
+      expect((await emp.client.rpc('request_punch_adjustment', request)).error).not.toBeNull();
+    } finally {
+      expect((await setAccess(true)).data?.active).toBe(true);
+    }
+    expect((await emp.client.rpc('cancel_punch_adjustment', { p_adjustment_id: pending.data.id })).error).toBeNull();
+  });
+
   it('enforces segregation of duties (blocks HR self-approval, allows owner self-approval) and post-decision immutability', async () => {
     // 1. HR solicita ajuste proprio e tenta aprovar -> SELF_APPROVAL_FORBIDDEN (42501)
     const { data: hrAdj, error: hrReqErr } = await hr.client.rpc('request_punch_adjustment', {
@@ -372,6 +432,19 @@ describe('Fase 2A Integration — punch_adjustments, segregacao de funcoes e emp
     });
     expect(wrongCpfErr?.code).toBe('42501');
     expect(wrongCpfErr?.message).toContain('CPF_MISMATCH');
+
+    // Uma conta administrativa suspensa não é reativada por um convite de funcionário.
+    const suspended = await createAuthedClient(`suspended-${runTag}@test.local`, 'TestPass123!');
+    expect((await admin.from('organization_members').insert({
+      user_id: suspended.userId, organization_id: orgId, role: 'admin', active: false,
+    })).error).toBeNull();
+    const refused = await suspended.client.rpc('claim_employee_invitation', {
+      p_token: inv2.token, p_cpf: unlinkedEmpCpf,
+    });
+    expect(refused.error?.message).toContain('MEMBERSHIP_REVOKED');
+    const unchanged = await admin.from('organization_members').select('role,active')
+      .eq('user_id', suspended.userId).eq('organization_id', orgId).single();
+    expect(unchanged.data).toEqual({ role: 'admin', active: false });
 
     // CPF correto (mesmo formatado com mascara) vincula user_id + organization_members!
     const formattedCpf = `${unlinkedEmpCpf.slice(0, 3)}.${unlinkedEmpCpf.slice(3, 6)}.${unlinkedEmpCpf.slice(6, 9)}-${unlinkedEmpCpf.slice(9)}`;

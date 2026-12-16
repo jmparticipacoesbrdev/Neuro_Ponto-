@@ -1,11 +1,18 @@
+import { withFiscalFixture, enrollFixture } from './fiscal-fixture';
+import { exportCompanyAej } from '@/infrastructure/repositories/fiscal-repository';
 import { randomUUID } from 'node:crypto';
 import dotenv from 'dotenv';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  computeTimesheetHash,
-  verifyTimesheetSignatureHash,
-} from '@/domain/timesheet/timesheet-hash';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { verifyTimesheetSignatureHash } from '@/domain/timesheet/timesheet-hash';
+
+import { verifiedClosureArgs } from '@/domain/timesheet/closure-proof';
+import { buildEmployeeMonthClosure } from '@/infrastructure/repositories/timesheets-repository';
+
+let serverClient: SupabaseClient;
+vi.mock('@/infrastructure/supabase/server', () => ({
+  createSupabaseServerClient: async () => serverClient,
+}));
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -18,7 +25,10 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-async function createAuthedClient(email: string, password: string): Promise<{
+async function createAuthedClient(
+  email: string,
+  password: string,
+): Promise<{
   userId: string;
   client: SupabaseClient;
 }> {
@@ -189,6 +199,79 @@ describe('Fase 2B Integration — Feriados, Fechamento Mensal, Ledger Append-Onl
     expect(empInsertErr).not.toBeNull();
   });
 
+  async function prepare(month = '2026-11') {
+    serverClient = hr.client;
+    const result = await buildEmployeeMonthClosure(orgId, emp.employeeId, month);
+    if (!result) throw new Error('Missing employee');
+    const input = {
+      organizationId: orgId,
+      companyId,
+      employeeId: emp.employeeId,
+      referenceMonth: month,
+      snapshot: result.snapshotJson,
+      totals: result.totalsJson,
+    };
+    return verifiedClosureArgs(input, hr.userId, process.env.CLOSURE_HMAC_KEY ?? '');
+  }
+
+  it('rejects future closures, tampering and stale input', async () => {
+    const future = await prepare('2099-01');
+    const { error } = await hr.client.rpc('close_monthly_timesheet', future);
+    expect(error?.message).toContain('PERIOD_OPEN');
+    const args = await prepare();
+    for (const change of [
+      { p_snapshot: '{}' },
+      { p_totals: '{}' },
+      { p_timesheet_hash: 'a'.repeat(64) },
+      { p_proof: null },
+      { p_reference_month: '2026-10' },
+    ]) {
+      const attempt = await hr.client.rpc('close_monthly_timesheet', { ...args, ...change });
+      expect(attempt.error?.message).toContain('INVALID_CLOSURE_PROOF');
+    }
+    const unauthorized = await emp.client.rpc('close_monthly_timesheet', args);
+    expect(unauthorized.error?.code).toBe('42501');
+    const sharedChange = await hr.client.from('holidays').insert({
+      organization_id: orgId,
+      holiday_date: '2026-11-16',
+      name: 'Feriado de teste',
+    });
+    expect(sharedChange.error).toBeNull();
+    const oldCalendar = await hr.client.rpc('close_monthly_timesheet', args);
+    expect(oldCalendar.error?.message).toContain('STALE_CLOSURE');
+    const beforeShift = await prepare();
+    const shift = await hr.client.from('on_call_shifts').insert({
+      organization_id: orgId,
+      company_id: companyId,
+      employee_id: emp.employeeId,
+      created_by_user_id: hr.userId,
+      starts_at: '2026-11-10T18:00:00-03:00',
+      ends_at: '2026-11-10T21:00:00-03:00',
+    });
+    expect(shift.error).toBeNull();
+    const stale = await hr.client.rpc('close_monthly_timesheet', beforeShift);
+    expect(stale.error?.message).toContain('STALE_CLOSURE');
+  });
+
+  it('serializes a racing adjustment and closure', async () => {
+    const args = await prepare('2026-09');
+    const [close, adjust] = await Promise.all([
+      hr.client.rpc('close_monthly_timesheet', args),
+      emp.client.rpc('request_punch_adjustment', {
+        p_adjustment_type: 'EXCUSED_ABSENCE',
+        p_shift_date: '2026-09-10',
+        p_reason: 'Teste de fechamento simultaneo',
+        p_absence_category: 'OTHER',
+      }),
+    ]);
+    if (close.error) {
+      expect(close.error.message).toMatch(/STALE_CLOSURE|PENDING_ADJUSTMENTS_EXIST/);
+      expect(adjust.error).toBeNull();
+    } else {
+      expect(adjust.error?.message).toContain('PERIOD_CLOSED');
+    }
+  });
+
   it('blocks closing with PENDING adjustments, closes atomically with FIFO ledger, blocks PERIOD_CLOSED adjustments and enforces immutability + CPF signature parity', async () => {
     // 1. Abrir ajuste PENDING em 2026-11-10
     const { data: pendingAdj, error: reqErr } = await emp.client.rpc('request_punch_adjustment', {
@@ -199,53 +282,122 @@ describe('Fase 2B Integration — Feriados, Fechamento Mensal, Ledger Append-Onl
     });
     expect(reqErr).toBeNull();
 
-    const snapshot = { days: [{ shiftDate: '2026-11-10', status: 'EXCUSED' }] };
-    const totals = { workedClockMinutes: 0, overtime50Minutes: 90, overtime100Minutes: 0, deficitMinutes: 30 };
-    const tsHash = computeTimesheetHash({
-      organizationId: orgId,
-      companyId,
-      employeeId: emp.employeeId,
-      referenceMonth: '2026-11',
-      totals,
-      snapshot,
+    const fiscalActor = await admin.from('employees').insert({
+      organization_id: orgId,
+      company_id: companyId,
+      branch_id: branchId,
+      work_schedule_id: scheduleId,
+      user_id: hr.userId,
+      full_name: 'Operador fiscal',
+      cpf: makeValidCpf(seedBase + 42),
+      admission_date: '2026-12-01',
     });
-
-    // 2. Fechar 2026-11 com ajuste PENDING -> PENDING_ADJUSTMENTS_EXIST
-    const { error: blockedCloseErr } = await hr.client.rpc('close_monthly_timesheet', {
-      p_employee_id: emp.employeeId,
-      p_reference_month: '2026-11',
-      p_period_start: '2026-11-01',
-      p_period_end: '2026-11-30',
-      p_snapshot_json: snapshot,
-      p_totals_json: totals,
-      p_timesheet_hash: tsHash,
-      p_bank_entries_json: [],
-    });
+    expect(fiscalActor.error).toBeNull();
+    await enrollFixture(admin, orgId, companyId, hr.userId);
+    // 501 pairs from a rest day. More than one PostgREST response.
+    const marks = Array.from({ length: 1002 }, (_, i) => ({
+      organization_id: orgId,
+      company_id: companyId,
+      employee_id: emp.employeeId,
+      branch_id: branchId,
+      nsr: i + 4,
+      punched_at: new Date(Date.parse('2026-11-01T07:00:00Z') + i * 60000).toISOString(),
+      idempotency_key: randomUUID(),
+      source: 'WEB',
+      geofence_mode_applied: 'NONE',
+      geofence_status: 'NOT_REQUIRED',
+      integrity_hash: 'a'.repeat(64),
+    }));
+    expect((await admin.from('time_punches').insert(marks)).error).toBeNull();
+    // Bulk fixture bypasses register_punch, synchronize its counter before further events.
+    expect(
+      (
+        await admin
+          .from('company_nsr_counters')
+          .update({ last_nsr: 1005 })
+          .eq('company_id', companyId)
+      ).error,
+    ).toBeNull();
+    const pending = await prepare();
+    const { error: blockedCloseErr } = await hr.client.rpc('close_monthly_timesheet', pending);
     expect(blockedCloseErr?.message).toContain('PENDING_ADJUSTMENTS_EXIST');
 
-    // 3. Aprovar o ajuste pendente e fechar o mes atomicamente com 2 lancamentos no ledger
+    // 3. Aprovar o ajuste pendente e fechar o mes atomicamente com lancamentos no ledger
     const { error: revErr } = await hr.client.rpc('review_punch_adjustment', {
       p_adjustment_id: pendingAdj.id,
       p_decision: 'APPROVED',
     });
     expect(revErr).toBeNull();
 
-    const { data: closed, error: closeErr } = await hr.client.rpc('close_monthly_timesheet', {
-      p_employee_id: emp.employeeId,
-      p_reference_month: '2026-11',
-      p_period_start: '2026-11-01',
-      p_period_end: '2026-11-30',
-      p_snapshot_json: snapshot,
-      p_totals_json: totals,
-      p_timesheet_hash: tsHash,
-      p_bank_entries_json: [
-        { entry_type: 'DEBIT', minutes: -30, expires_at: null, note: 'Deficit 2026-11' },
-        { entry_type: 'CREDIT', minutes: 90, expires_at: '2027-05-30', note: 'HE 50% 2026-11' },
-      ],
-    });
+    const stale = await hr.client.rpc('close_monthly_timesheet', pending);
+    expect(stale.error?.message).toContain('STALE_CLOSURE');
+    const args = await prepare();
+    const snapshot = JSON.parse(args.p_snapshot);
+    const totals = JSON.parse(args.p_totals);
+    expect(totals.standbyEquivalentPayMinutes).toBe(60);
+    const sign = (snapshotOverride: object, totalsOverride: object) =>
+      verifiedClosureArgs(
+        {
+          organizationId: orgId,
+          companyId,
+          employeeId: emp.employeeId,
+          referenceMonth: '2026-11',
+          snapshot: { ...snapshot, ...snapshotOverride },
+          totals: { ...totals, ...totalsOverride },
+        },
+        hr.userId,
+        process.env.CLOSURE_HMAC_KEY!,
+      );
+    for (const [invalid, code] of [
+      [sign({ bankEntries: [] }, {}), 'INVALID_LEDGER'],
+      [sign({}, { workedClockMinutes: 999 }), 'INVALID_TOTALS'],
+      [sign({ days: [] }, {}), 'INVALID_SNAPSHOT'],
+      [sign({}, { standbyMinutes: 999 }), 'INVALID_LEDGER'],
+    ] as const) {
+      const denied = await hr.client.rpc('close_monthly_timesheet', invalid);
+      expect(denied.error?.message).toContain(code);
+    }
+    const { data: closed, error: closeErr } = await hr.client.rpc('close_monthly_timesheet', args);
     expect(closeErr).toBeNull();
     expect(closed.status).toBe('CLOSED');
-    expect(closed.bank_entries_inserted).toBe(2);
+    expect(closed.timesheet_hash).toBe(args.p_timesheet_hash);
+    expect(closed.bank_entries_inserted).toBe(snapshot.bankEntries.length);
+
+    const ledger = await hr.client
+      .from('time_bank_entries')
+      .select('entry_type,minutes,expires_at,note')
+      .eq('timesheet_id', closed.id);
+    expect(ledger.error).toBeNull();
+    expect(ledger.data).toHaveLength(snapshot.bankEntries.length);
+    expect(ledger.data).toEqual(expect.arrayContaining(snapshot.bankEntries));
+    const stored = await hr.client
+      .from('monthly_timesheets')
+      .select('snapshot_json,totals_json')
+      .eq('id', closed.id)
+      .single();
+    expect(stored.data).toEqual({ snapshot_json: snapshot, totals_json: totals });
+
+    await withFiscalFixture(async (verify) => {
+      const generated = await exportCompanyAej({
+        organizationId: orgId,
+        companyId,
+        userId: hr.userId,
+        referenceMonth: '2026-11',
+      });
+      expect(generated).toBeTruthy();
+      const text = verify(generated!.archive, generated!.filename.replace('.zip', '.txt'));
+      expect(text.split('\r\n').filter((row) => row.startsWith('05|'))).toHaveLength(1002);
+      expect(text).toContain('|S|501|O||');
+      expect(text).toContain('|002\r\n');
+      expect(text).toContain('07|1|3|2026-11-30|');
+      expect(text).not.toContain('2026-11-10||');
+    });
+
+    const { error: retroactiveError } = await hr.client.rpc(
+      'close_monthly_timesheet',
+      await prepare('2026-10'),
+    );
+    expect(retroactiveError?.message).toContain('LATER_PERIOD_CLOSED');
 
     // 4. Trava PERIOD_CLOSED: novo ajuste dentro de 2026-11 e bloqueado com 42501!
     const { error: closedPeriodErr } = await emp.client.rpc('request_punch_adjustment', {
@@ -283,6 +435,30 @@ describe('Fase 2B Integration — Feriados, Fechamento Mensal, Ledger Append-Onl
       p_cpf_confirmation: emp.cpf,
     });
     expect(hrSignErr?.code).toBe('42501');
+
+    for (const table of ['organization_members', 'employees']) {
+      const operator = table === 'employees' ? hr.client : admin;
+      const setActive = (active: boolean) =>
+        operator
+          .from(table)
+          .update({ active })
+          .eq('organization_id', orgId)
+          .eq('user_id', emp.userId)
+          .select('active')
+          .single();
+      expect((await setActive(false)).data?.active).toBe(false);
+      try {
+        const hidden = await emp.client.from('monthly_timesheets').select('id').eq('id', closed.id);
+        expect(hidden.data).toEqual([]);
+        const denied = await emp.client.rpc('sign_monthly_timesheet', {
+          p_timesheet_id: closed.id,
+          p_cpf_confirmation: emp.cpf,
+        });
+        expect(denied.error?.code).toBe('42501');
+      } finally {
+        expect((await setActive(true)).data?.active).toBe(true);
+      }
+    }
 
     const { error: badCpfErr } = await emp.client.rpc('sign_monthly_timesheet', {
       p_timesheet_id: closed.id,

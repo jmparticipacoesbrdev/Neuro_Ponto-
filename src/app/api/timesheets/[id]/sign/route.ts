@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 const signSchema = z.object({
   cpfConfirmation: z.string().trim().min(11).max(18),
@@ -20,13 +20,9 @@ export async function POST(
     return NextResponse.json({ message: 'Informe seu CPF para confirmar a assinatura.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ message: 'Nao autenticado.' }, { status: 401 });
-  }
+  const scope = await activeWrite(undefined, { table: 'monthly_timesheets', id });
+  if (scope instanceof NextResponse) return scope;
+  const { supabase } = scope;
 
   const forwardedFor = request.headers.get('x-forwarded-for');
   const rawIp = forwardedFor?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || undefined;

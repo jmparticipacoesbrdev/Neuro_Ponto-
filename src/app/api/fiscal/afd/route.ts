@@ -1,3 +1,4 @@
+import { fiscalDownload } from '@/infrastructure/fiscal/download';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { exportCompanyAfd } from '@/infrastructure/repositories/fiscal-repository';
@@ -32,24 +33,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const exported = await exportCompanyAfd({
-    organizationId: session.activeOrg.organizationId,
-    companyId: parsed.data.companyId,
-    periodStart: parsed.data.start,
-    periodEnd: parsed.data.end,
-    userId: session.userId,
-  });
-
-  if (!exported) {
-    return NextResponse.json({ message: 'Empresa nao encontrada.' }, { status: 404 });
-  }
-
-  return new NextResponse(exported.content, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${exported.filename}"`,
-      'X-File-SHA256': exported.fileSha256,
-    },
-  });
+  return fiscalDownload(() =>
+    exportCompanyAfd({
+      organizationId: session.activeOrg!.organizationId,
+      companyId: parsed.data.companyId,
+      periodStart: parsed.data.start,
+      periodEnd: parsed.data.end,
+      userId: session.userId,
+    }),
+  );
 }

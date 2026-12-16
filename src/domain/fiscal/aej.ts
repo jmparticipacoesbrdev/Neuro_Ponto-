@@ -1,183 +1,151 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
-import { formatIsoWithOffsetInTimeZone, type FiscalExportResult } from './afd';
+import type { WorkSchedule } from '../clt/types';
+import { isValidCpf } from '../validators/cpf';
+import {
+  check,
+  dhPattern,
+  field,
+  file,
+  idType,
+  validDate,
+  validateEmployer,
+  type Employer,
+} from './common';
 
-export interface AejScheduleItem {
-  code: string;
-  entryTime: string | null;
-  exitTime: string | null;
-  dailyExpectedMinutes: number;
-  breakMinutes: number;
+export interface AejMark {
+  stamp: string;
+  type: 'E' | 'S' | 'D';
+  pair: number;
+  source: 'O' | 'I';
+  reason?: string;
 }
 
-export interface AejEmployeeItem {
-  id: string;
+export interface Employment {
   cpf: string;
-  fullName: string;
-  scheduleCode: string;
-  bankBalanceMinutes: number;
+  name: string;
+  registration?: string | null;
+  schedule: WorkSchedule;
+  marks: AejMark[];
+  events: { type: '1' | '2' | '3' | '4'; date: string; minutes?: number }[];
 }
 
-export interface AejMarkingItem {
-  employeeId: string;
-  timestampUtc: string;
-  /** O = Original (REP-P), I = Incluida (ajuste aprovado), D = Desconsiderada (ajuste aprovado) */
-  origin: 'O' | 'I' | 'D';
-  reason: string | null;
-}
-
-export interface AejAbsenceItem {
-  employeeId: string;
-  date: string; // YYYY-MM-DD
-  type: 'ABSENT' | 'EXCUSED' | 'VACATION';
-  minutes: number;
-}
-
-export interface GenerateAejInput {
-  companyCnpj: string;
-  companyLegalName: string;
-  repPIdentifier: string;
-  periodStart: string;
-  periodEnd: string;
-  generatedAtUtc: string;
-  timeZone: string;
-  schedules: AejScheduleItem[];
-  employees: AejEmployeeItem[];
-  markings: AejMarkingItem[];
-  absences: AejAbsenceItem[];
-}
-
-function cleanPipe(value: string): string {
-  return value.replace(/[|\r\n]/g, ' ').trim();
-}
-
-/**
- * Gera o Arquivo Eletronico de Jornada (AEJ) delimitado por pipe '|' conforme Portaria MTE 671/2021.
- */
-export function generateAej(input: GenerateAejInput): FiscalExportResult {
-  const {
-    companyCnpj,
-    companyLegalName,
-    repPIdentifier,
-    periodStart,
-    periodEnd,
-    generatedAtUtc,
-    timeZone,
-    schedules,
-    employees,
-    markings,
-    absences,
-  } = input;
-
-  const lines: string[] = [];
-  const counts = { r02: 0, r03: 0, r04: 0, r05: 0, r07: 0, r08: 0 };
-
-  // 01 — Cabecalho
-  lines.push(
-    [
-      '01',
-      '1', // CNPJ
-      companyCnpj.replace(/\D/g, ''),
-      '',  // CAEPF/CNO
-      cleanPipe(companyLegalName),
-      periodStart,
-      periodEnd,
-      formatIsoWithOffsetInTimeZone(generatedAtUtc, timeZone),
-      '001', // Versao AEJ Portaria 671
-    ].join('|'),
-  );
-
-  // 02 — Identificacao do REP-P utilizado (tipo 3 = REP-P)
-  lines.push(['02', '1', '3', repPIdentifier.replace(/\D/g, '')].join('|'));
-  counts.r02 += 1;
-
-  // 03 — Vinculos (Colaboradores)
-  const empIndexById = new Map<string, number>();
-  employees.forEach((emp, idx) => {
-    const seq = idx + 1;
-    empIndexById.set(emp.id, seq);
-    lines.push(
-      ['03', String(seq), emp.cpf.replace(/\D/g, ''), cleanPipe(emp.fullName)].join('|'),
+function hours(s: WorkSchedule) {
+  const { breakStartTime: start, breakEndTime: end } = s.config;
+  check(Boolean(start) === Boolean(end), 'Intervalo contratual incompleto.');
+  const values = [s.entryTime, ...(start && end ? [start, end] : []), s.exitTime];
+  return values.map((v) => {
+    check(
+      v && /^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(v),
+      'Informe os horários contratuais da escala.',
     );
-    counts.r03 += 1;
+    return v.slice(0, 5).replace(':', '');
   });
+}
 
-  // 04 — Horarios Contratuais
-  for (const sch of schedules) {
-    lines.push(
-      [
-        '04',
-        cleanPipe(sch.code),
-        String(sch.dailyExpectedMinutes),
-        sch.entryTime ?? '',
-        sch.exitTime ?? '',
-        String(sch.breakMinutes),
-      ].join('|'),
-    );
-    counts.r04 += 1;
-  }
-
-  // 05 — Marcacoes (O = Original, I = Incluida, D = Desconsiderada)
-  const sortedMarkings = [...markings].sort(
-    (a, b) => new Date(a.timestampUtc).getTime() - new Date(b.timestampUtc).getTime(),
+export function generateAej(
+  a: Employer & { developerName: string; email: string },
+  employees: Employment[],
+) {
+  validateEmployer(a);
+  check(employees.length, 'Nenhum vínculo para a competência.');
+  check(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email), 'E-mail do desenvolvedor inválido.');
+  const records: string[][] = Array.from({ length: 9 }, () => []);
+  const add = (n: number, ...fields: (string | number)[]) =>
+    records[n]!.push(['0' + n, ...fields].join('|'));
+  add(
+    1,
+    1,
+    a.companyCnpj,
+    '',
+    a.cno ?? '',
+    field(a.companyLegalName, 150),
+    a.start,
+    a.end,
+    a.generated,
+    '002',
   );
-  for (const m of sortedMarkings) {
-    const empSeq = empIndexById.get(m.employeeId);
-    if (!empSeq) continue;
-    lines.push(
-      [
-        '05',
-        String(empSeq),
-        formatIsoWithOffsetInTimeZone(m.timestampUtc, timeZone),
-        '1', // idRep
-        m.origin,
-        m.reason ? cleanPipe(m.reason) : '',
-      ].join('|'),
-    );
-    counts.r05 += 1;
-  }
-
-  // 07 — Ausencias, Ferias e Saldo de Banco de Horas
-  for (const abs of absences) {
-    const empSeq = empIndexById.get(abs.employeeId);
-    if (!empSeq) continue;
-    lines.push(
-      ['07', String(empSeq), abs.type, abs.date, String(abs.minutes)].join('|'),
-    );
-    counts.r07 += 1;
-  }
+  add(2, 1, 3, a.inpi);
+  const cpfs = new Set<string>();
+  const multiple = new Set<string>();
+  const registrations = new Set<string>();
+  const schedules = new Map<string, string>();
   for (const emp of employees) {
-    const empSeq = empIndexById.get(emp.id);
-    if (!empSeq) continue;
-    lines.push(
-      ['07', String(empSeq), 'TIME_BANK_BALANCE', periodEnd, String(emp.bankBalanceMinutes)].join('|'),
-    );
-    counts.r07 += 1;
+    if (cpfs.has(emp.cpf)) multiple.add(emp.cpf);
+    cpfs.add(emp.cpf);
   }
-
-  // 08 — Identificacao do Programa de Tratamento de Registro de Ponto (PTRP)
-  lines.push(['08', 'Neuro Ponto PTRP', '0.1.0', '1', companyCnpj.replace(/\D/g, '')].join('|'));
-  counts.r08 += 1;
-
-  // 99 — Trailer com totalizadores
-  lines.push(
-    [
-      '99',
-      String(counts.r02),
-      String(counts.r03),
-      String(counts.r04),
-      String(counts.r05),
-      String(counts.r07),
-      String(counts.r08),
-    ].join('|'),
+  employees.forEach((emp, index) => {
+    const id = index + 1;
+    check(isValidCpf(emp.cpf), 'CPF de vínculo inválido.');
+    add(3, id, emp.cpf, field(emp.name, 150));
+    if (multiple.has(emp.cpf)) {
+      check(emp.registration, 'Vínculos com CPF repetido exigem matrícula eSocial.');
+      const key = emp.cpf + ':' + field(emp.registration, 30);
+      check(!registrations.has(key), 'Matrícula eSocial duplicada.');
+      registrations.add(key);
+      add(6, id, field(emp.registration, 30));
+    }
+    const duration = emp.schedule.dailyExpectedMinutes;
+    check(
+      Number.isInteger(duration) && duration > 0 && duration <= 1440,
+      'Duração contratual inválida.',
+    );
+    const clock = hours(emp.schedule);
+    const signature = [duration, ...clock].join('|');
+    let code = schedules.get(signature);
+    if (!code) {
+      code = 'H' + (schedules.size + 1);
+      schedules.set(signature, code);
+      add(4, code, duration, ...clock);
+    }
+    for (const mark of emp.marks) {
+      check(
+        dhPattern.test(mark.stamp) &&
+          Number.isInteger(mark.pair) &&
+          mark.pair <= 999 &&
+          (mark.type === 'D' ? mark.pair === 0 : mark.pair >= 1),
+        'Marcação AEJ inválida.',
+      );
+      const reason = mark.type === 'D' || mark.source === 'I' ? field(mark.reason, 150) : '';
+      add(
+        5,
+        id,
+        mark.stamp,
+        mark.source === 'O' ? 1 : '',
+        mark.type,
+        mark.pair,
+        mark.source,
+        mark.type === 'E' && mark.pair === 1 ? code : '',
+        reason,
+      );
+    }
+    for (const event of emp.events) {
+      check(
+        validDate(event.date) && event.date >= a.start && event.date <= a.end,
+        'Evento fora da competência.',
+      );
+      if (event.type === '3') {
+        const n = event.minutes;
+        check(
+          n && Number.isSafeInteger(n) && Math.abs(n) < 1e12,
+          'Movimento de banco de horas inválido.',
+        );
+        add(7, id, 3, event.date, Math.abs(n), n > 0 ? 1 : 2);
+      } else add(7, id, event.type, event.date, '', '');
+    }
+  });
+  add(
+    8,
+    'Neuro Ponto PTRP',
+    '0.1.0',
+    idType(a.developer),
+    a.developer,
+    field(a.developerName, 150),
+    field(a.email, 50),
   );
-
-  const content = `${lines.join('\r\n')}\r\n`;
-  const fileSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
-
-  return {
-    content,
-    recordCount: counts.r05,
-    fileSha256,
-  };
+  const trailer = ['99', ...records.slice(1).map((rows) => rows.length)].join('|');
+  return file(
+    [...records.flat(), trailer],
+    records[5]!.length,
+    `AEJ_${a.companyCnpj}_${a.start.slice(0, 7)}.txt`,
+  );
 }

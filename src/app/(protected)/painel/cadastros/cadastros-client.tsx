@@ -78,6 +78,9 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
   const [schType, setSchType] = useState<'5x2' | '6x1' | '12x36' | 'flexible'>('5x2');
   const [schExpected, setSchExpected] = useState('480');
   const [schBreak, setSchBreak] = useState('60');
+  const [dsr, setDsr] = useState('');
+  const [breakStart, setBreakStart] = useState('');
+  const [breakEnd, setBreakEnd] = useState('');
   const [schEntry, setSchEntry] = useState('08:00');
   const [schExit, setSchExit] = useState('17:00');
   const [schAnchor, setSchAnchor] = useState('2026-12-01');
@@ -86,6 +89,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
   const [empBranchId, setEmpBranchId] = useState(directory.branches[0]?.id ?? '');
   const [empScheduleId, setEmpScheduleId] = useState(directory.schedules[0]?.id ?? '');
   const [empName, setEmpName] = useState('');
+  const [registration, setRegistration] = useState('');
   const [empCpf, setEmpCpf] = useState('');
   const [empAdmission, setEmpAdmission] = useState('2026-12-15');
 
@@ -170,12 +174,22 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
         name: schName,
         scheduleType: schType,
         dailyExpectedMinutes:
-          schType === '12x36' ? (schBreakMode12x36 === 'INDEMNIFIED' ? 720 : 660) : Number(schExpected),
+          schType === '12x36'
+            ? schBreakMode12x36 === 'INDEMNIFIED'
+              ? 720
+              : 660
+            : Number(schExpected),
         breakMinutes:
           schType === '12x36' ? (schBreakMode12x36 === 'INDEMNIFIED' ? 0 : 60) : Number(schBreak),
         entryTime: schType === 'flexible' ? null : schEntry,
         exitTime: schType === 'flexible' ? null : schExit,
-        config,
+        config: {
+          ...config,
+          ...(dsr !== '' && schType !== '12x36' ? { dsrWeekday: Number(dsr) } : {}),
+          ...(breakStart && breakEnd && schType !== 'flexible'
+            ? { breakStartTime: breakStart, breakEndTime: breakEnd }
+            : {}),
+        },
       },
       'Escala criada com sucesso.',
     );
@@ -201,6 +215,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
         workScheduleId: empScheduleId,
         fullName: empName,
         cpf: empCpf,
+        esocialRegistration: registration.trim() || null,
         admissionDate: empAdmission,
       },
       'Colaborador pre-cadastrado com sucesso. Gere um link de convite para ativar o login.',
@@ -208,6 +223,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
     if (ok) {
       setEmpName('');
       setEmpCpf('');
+      setRegistration('');
     }
   }
 
@@ -341,6 +357,13 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               value={empCpf}
               onChange={(e) => setEmpCpf(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+            />
+            <input
+              placeholder="Matrícula eSocial (múltiplos vínculos)"
+              maxLength={30}
+              value={registration}
+              onChange={(e) => setRegistration(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <input
               required
@@ -646,9 +669,12 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             />
             <select
               value={schType}
-              onChange={(e) =>
-                setSchType(e.target.value as '5x2' | '6x1' | '12x36' | 'flexible')
-              }
+              onChange={(e) => {
+                setSchType(e.target.value as '5x2' | '6x1' | '12x36' | 'flexible');
+                setDsr('');
+                setBreakStart('');
+                setBreakEnd('');
+              }}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="5x2">5x2</option>
@@ -666,9 +692,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                 />
                 <select
                   value={schBreakMode12x36}
-                  onChange={(e) =>
-                    setSchBreakMode12x36(e.target.value as 'TAKEN' | 'INDEMNIFIED')
-                  }
+                  onChange={(e) => setSchBreakMode12x36(e.target.value as 'TAKEN' | 'INDEMNIFIED')}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                 >
                   <option value="TAKEN">Intervalo Gozado (660m + 60m)</option>
@@ -708,6 +732,42 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </>
+            )}
+            {schType !== 'flexible' && (
+              <>
+                <label className="text-xs text-slate-600">
+                  Início do intervalo fixo (se houver)
+                  <input
+                    type="time"
+                    value={breakStart}
+                    required={!!breakEnd}
+                    onChange={(e) => setBreakStart(e.target.value)}
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-xs text-slate-600">
+                  Fim do intervalo fixo (se houver)
+                  <input
+                    type="time"
+                    value={breakEnd}
+                    required={!!breakStart}
+                    onChange={(e) => setBreakEnd(e.target.value)}
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+              </>
+            )}
+            {schType !== '12x36' && (
+              <select
+                aria-label="Descanso semanal remunerado"
+                value={dsr}
+                onChange={(e) => setDsr(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">DSR sem dia fixo</option>
+                <option value="0">DSR aos domingos</option>
+                {schType !== '6x1' && <option value="6">DSR aos sábados</option>}
+              </select>
             )}
             <button
               type="submit"

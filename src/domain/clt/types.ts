@@ -5,6 +5,7 @@ export type ScheduleType = '5x2' | '6x1' | '12x36' | 'flexible';
 export type BreakMode12x36 = 'TAKEN' | 'INDEMNIFIED';
 
 export interface WorkScheduleConfig {
+  dsrWeekday?: number;
   /** Dias da semana de trabalho para 5x2, 6x1 e flexible (0 = Dom .. 6 = Sab) */
   workDays?: number[];
   /** Data-ancora YYYY-MM-DD de plantao para escala 12x36 */

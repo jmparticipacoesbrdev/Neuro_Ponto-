@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "branches": {
+            "biometric_consents": {
+                  Row: {
+                    "company_id": string,"employee_id": string,"granted_at": string,"granted_by_user_id": string | null,"granted_ip": unknown,"granted_user_agent": string | null,"id": string,"organization_id": string,"revocation_reason": string | null,"revoked_at": string | null,"revoked_by_user_id": string | null,"status": string,"term_text_hash": string,"term_version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"employee_id": string,"granted_at"?: string,"granted_by_user_id"?: string | null,"granted_ip"?: unknown,"granted_user_agent"?: string | null,"id"?: string,"organization_id": string,"revocation_reason"?: string | null,"revoked_at"?: string | null,"revoked_by_user_id"?: string | null,"status"?: string,"term_text_hash": string,"term_version": string
+                  }
+                  Update: {
+                    "company_id"?: string,"employee_id"?: string,"granted_at"?: string,"granted_by_user_id"?: string | null,"granted_ip"?: unknown,"granted_user_agent"?: string | null,"id"?: string,"organization_id"?: string,"revocation_reason"?: string | null,"revoked_at"?: string | null,"revoked_by_user_id"?: string | null,"status"?: string,"term_text_hash"?: string,"term_version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "biometric_consents_employee_company_org_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"branches": {
                   Row: {
                     "active": boolean,"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"timezone": string
                   }
@@ -83,6 +103,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"employee_biometric_templates": {
+                  Row: {
+                    "company_id": string,"consent_id": string,"created_at": string,"embedding_auth_tag": string,"embedding_ciphertext": string,"embedding_dim": number,"embedding_iv": string,"employee_id": string,"id": string,"model_version": string,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"consent_id": string,"created_at"?: string,"embedding_auth_tag": string,"embedding_ciphertext": string,"embedding_dim": number,"embedding_iv": string,"employee_id": string,"id"?: string,"model_version": string,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"consent_id"?: string,"created_at"?: string,"embedding_auth_tag"?: string,"embedding_ciphertext"?: string,"embedding_dim"?: number,"embedding_iv"?: string,"employee_id"?: string,"id"?: string,"model_version"?: string,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_biometric_templates_consent_id_fkey"
+      columns: ["consent_id"]
+isOneToOne: false
+      referencedRelation: "biometric_consents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "employee_biometric_templates_emp_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
                 },"employee_invitations": {
                   Row: {
                     "claimed_at": string | null,"claimed_by_user_id": string | null,"company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"expires_at": string,"id": string,"organization_id": string,"revoked_at": string | null,"token_hash": string
@@ -103,16 +149,36 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
-                },"employees": {
+                },"employee_totem_pins": {
                   Row: {
-                    "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
+                    "company_id": string,"employee_id": string,"organization_id": string,"pin_hash": string,"updated_at": string,"updated_by_user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at"?: string,"full_name": string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id": string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id": string
+                    "company_id": string,"employee_id": string,"organization_id": string,"pin_hash": string,"updated_at"?: string,"updated_by_user_id": string
                   }
                   Update: {
-                    "active"?: boolean,"admission_date"?: string,"branch_id"?: string,"company_id"?: string,"cpf"?: string,"created_at"?: string,"full_name"?: string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id"?: string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id"?: string
+                    "company_id"?: string,"employee_id"?: string,"organization_id"?: string,"pin_hash"?: string,"updated_at"?: string,"updated_by_user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employee_totem_pins_emp_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"employees": {
+                  Row: {
+                    "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"esocial_registration": string | null,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at"?: string,"esocial_registration"?: string | null,"full_name": string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id": string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id": string
+                  }
+                  Update: {
+                    "active"?: boolean,"admission_date"?: string,"branch_id"?: string,"company_id"?: string,"cpf"?: string,"created_at"?: string,"esocial_registration"?: string | null,"full_name"?: string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id"?: string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id"?: string
                   }
                   Relationships: [
                     {
@@ -121,6 +187,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "branches"
       referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "employees_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
     },{
       foreignKeyName: "employees_schedule_org_fk"
       columns: ["work_schedule_id","organization_id"]
@@ -131,14 +203,14 @@ isOneToOne: false
                   ]
                 },"fiscal_export_logs": {
                   Row: {
-                    "company_id": string,"export_type": string,"exported_at": string,"exported_by_user_id": string,"file_sha256": string,"id": string,"organization_id": string,"period_end": string,"period_start": string,"record_count": number
+                    "certificate_sha256": string | null,"company_cnpj": string | null,"company_id": string,"developer_id": string | null,"export_type": string,"exported_at": string,"exported_by_user_id": string,"file_sha256": string,"filename": string | null,"id": string,"layout_version": string | null,"organization_id": string,"period_end": string,"period_start": string,"record_count": number,"rep_inpi": string | null,"signature_sha256": string | null,"source_revision": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"export_type": string,"exported_at"?: string,"exported_by_user_id": string,"file_sha256": string,"id"?: string,"organization_id": string,"period_end": string,"period_start": string,"record_count": number
+                    "certificate_sha256"?: string | null,"company_cnpj"?: string | null,"company_id": string,"developer_id"?: string | null,"export_type": string,"exported_at"?: string,"exported_by_user_id": string,"file_sha256": string,"filename"?: string | null,"id"?: string,"layout_version"?: string | null,"organization_id": string,"period_end": string,"period_start": string,"record_count": number,"rep_inpi"?: string | null,"signature_sha256"?: string | null,"source_revision"?: string | null
                   }
                   Update: {
-                    "company_id"?: string,"export_type"?: string,"exported_at"?: string,"exported_by_user_id"?: string,"file_sha256"?: string,"id"?: string,"organization_id"?: string,"period_end"?: string,"period_start"?: string,"record_count"?: number
+                    "certificate_sha256"?: string | null,"company_cnpj"?: string | null,"company_id"?: string,"developer_id"?: string | null,"export_type"?: string,"exported_at"?: string,"exported_by_user_id"?: string,"file_sha256"?: string,"filename"?: string | null,"id"?: string,"layout_version"?: string | null,"organization_id"?: string,"period_end"?: string,"period_start"?: string,"record_count"?: number,"rep_inpi"?: string | null,"signature_sha256"?: string | null,"source_revision"?: string | null
                   }
                   Relationships: [
                     {
@@ -301,6 +373,58 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
+                },"rep_fiscal_records": {
+                  Row: {
+                    "company_id": string,"details": NonNullable<Json>,"employee_id": string | null,"fiscal_hash": string | null,"id": string,"kind": number,"local_day": string,"nsr": number,"occurred_at": string,"organization_id": string,"previous_hash": string | null,"punch_id": string | null,"reconstructed": boolean,"zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"details": NonNullable<Json>,"employee_id"?: string | null,"fiscal_hash"?: string | null,"id"?: string,"kind": number,"local_day": string,"nsr": number,"occurred_at": string,"organization_id": string,"previous_hash"?: string | null,"punch_id"?: string | null,"reconstructed"?: boolean,"zone": string
+                  }
+                  Update: {
+                    "company_id"?: string,"details"?: NonNullable<Json>,"employee_id"?: string | null,"fiscal_hash"?: string | null,"id"?: string,"kind"?: number,"local_day"?: string,"nsr"?: number,"occurred_at"?: string,"organization_id"?: string,"previous_hash"?: string | null,"punch_id"?: string | null,"reconstructed"?: boolean,"zone"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rep_fiscal_records_company_id_organization_id_fkey"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "rep_fiscal_records_employee_id_company_id_organization_id_fkey"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "rep_fiscal_records_punch_id_fkey"
+      columns: ["punch_id"]
+isOneToOne: true
+      referencedRelation: "time_punches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rep_registrations": {
+                  Row: {
+                    "cno": string | null,"company_id": string,"developer_id": string,"enrolled_at": string,"inpi": string,"inpi_document_sha256": string,"organization_id": string,"ptrp_developer_id": string,"registered_by": string,"service_location": string,"verified_from": string,"zone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cno"?: string | null,"company_id": string,"developer_id": string,"enrolled_at"?: string,"inpi": string,"inpi_document_sha256": string,"organization_id": string,"ptrp_developer_id": string,"registered_by": string,"service_location": string,"verified_from": string,"zone": string
+                  }
+                  Update: {
+                    "cno"?: string | null,"company_id"?: string,"developer_id"?: string,"enrolled_at"?: string,"inpi"?: string,"inpi_document_sha256"?: string,"organization_id"?: string,"ptrp_developer_id"?: string,"registered_by"?: string,"service_location"?: string,"verified_from"?: string,"zone"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rep_registrations_company_id_organization_id_fkey"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
                 },"time_bank_entries": {
                   Row: {
                     "company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"entry_type": string,"expires_at": string | null,"id": string,"minutes": number,"note": string | null,"organization_id": string,"reference_month": string,"timesheet_id": string | null
@@ -329,14 +453,14 @@ isOneToOne: false
                   ]
                 },"time_punches": {
                   Row: {
-                    "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string
+                    "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string,"totem_device_id": string | null,"verification_method": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_meters"?: number | null,"branch_id": string,"client_recorded_at"?: string | null,"company_id": string,"created_at"?: string,"distance_meters"?: number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id"?: string,"idempotency_key": string,"integrity_hash": string,"latitude"?: number | null,"longitude"?: number | null,"nsr": number,"organization_id": string,"punch_type"?: string | null,"punched_at"?: string,"source": string
+                    "accuracy_meters"?: number | null,"branch_id": string,"client_recorded_at"?: string | null,"company_id": string,"created_at"?: string,"distance_meters"?: number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id"?: string,"idempotency_key": string,"integrity_hash": string,"latitude"?: number | null,"longitude"?: number | null,"nsr": number,"organization_id": string,"punch_type"?: string | null,"punched_at"?: string,"source": string,"totem_device_id"?: string | null,"verification_method"?: string
                   }
                   Update: {
-                    "accuracy_meters"?: number | null,"branch_id"?: string,"client_recorded_at"?: string | null,"company_id"?: string,"created_at"?: string,"distance_meters"?: number | null,"employee_id"?: string,"geofence_mode_applied"?: string,"geofence_status"?: string,"id"?: string,"idempotency_key"?: string,"integrity_hash"?: string,"latitude"?: number | null,"longitude"?: number | null,"nsr"?: number,"organization_id"?: string,"punch_type"?: string | null,"punched_at"?: string,"source"?: string
+                    "accuracy_meters"?: number | null,"branch_id"?: string,"client_recorded_at"?: string | null,"company_id"?: string,"created_at"?: string,"distance_meters"?: number | null,"employee_id"?: string,"geofence_mode_applied"?: string,"geofence_status"?: string,"id"?: string,"idempotency_key"?: string,"integrity_hash"?: string,"latitude"?: number | null,"longitude"?: number | null,"nsr"?: number,"organization_id"?: string,"punch_type"?: string | null,"punched_at"?: string,"source"?: string,"totem_device_id"?: string | null,"verification_method"?: string
                   }
                   Relationships: [
                     {
@@ -351,6 +475,38 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "employees"
       referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "time_punches_totem_device_id_fkey"
+      columns: ["totem_device_id"]
+isOneToOne: false
+      referencedRelation: "totem_devices"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"totem_devices": {
+                  Row: {
+                    "active": boolean,"branch_id": string,"company_id": string,"created_at": string,"created_by_user_id": string,"device_key_hash": string,"id": string,"last_seen_at": string | null,"name": string,"organization_id": string,"totp_secret_encrypted": string,"totp_step_seconds": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"branch_id": string,"company_id": string,"created_at"?: string,"created_by_user_id": string,"device_key_hash": string,"id"?: string,"last_seen_at"?: string | null,"name": string,"organization_id": string,"totp_secret_encrypted": string,"totp_step_seconds"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"branch_id"?: string,"company_id"?: string,"created_at"?: string,"created_by_user_id"?: string,"device_key_hash"?: string,"id"?: string,"last_seen_at"?: string | null,"name"?: string,"organization_id"?: string,"totp_secret_encrypted"?: string,"totp_step_seconds"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "totem_devices_branch_company_org_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "totem_devices_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
     }
                   ]
                 },"vacation_requests": {
@@ -399,7 +555,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "cancel_punch_adjustment":
+            "audit_fiscal_export":
+{ Args: { "p_manifest": string,"p_proof": string }; Returns: string
+                           },
+"cancel_punch_adjustment":
 { Args: { "p_adjustment_id": string }; Returns: Json
                            },
 "cancel_vacation_request":
@@ -409,7 +568,10 @@ isOneToOne: false
 { Args: { "p_cpf": string,"p_token": string }; Returns: Json
                            },
 "close_monthly_timesheet":
-{ Args: { "p_bank_entries_json"?: Json,"p_employee_id": string,"p_period_end": string,"p_period_start": string,"p_reference_month": string,"p_snapshot_json": Json,"p_timesheet_hash": string,"p_totals_json": Json }; Returns: Json
+{ Args: { "p_employee_id": string,"p_proof": string,"p_reference_month": string,"p_snapshot": string,"p_timesheet_hash": string,"p_totals": string }; Returns: Json
+                           },
+"closure_revision":
+{ Args: { "p_employee_id": string }; Returns: string
                            },
 "compute_punch_integrity_hash":
 { Args: { "p_company_id": string,"p_employee_cpf": string,"p_employee_id": string,"p_geofence_status": string,"p_nsr": number,"p_organization_id": string,"p_punch_type": string,"p_punched_at": string }; Returns: string
@@ -419,6 +581,18 @@ isOneToOne: false
                            },
 "create_employee_invitation":
 { Args: { "p_employee_id": string,"p_expires_hours"?: number }; Returns: Json
+                           },
+"create_totem_device":
+{ Args: { "p_branch_id": string,"p_device_key_hash": string,"p_name": string,"p_totp_secret_encrypted": string,"p_totp_step_seconds"?: number }; Returns: Json
+                           },
+"enroll_biometric_template":
+{ Args: { "p_embedding_auth_tag": string,"p_embedding_ciphertext": string,"p_embedding_dim": number,"p_embedding_iv": string,"p_employee_id": string,"p_model_version": string }; Returns: Json
+                           },
+"fiscal_revision":
+{ Args: { "p_company_id": string }; Returns: string
+                           },
+"grant_biometric_consent":
+{ Args: { "p_employee_id"?: string,"p_ip_address"?: unknown,"p_organization_id"?: string,"p_term_text_hash": string,"p_term_version": string,"p_user_agent"?: string }; Returns: Json
                            },
 "has_org_role":
 { Args: { "p_org_id": string,"p_roles": (string)[] }; Returns: boolean
@@ -444,17 +618,38 @@ isOneToOne: false
 "register_punch":
 { Args: { "p_accuracy_meters"?: number,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
                            },
+"register_totem_punch":
+{ Args: { "p_employee_id": string,"p_idempotency_key": string,"p_proof": string,"p_punch_type"?: string,"p_totem_device_id": string,"p_verification_method": string }; Returns: Json
+                           },
 "request_punch_adjustment":
 { Args: { "p_absence_category"?: string,"p_adjustment_type": string,"p_employee_id"?: string,"p_excused_minutes"?: number,"p_organization_id"?: string,"p_reason": string,"p_requested_punch_type"?: string,"p_requested_punched_at"?: string,"p_shift_date": string,"p_target_punch_id"?: string }; Returns: Json
                            },
 "request_vacation":
 { Args: { "p_abono_pecuniario_days"?: number,"p_acquisition_end": string,"p_acquisition_start": string,"p_employee_id"?: string,"p_end_date": string,"p_entitled_days"?: number,"p_organization_id"?: string,"p_start_date": string }; Returns: Json
                            },
+"resolve_kiosk_employee_credentials":
+{ Args: { "p_cpf": string,"p_device_id": string,"p_proof": string }; Returns: Json
+                           },
+"resolve_totem_by_id_for_server":
+{ Args: { "p_device_id": string,"p_proof": string }; Returns: Json
+                           },
+"resolve_totem_device_for_server":
+{ Args: { "p_device_key_hash": string,"p_proof": string }; Returns: Json
+                           },
 "review_punch_adjustment":
 { Args: { "p_adjustment_id": string,"p_decision": string,"p_review_note"?: string }; Returns: Json
                            },
 "review_vacation_request":
 { Args: { "p_decision": string,"p_review_note"?: string,"p_vacation_id": string }; Returns: Json
+                           },
+"revoke_biometric_consent":
+{ Args: { "p_employee_id"?: string,"p_organization_id"?: string,"p_reason"?: string }; Returns: Json
+                           },
+"revoke_totem_device":
+{ Args: { "p_device_id": string }; Returns: Json
+                           },
+"set_employee_totem_pin":
+{ Args: { "p_employee_id"?: string,"p_organization_id"?: string,"p_pin_hash": string }; Returns: Json
                            },
 "sign_monthly_timesheet":
 { Args: { "p_cpf_confirmation": string,"p_ip_address"?: unknown,"p_timesheet_id": string,"p_user_agent"?: string }; Returns: Json

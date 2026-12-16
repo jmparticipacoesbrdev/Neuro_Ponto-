@@ -1,158 +1,144 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { isValidCpf } from '../validators/cpf';
+import {
+  check,
+  dh,
+  digits,
+  field,
+  file,
+  latin,
+  sha256,
+  idType,
+  validateEmployer,
+  type Employer,
+} from './common';
 
-export interface AfdPunchRecord {
+export interface RepRecord {
   nsr: number;
-  punchedAtUtc: string;
-  employeeCpf: string;
-  source: 'WEB' | 'MOBILE' | 'TOTEM';
-  integrityHash: string;
+  kind: number;
+  local_day: string;
+  occurred_at: string;
+  zone: string;
+  details: Record<string, unknown>;
+  previous_hash: string | null;
+  fiscal_hash: string | null;
 }
 
-export interface GenerateAfdInput {
-  companyCnpj: string;
-  companyLegalName: string;
-  repPIdentifier: string; // 17 digitos (numero registro INPI / identificador REP-P)
-  periodStart: string;    // YYYY-MM-DD
-  periodEnd: string;      // YYYY-MM-DD
-  generatedAtUtc: string;
-  timeZone: string;
-  punches: AfdPunchRecord[];
-}
-
-export interface FiscalExportResult {
-  content: string;
-  recordCount: number;
-  fileSha256: string;
-}
-
-function padRight(value: string, length: number): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\r\n]/g, ' ').slice(0, length).padEnd(length, ' ');
-}
-
-function padLeftDigits(value: string | number, length: number): string {
-  return String(value).replace(/\D/g, '').slice(-length).padStart(length, '0');
-}
-
-/**
- * Formata timestamp UTC no fuso da filial como YYYY-MM-DDTHH:MM:SS±HHMM (padrao Portaria 671).
- */
-export function formatIsoWithOffsetInTimeZone(utcIso: string, timeZone: string): string {
-  const date = new Date(utcIso);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-    timeZoneName: 'longOffset',
-  }).formatToParts(date);
-
-  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
-  const tzName = get('timeZoneName'); // ex: "GMT-03:00" ou "GMT"
-  let offset = '+0000';
-  const offMatch = /GMT([+-])(\d{2}):(\d{2})/.exec(tzName);
-  if (offMatch) {
-    offset = `${offMatch[1]}${offMatch[2]}${offMatch[3]}`;
-  }
-
-  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}${offset}`;
-}
-
-/**
- * CRC-16/XMODEM (polinomio 0x1021) utilizado no cabecalho do AFD (Portaria MTE 671/2021).
- */
-function crc16Hex(input: string): string {
-  let crc = 0x0000;
-  const bytes = Buffer.from(input, 'utf8');
-  for (const byte of bytes) {
-    crc ^= byte << 8;
-    for (let i = 0; i < 8; i++) {
-      crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
-    }
+export function kermit(value: string) {
+  let crc = 0;
+  for (const byte of latin(value)) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0x8408 : 0);
   }
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
-function collectorCode(source: AfdPunchRecord['source']): string {
-  if (source === 'MOBILE') return '01';
-  if (source === 'WEB') return '02';
-  return '03'; // TOTEM / coletor fixo
+function cpf(value: unknown) {
+  check(typeof value === 'string' && isValidCpf(value), 'CPF inválido no AFD.');
+  return value;
 }
 
-/**
- * Gera o Arquivo Fonte de Dados (AFD) no layout oficial de REP-P da Portaria MTE nº 671/2021.
- */
-export function generateAfdRepP(input: GenerateAfdInput): FiscalExportResult {
-  const {
-    companyCnpj,
-    companyLegalName,
-    repPIdentifier,
-    periodStart,
-    periodEnd,
-    generatedAtUtc,
-    timeZone,
-    punches,
-  } = input;
-
-  const lines: string[] = [];
-
-  // Registro Tipo 1 — Cabecalho REP-P (Portaria 671)
-  const headerBody =
-    '000000000' +
-    '1' +
-    '1' + // 1 = CNPJ
-    padLeftDigits(companyCnpj, 14) +
-    padRight('', 14) + // CNO/CAEPF vazio
-    padRight(companyLegalName, 150) +
-    padLeftDigits(repPIdentifier, 17) +
-    periodStart +
-    periodEnd +
-    formatIsoWithOffsetInTimeZone(generatedAtUtc, timeZone) +
-    '003' + // Versao layout Portaria 671
-    '1' +   // Tipo fabricante (CNPJ)
-    padLeftDigits(companyCnpj, 14) +
-    padRight('', 30); // Modelo/identificacao complementar
-
-  lines.push(`${headerBody}${crc16Hex(headerBody)}`);
-
-  // Registros Tipo 7 — Marcacoes REP-P ordenadas por NSR
-  const sortedPunches = [...punches].sort((a, b) => a.nsr - b.nsr);
-  for (const p of sortedPunches) {
-    const ts = formatIsoWithOffsetInTimeZone(p.punchedAtUtc, timeZone);
-    const line7 =
-      padLeftDigits(p.nsr, 9) +
-      '7' +
-      ts +
-      padLeftDigits(p.employeeCpf, 12) +
-      ts + // Data/hora de gravacao no REP-P
-      collectorCode(p.source) +
-      '0' + // 0 = online
-      p.integrityHash.trim().toLowerCase().padEnd(64, '0').slice(0, 64);
-    lines.push(line7);
+function record(row: RepRecord, cnpj: string) {
+  const d = row.details;
+  const date = dh(row.occurred_at, row.zone);
+  check(row.local_day === date.slice(0, 10), 'Data local divergente no AFD.');
+  const prefix = digits(row.nsr, 9) + row.kind + date;
+  let body: string;
+  switch (row.kind) {
+    case 2:
+      check(
+        d.cnpj === cnpj && (!d.cno || /^\d{12}$/.test(String(d.cno))),
+        'Empregador divergente.',
+      );
+      body =
+        prefix +
+        cpf(d.actorCpf).padStart(14, '0') +
+        '1' +
+        cnpj +
+        String(d.cno ?? '').padEnd(14) +
+        field(d.legalName, 150).padEnd(150) +
+        field(d.location, 100).padEnd(100);
+      break;
+    case 4:
+      body = prefix + dh(field(d.adjustedAt, 40), row.zone) + cpf(d.actorCpf);
+      break;
+    case 5:
+      check(['I', 'A', 'E'].includes(String(d.operation)), 'Operação cadastral inválida.');
+      body =
+        prefix +
+        d.operation +
+        '0' +
+        cpf(d.cpf) +
+        field(d.name, 52).padEnd(52) +
+        (d.extra ? field(d.extra, 4) : '').padEnd(4) +
+        cpf(d.actorCpf);
+      break;
+    case 6:
+      check(['02', '07', '08'].includes(String(d.event)), 'Evento REP-P inválido.');
+      return prefix + d.event;
+    case 7: {
+      const collector = { WEB: '02', MOBILE: '01', TOTEM: '04' }[String(d.source)];
+      check(
+        collector && (!row.previous_hash || /^[0-9a-f]{64}$/.test(row.previous_hash)),
+        'Coletor ou hash inválido.',
+      );
+      body = prefix + '0' + cpf(d.cpf) + date + collector + '0';
+      const hash = sha256(latin(body + (row.previous_hash ?? '')));
+      check(hash === row.fiscal_hash, 'Hash fiscal da marcação divergente.');
+      return body + hash;
+    }
+    default:
+      throw new Error('Unknown REP-P event');
   }
+  return body + kermit(body);
+}
 
-  // Registro Tipo 9 — Trailer com totalizadores por tipo (2, 3, 4, 5, 6, 7)
-  const trailer =
+export function generateAfdRepP(a: Employer, records: RepRecord[]) {
+  validateEmployer(a);
+  const header =
+    '00000000011' +
+    a.companyCnpj +
+    (a.cno ?? '').padEnd(14) +
+    field(a.companyLegalName, 150).padEnd(150) +
+    a.inpi.padEnd(17) +
+    a.start +
+    a.end +
+    a.generated +
+    '004' +
+    idType(a.developer) +
+    a.developer.padEnd(14) +
+    ' '.repeat(30);
+  const lines = [header + kermit(header)];
+  check(lines[0]!.length === 302, 'Cabeçalho AFD inválido.');
+  const counts = Array<number>(8).fill(0);
+  let last = 0;
+  let prior: string | null = null;
+  for (const row of records) {
+    check(
+      row.nsr > last && row.local_day >= a.start && row.local_day <= a.end,
+      'NSR ou período divergente.',
+    );
+    if (row.nsr !== last + 1) prior = null; // recorte por data pode omitir NSRs de outro fuso
+    if (row.kind === 7) {
+      if (prior || row.nsr === 1) check(prior === row.previous_hash, 'Encadeamento AFD inválido.');
+      prior = row.fiscal_hash;
+    }
+    const line = record(row, a.companyCnpj);
+    check(
+      line.length === [0, 0, 331, 0, 73, 118, 36, 137][row.kind],
+      'Tamanho de registro AFD inválido.',
+    );
+    lines.push(line);
+    counts[row.kind]!++;
+    last = row.nsr;
+  }
+  lines.push(
     '999999999' +
-    padLeftDigits(0, 9) + // Tipo 2
-    padLeftDigits(0, 9) + // Tipo 3
-    padLeftDigits(0, 9) + // Tipo 4
-    padLeftDigits(0, 9) + // Tipo 5
-    padLeftDigits(0, 9) + // Tipo 6
-    padLeftDigits(sortedPunches.length, 9) + // Tipo 7
-    '9';
-  lines.push(trailer);
-
-  const content = `${lines.join('\r\n')}\r\n`;
-  const fileSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
-
-  return {
-    content,
-    recordCount: sortedPunches.length,
-    fileSha256,
-  };
+      counts
+        .slice(2)
+        .map((n) => digits(n, 9))
+        .join('') +
+      '9',
+  );
+  return file(lines, counts[7]!, `AFD${a.inpi}${a.companyCnpj}REP_P.txt`);
 }

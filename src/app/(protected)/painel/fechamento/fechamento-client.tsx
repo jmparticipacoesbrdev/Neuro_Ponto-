@@ -12,6 +12,7 @@ interface ClosingRow {
   branchName: string;
   timeBankPolicy: 'NONE' | 'BANK_6M' | 'BANK_12M';
   timesheetStatus: 'OPEN' | 'CLOSED' | 'SIGNED';
+  periodEnded: boolean;
   pendingAdjustmentsCount: number;
   incompleteDaysCount: number;
   workedClockMinutes: number;
@@ -241,12 +242,12 @@ export function FechamentoClient({
                       <button
                         type="button"
                         disabled={
-                          busyKey === row.employeeId || row.pendingAdjustmentsCount > 0
+                          !row.periodEnded || busyKey === row.employeeId || row.pendingAdjustmentsCount > 0
                         }
                         onClick={() => void handleCloseTimesheet(row.employeeId, row.fullName)}
                         className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                       >
-                        Fechar Espelho
+                        {row.periodEnded ? 'Fechar Espelho' : 'Somente prévia'}
                       </button>
                     ) : (
                       <span className="text-xs text-slate-400">Congelado</span>

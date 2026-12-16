@@ -11,6 +11,7 @@ const createEmployeeSchema = z.object({
   companyId: z.string().uuid(),
   branchId: z.string().uuid(),
   workScheduleId: z.string().uuid(),
+  esocialRegistration: z.string().trim().min(1).max(30).nullable().optional(),
   fullName: z.string().trim().min(2),
   cpf: z
     .string()
@@ -22,6 +23,7 @@ const createEmployeeSchema = z.object({
 
 const patchEmployeeSchema = z.object({
   id: z.string().uuid(),
+  esocialRegistration: z.string().trim().min(1).max(30).nullable().optional(),
   fullName: z.string().trim().min(2).optional(),
   branchId: z.string().uuid().optional(),
   workScheduleId: z.string().uuid().optional(),
@@ -53,6 +55,7 @@ export async function POST(request: Request) {
       branch_id: parsed.data.branchId,
       work_schedule_id: parsed.data.workScheduleId,
       user_id: null,
+      esocial_registration: parsed.data.esocialRegistration ?? null,
       full_name: parsed.data.fullName,
       cpf: parsed.data.cpf,
       admission_date: parsed.data.admissionDate,
@@ -86,6 +89,7 @@ export async function PATCH(request: Request) {
   const { data, error } = await supabase
     .from('employees')
     .update({
+      ...(parsed.data.esocialRegistration !== undefined ? { esocial_registration: parsed.data.esocialRegistration } : {}),
       ...(parsed.data.fullName !== undefined ? { full_name: parsed.data.fullName } : {}),
       ...(parsed.data.branchId !== undefined ? { branch_id: parsed.data.branchId } : {}),
       ...(parsed.data.workScheduleId !== undefined

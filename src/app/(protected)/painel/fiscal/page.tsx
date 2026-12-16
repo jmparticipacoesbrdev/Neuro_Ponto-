@@ -1,4 +1,7 @@
-import { getFiscalDashboard } from '@/infrastructure/repositories/fiscal-repository';
+import {
+  getFiscalDashboard,
+  fiscalSetupMessage,
+} from '@/infrastructure/repositories/fiscal-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { FiscalClient } from './fiscal-client';
 
@@ -20,7 +23,12 @@ export default async function FiscalPage() {
         </h1>
       </div>
 
-      <FiscalClient companies={data.companies} logs={data.logs} />
+      <FiscalClient
+        companies={data.companies}
+        logs={data.logs}
+        afdIssue={fiscalSetupMessage('AFD')}
+        aejIssue={fiscalSetupMessage('AEJ')}
+      />
     </div>
   );
 }

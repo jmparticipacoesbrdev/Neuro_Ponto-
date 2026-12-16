@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 export async function POST(
   _request: Request,
@@ -11,11 +11,9 @@ export async function POST(
     return NextResponse.json({ message: 'ID invalido.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ message: 'Nao autenticado.' }, { status: 401 });
+  const scope = await activeWrite(undefined, { table: 'vacation_requests', id });
+  if (scope instanceof NextResponse) return scope;
+  const { supabase } = scope;
 
   const { data, error } = await supabase.rpc('cancel_vacation_request', {
     p_vacation_id: id,

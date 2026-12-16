@@ -147,6 +147,16 @@ export function NavClient({
                   Fiscal (AFD/AEJ)
                 </Link>
                 <Link
+                  href="/painel/totens"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/totens')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Totens
+                </Link>
+                <Link
                   href="/painel/cadastros"
                   className={`rounded-md px-3 py-1.5 font-medium transition ${
                     pathname.startsWith('/painel/cadastros')

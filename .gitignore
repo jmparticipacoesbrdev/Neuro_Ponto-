@@ -24,3 +24,9 @@ npm-debug.log*
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Material criptográfico
+*.pfx
+*.p12
+*.pem
+*.key

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { activeWrite } from '@/infrastructure/repositories/active-write';
 
 const requestVacationSchema = z.object({
   acquisitionStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -19,15 +19,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Dados de ferias invalidos.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ message: 'Nao autenticado.' }, { status: 401 });
-  }
-
   const input = parsed.data;
+  const scope = await activeWrite(input.organizationId);
+  if (scope instanceof NextResponse) return scope;
+  const { supabase, organizationId } = scope;
+
   const { data, error } = await supabase.rpc('request_vacation', {
     p_acquisition_start: input.acquisitionStart,
     p_acquisition_end: input.acquisitionEnd,
@@ -35,7 +31,7 @@ export async function POST(request: Request) {
     p_end_date: input.endDate,
     p_entitled_days: input.entitledDays,
     p_abono_pecuniario_days: input.abonoPecuniarioDays,
-    p_organization_id: input.organizationId ?? undefined,
+    p_organization_id: organizationId,
     p_employee_id: input.employeeId ?? undefined,
   });
 

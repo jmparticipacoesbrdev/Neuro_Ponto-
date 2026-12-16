@@ -1,5 +1,8 @@
 import 'server-only';
+import { periodEnded } from '@/domain/timesheet/period';
+import { IncompleteReadError, readAll } from './complete-read';
 import {
+  calculateDay,
   calculateMonth,
   evaluateTimeBankMonth,
   reconstructOpenCreditLots,
@@ -15,7 +18,7 @@ import {
   type WorkScheduleConfig,
 } from '@/domain/clt';
 import type { GeofenceStatus, PunchType } from '@/domain/punch/integrity-hash';
-import { computeTimesheetHash } from '@/domain/timesheet/timesheet-hash';
+import { monthlyOnCall } from '@/domain/timesheet/monthly-on-call';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import { toApprovedDomainAdjustment } from './adjustments-repository';
 
@@ -69,18 +72,12 @@ export interface ComputedMonthClosurePayload {
   referenceMonth: string;
   periodStart: string;
   periodEnd: string;
+  periodEnded: boolean;
   pendingAdjustmentsCount: number;
   monthly: MonthlyCalculationResult;
   timeBank: EvaluateTimeBankResult;
   snapshotJson: Record<string, unknown>;
   totalsJson: Record<string, unknown>;
-  timesheetHash: string;
-  bankEntriesJson: Array<{
-    entry_type: TimeBankEntryType;
-    minutes: number;
-    expires_at: string | null;
-    note: string;
-  }>;
 }
 
 export async function buildEmployeeMonthClosure(
@@ -91,7 +88,11 @@ export async function buildEmployeeMonthClosure(
   const supabase = await createSupabaseServerClient();
   const { periodStart, periodEnd } = getMonthPeriodBounds(referenceMonth);
 
-  const { data: emp } = await supabase
+  const { data: revision, error: revisionError } = await supabase.rpc('closure_revision', { p_employee_id: employeeId });
+  if (revisionError) throw new IncompleteReadError();
+  if (!revision) return null;
+
+  const { data: emp, error: employeeError } = await supabase
     .from('employees')
     .select(
       `
@@ -120,6 +121,7 @@ export async function buildEmployeeMonthClosure(
     .eq('organization_id', organizationId)
     .maybeSingle();
 
+  if (employeeError) throw new IncompleteReadError(employeeError.code);
   if (!emp) return null;
 
   const company = Array.isArray(emp.companies) ? emp.companies[0]! : emp.companies;
@@ -130,46 +132,64 @@ export async function buildEmployeeMonthClosure(
 
   const startWindow = new Date(`${periodStart}T00:00:00Z`);
   startWindow.setUTCDate(startWindow.getUTCDate() - 1);
+  const previousDay = startWindow.toISOString().slice(0, 10);
+  startWindow.setUTCDate(startWindow.getUTCDate() - 1);
   const endWindow = new Date(`${periodEnd}T23:59:59Z`);
+  endWindow.setUTCDate(endWindow.getUTCDate() + 1);
+  const nextDay = endWindow.toISOString().slice(0, 10);
   endWindow.setUTCDate(endWindow.getUTCDate() + 2);
 
-  const [punchesRes, adjRes, holidaysRes, bankRes, vacRes] = await Promise.all([
-    supabase
+  const [punchesRes, adjRes, holidaysRes, bankRes, vacRes, shifts] = await Promise.all([
+    readAll((from, to) => supabase
       .from('time_punches')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('employee_id', employeeId)
       .gte('punched_at', startWindow.toISOString())
       .lte('punched_at', endWindow.toISOString())
-      .order('punched_at', { ascending: true }),
-    supabase
+      .order('punched_at', { ascending: true })
+      .order('id').range(from, to)),
+    readAll((from, to) => supabase
       .from('punch_adjustments')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('employee_id', employeeId)
-      .gte('shift_date', periodStart)
-      .lte('shift_date', periodEnd)
-      .in('status', ['PENDING', 'APPROVED']),
-    supabase
+      .gte('shift_date', previousDay)
+      .lte('shift_date', nextDay)
+      .in('status', ['PENDING', 'APPROVED'])
+      .order('id').range(from, to)),
+    readAll((from, to) => supabase
       .from('holidays')
-      .select('holiday_date, branch_id')
+      .select('id, holiday_date, branch_id', { count: 'exact' })
       .eq('organization_id', organizationId)
       .gte('holiday_date', periodStart)
-      .lte('holiday_date', periodEnd),
-    supabase
+      .lte('holiday_date', periodEnd)
+      .order('id').range(from, to)),
+    readAll((from, to) => supabase
       .from('time_bank_entries')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('employee_id', employeeId)
-      .order('created_at', { ascending: true }),
-    supabase
+      .lt('reference_month', referenceMonth)
+      .order('created_at', { ascending: true })
+      .order('id').range(from, to)),
+    readAll((from, to) => supabase
       .from('vacation_requests')
-      .select('start_date, end_date')
+      .select('id, start_date, end_date', { count: 'exact' })
       .eq('employee_id', employeeId)
       .eq('status', 'APPROVED')
       .lte('start_date', periodEnd)
-      .gte('end_date', periodStart),
+      .gte('end_date', periodStart)
+      .order('id').range(from, to)),
+    readAll((from, to) => supabase
+      .from('on_call_shifts')
+      .select('id, starts_at, ends_at', { count: 'exact' })
+      .eq('employee_id', employeeId)
+      .eq('status', 'SCHEDULED')
+      .lt('starts_at', endWindow.toISOString())
+      .gt('ends_at', startWindow.toISOString())
+      .order('id').range(from, to)),
   ]);
 
   const vacationDates: string[] = [];
-  for (const vr of vacRes.data ?? []) {
+  for (const vr of vacRes) {
     const start = new Date(`${vr.start_date}T00:00:00Z`);
     const end = new Date(`${vr.end_date}T00:00:00Z`);
     for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -180,25 +200,28 @@ export async function buildEmployeeMonthClosure(
     }
   }
 
-  const punches: PunchEvent[] = (punchesRes.data ?? []).map((p) => ({
+  const punches: PunchEvent[] = punchesRes.map((p) => ({
     id: p.id,
     punchedAtUtc: p.punched_at,
     punchType: p.punch_type as PunchType | null,
     geofenceStatus: p.geofence_status as GeofenceStatus,
   }));
 
-  const allAdj = adjRes.data ?? [];
-  const pendingAdjustmentsCount = allAdj.filter((a) => a.status === 'PENDING').length;
-  const approvedAdjustments: ApprovedAdjustment[] = allAdj
+  const pendingAdjustmentsCount = adjRes.filter(a =>
+    a.status === 'PENDING' && a.shift_date >= periodStart && a.shift_date <= periodEnd).length;
+  const approvedAdjustments: ApprovedAdjustment[] = adjRes
     .filter((a) => a.status === 'APPROVED')
-    .map(toApprovedDomainAdjustment)
-    .filter((a): a is ApprovedAdjustment => a !== null);
+    .map(row => {
+      const adjustment = toApprovedDomainAdjustment(row);
+      if (!adjustment) throw new IncompleteReadError();
+      return adjustment;
+    });
 
-  const holidays = (holidaysRes.data ?? [])
+  const holidays = holidaysRes
     .filter((h) => h.branch_id === null || h.branch_id === branch.id)
     .map((h) => h.holiday_date);
 
-  const historicalEntries: TimeBankLedgerEntry[] = (bankRes.data ?? []).map((e) => ({
+  const historicalEntries: TimeBankLedgerEntry[] = bankRes.map((e) => ({
     id: e.id,
     entryType: e.entry_type as TimeBankEntryType,
     minutes: e.minutes,
@@ -208,15 +231,21 @@ export async function buildEmployeeMonthClosure(
     note: e.note,
   }));
 
+  const schedule = parseSchedule(sched);
+  const adjacentDay = (shiftDate: string, events: PunchEvent[]) => calculateDay({
+    shiftDate, schedule, timeZone: branch.timezone, punches: events, adjustments: approvedAdjustments,
+  });
+  const previous = adjacentDay(previousDay, punches);
+  const used = new Set(previous.pairs.flatMap(pair => [pair.entryPunchId, pair.exitPunchId]));
   const monthly = calculateMonth({
     referenceMonth,
     periodStart,
     periodEnd,
     timeZone: branch.timezone,
-    schedule: parseSchedule(sched),
+    schedule,
     holidays,
     vacationDates,
-    punches,
+    punches: punches.filter(p => !used.has(p.id)),
     adjustments: approvedAdjustments,
   });
 
@@ -231,7 +260,25 @@ export async function buildEmployeeMonthClosure(
     historicalEntries,
   });
 
+  const bankEntriesJson = timeBank.newLedgerEntries.map((entry) => ({
+    entry_type: entry.entryType,
+    minutes: entry.minutes,
+    expires_at: entry.expiresAt,
+    note: entry.note,
+  }));
+
+  for (const pair of monthly.days.at(-1)?.pairs ?? []) {
+    used.add(pair.entryPunchId);
+    used.add(pair.exitPunchId);
+  }
+  const next = adjacentDay(nextDay, punches.filter(p => !used.has(p.id)));
+  const onCall = monthlyOnCall(branch.timezone, periodStart, periodEnd,
+    shifts.map(s => ({ id: s.id, startsAtUtc: s.starts_at, endsAtUtc: s.ends_at })),
+    [previous, ...monthly.days, next], punches, approvedAdjustments);
   const snapshotJson = {
+    revision,
+    bankEntries: bankEntriesJson,
+    onCall,
     companyLegalName: company.legal_name,
     companyCnpj: company.cnpj.trim(),
     branchName: branch.name,
@@ -239,12 +286,17 @@ export async function buildEmployeeMonthClosure(
     employeeFullName: emp.full_name,
     employeeCpf: emp.cpf.trim(),
     scheduleName: sched.name,
+    schedule,
     holidays,
     days: monthly.days,
   };
 
   const totalsJson = {
     ...monthly.totals,
+    standbyMinutes: onCall.standbyMinutes,
+    standbyEquivalentPayMinutes: onCall.standbyEquivalentPayMinutes,
+    activatedWorkedMinutes: onCall.activatedWorkedMinutes,
+    interjornadaDeficitMinutes: onCall.interjornadaDeficitMinutes,
     timeBankPolicy: policy,
     openingBankBalanceMinutes: timeBank.openingBalanceMinutes,
     closingBankBalanceMinutes: timeBank.closingBalanceMinutes,
@@ -254,22 +306,6 @@ export async function buildEmployeeMonthClosure(
     expiredPayoutMinutes: timeBank.expiredPayoutMinutes,
   };
 
-  const timesheetHash = computeTimesheetHash({
-    organizationId,
-    companyId: company.id,
-    employeeId: emp.id,
-    referenceMonth,
-    totals: totalsJson,
-    snapshot: snapshotJson,
-  });
-
-  const bankEntriesJson = timeBank.newLedgerEntries.map((entry) => ({
-    entry_type: entry.entryType,
-    minutes: entry.minutes,
-    expires_at: entry.expiresAt,
-    note: entry.note,
-  }));
-
   return {
     organizationId,
     companyId: company.id,
@@ -277,13 +313,12 @@ export async function buildEmployeeMonthClosure(
     referenceMonth,
     periodStart,
     periodEnd,
+    periodEnded: periodEnded(periodEnd, branch.timezone),
     pendingAdjustmentsCount,
     monthly,
     timeBank,
     snapshotJson,
     totalsJson,
-    timesheetHash,
-    bankEntriesJson,
   };
 }
 
@@ -296,6 +331,7 @@ export interface ClosingEmployeeRowDTO {
   timeBankPolicy: TimeBankPolicy;
   timesheetStatus: 'OPEN' | 'CLOSED' | 'SIGNED';
   timesheetId: string | null;
+  periodEnded: boolean;
   pendingAdjustmentsCount: number;
   incompleteDaysCount: number;
   workedClockMinutes: number;
@@ -361,6 +397,7 @@ export async function getClosingDashboard(organizationId: string, referenceMonth
         timeBankPolicy: comp.time_bank_policy as TimeBankPolicy,
         timesheetStatus: existing.status as 'CLOSED' | 'SIGNED',
         timesheetId: existing.id,
+        periodEnded: true,
         pendingAdjustmentsCount: 0,
         incompleteDaysCount: totals.incompleteDaysCount ?? 0,
         workedClockMinutes: totals.workedClockMinutes ?? 0,
@@ -384,6 +421,7 @@ export async function getClosingDashboard(organizationId: string, referenceMonth
         timeBankPolicy: comp.time_bank_policy as TimeBankPolicy,
         timesheetStatus: 'OPEN',
         timesheetId: null,
+        periodEnded: preview.periodEnded,
         pendingAdjustmentsCount: preview.pendingAdjustmentsCount,
         incompleteDaysCount: preview.monthly.totals.incompleteDaysCount,
         workedClockMinutes: preview.monthly.totals.workedClockMinutes,

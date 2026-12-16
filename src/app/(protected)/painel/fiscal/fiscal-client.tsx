@@ -26,24 +26,67 @@ interface ExportLogView {
 export function FiscalClient({
   companies,
   logs,
+  afdIssue,
+  aejIssue,
 }: {
   companies: CompanyOption[];
   logs: ExportLogView[];
+  afdIssue: string | null;
+  aejIssue: string | null;
 }) {
   const router = useRouter();
-  const nowMonth = new Date().toISOString().slice(0, 7);
+  const today = new Date();
+  const nowMonth =
+    String(today.getFullYear()) + '-' + String(today.getMonth() + 1).padStart(2, '0');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? '');
   const [afdStart, setAfdStart] = useState(`${nowMonth}-01`);
-  const [afdEnd, setAfdEnd] = useState(`${nowMonth}-31`);
+  const [afdEnd, setAfdEnd] = useState(
+    `${nowMonth}-${String(new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()).padStart(2, '0')}`,
+  );
   const [aejMonth, setAejMonth] = useState(nowMonth);
 
-  function triggerDownload(url: string) {
-    window.location.href = url;
-    setTimeout(() => router.refresh(), 1200);
+  async function triggerDownload(url: string) {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok || response.headers.get('content-type') !== 'application/zip') {
+        const message = await response.json().catch(() => null);
+        setError(message?.message ?? 'Falha ao emitir o arquivo.');
+        return;
+      }
+      const a = document.createElement('a');
+      a.download =
+        response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ??
+        'fiscal.zip';
+      a.href = URL.createObjectURL(await response.blob());
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      router.refresh();
+    } catch {
+      setError('Não foi possível concluir o download. Confira o histórico antes de repetir.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <div className="space-y-6">
+      {(afdIssue || aejIssue) && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <h2 className="font-semibold">Configuração fiscal pendente</h2>
+          {afdIssue && <p>{afdIssue}</p>}
+          {aejIssue && aejIssue !== afdIssue && <p>{aejIssue}</p>}
+        </section>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-rose-800">
+          {error}
+        </p>
+      )}
+      {busy && <p role="status">Gerando, assinando e registrando a emissão…</p>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Exportar AFD (REP-P) */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -51,7 +94,7 @@ export function FiscalClient({
             AFD — Arquivo Fonte de Dados (REP-P)
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Layout posicional CRLF com Registro 1 (CRC-16), Registros 7 (NSR + SHA-256) e Trailer 9.
+            Leiaute 004. O ZIP contém o TXT e a assinatura destacada (.p7s).
           </p>
 
           <div className="mt-4 space-y-3">
@@ -82,7 +125,9 @@ export function FiscalClient({
             </div>
             <button
               type="button"
-              disabled={!companyId}
+              disabled={
+                busy || !companyId || !!afdIssue || !afdStart || !afdEnd || afdStart > afdEnd
+              }
               onClick={() =>
                 triggerDownload(
                   `/api/fiscal/afd?companyId=${companyId}&start=${afdStart}&end=${afdEnd}`,
@@ -90,7 +135,7 @@ export function FiscalClient({
               }
               className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
-              Baixar AFD (.txt)
+              Baixar AFD assinado (.zip)
             </button>
           </div>
         </section>
@@ -98,11 +143,11 @@ export function FiscalClient({
         {/* Exportar AEJ */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">
-            AEJ — Arquivo Eletronico de Jornada
+            AEJ — Arquivo Eletrônico de Jornada
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Layout delimitado por pipe (01..99) com marcacoes originais (O), incluidas (I),
-            desconsideradas (D), ferias e saldos de Banco de Horas.
+            Leiaute 002. Requer espelhos fechados. O ZIP contém o TXT e a assinatura destacada
+            (.p7s).
           </p>
 
           <div className="mt-4 space-y-3">
@@ -125,13 +170,13 @@ export function FiscalClient({
             />
             <button
               type="button"
-              disabled={!companyId}
+              disabled={busy || !companyId || !!aejIssue || !aejMonth}
               onClick={() =>
                 triggerDownload(`/api/fiscal/aej?companyId=${companyId}&month=${aejMonth}`)
               }
               className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
             >
-              Baixar AEJ (.txt)
+              Baixar AEJ assinado (.zip)
             </button>
           </div>
         </section>
@@ -140,9 +185,7 @@ export function FiscalClient({
       {/* Historico auditavel de exportacoes */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Historico Auditavel de Exportacoes Fiscais (Append-Only)
-          </h2>
+          <h2 className="text-base font-semibold text-slate-900">Histórico de emissões fiscais</h2>
         </div>
 
         <div className="overflow-x-auto">
