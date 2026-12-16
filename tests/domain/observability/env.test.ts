@@ -89,4 +89,15 @@ describe('evaluateServerEnv — validação fail-fast do ambiente', () => {
       'LOG_LEVEL',
     ]);
   });
+
+  it('TRUSTED_PROXY_COUNT: padrão 1, aceita 0..5 e rejeita o resto', () => {
+    expect(evaluateServerEnv(base).env?.trustedProxyCount).toBe(1);
+    expect(evaluateServerEnv({ ...base, TRUSTED_PROXY_COUNT: '0' }).env?.trustedProxyCount).toBe(0);
+    expect(evaluateServerEnv({ ...base, TRUSTED_PROXY_COUNT: '2' }).env?.trustedProxyCount).toBe(2);
+    for (const bad of ['-1', '6', 'abc', '1.5']) {
+      expect(evaluateServerEnv({ ...base, TRUSTED_PROXY_COUNT: bad }).issues.map((i) => i.variable)).toEqual([
+        'TRUSTED_PROXY_COUNT',
+      ]);
+    }
+  });
 });

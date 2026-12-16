@@ -1,6 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { parse } from 'dotenv';
 
 const PORT = 3100;
+
+// O servidor standalone (o mesmo da imagem Docker) não lê .env*: as variáveis de
+// runtime vêm do .env.local, exceto a service_role ("zero service_role no runtime").
+const localEnv = existsSync('.env.local') ? parse(readFileSync('.env.local', 'utf8')) : {};
 
 // Pre-requisito: `node scripts/e2e-prepare.mjs` (feito por `npm run test:e2e`).
 // Execucao serial: as tabelas sao append-only e ha debounce de 60s por colaborador,
@@ -32,14 +38,20 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build && npx next start -p ${PORT} -H 127.0.0.1`,
+    command: 'npm run build && node scripts/prepare-standalone.mjs && node .next/standalone/server.js',
     url: `http://127.0.0.1:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 300_000,
     stdout: 'ignore',
     stderr: 'pipe',
-    // Regra "zero service_role no runtime": em produção o servidor não sobe com a chave.
-    // Valor vazio impede o Next de carregá-la do .env.local (o verificador do E2E a lê à parte).
-    env: { SUPABASE_SERVICE_ROLE_KEY: '' },
+    // Regra "zero service_role no runtime": em produção o servidor não sobe com a chave
+    // (o verificador do E2E a lê à parte, direto do .env.local).
+    env: {
+      ...localEnv,
+      SUPABASE_SERVICE_ROLE_KEY: '',
+      NODE_ENV: 'production',
+      PORT: String(PORT),
+      HOSTNAME: '127.0.0.1',
+    },
   },
 });

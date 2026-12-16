@@ -35,6 +35,39 @@ npm run test:e2e         # E2E Playwright (recria o banco local, sincroniza a ch
 
 O `test:e2e` **apaga e recria o banco local** do Neuro Ponto (`supabase db reset --local`, portas 54420–54429) antes de rodar, porque as tabelas append-only não permitem limpeza. O script se recusa a rodar se o `.env.local` não apontar para `127.0.0.1:54421`. Instale o navegador uma vez com `npx playwright install chromium`. Para repetir só os testes sobre o banco atual, use `npm run test:e2e:only` (os fluxos de batida respeitam o debounce de 60s por colaborador, então prefira o comando completo). Relatório: `playwright-report/`.
 
+## Produção com Docker
+
+A imagem é gerada pelo `Dockerfile` em três estágios: `deps`, `build` e `runner`. O estágio final usa `node:24-bookworm-slim` com digest fixo, roda como o usuário `node` (não root) e define `TZ=UTC`. Ele contém só o build standalone, mais `openssl` e `zip` para a assinatura CAdES e o pacote fiscal. Nenhum `.env` entra na imagem. `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` são build args, porque o Next grava esses valores no bundle do navegador. Por isso cada ambiente tem a própria imagem.
+
+```bash
+docker compose -f docker-compose.prod.yml build   # exige NEXT_PUBLIC_* no ambiente
+docker compose -f docker-compose.prod.yml up -d
+```
+
+O `docker-compose.prod.yml` é uma referência. Ele define sistema de arquivos somente leitura, com `tmpfs` em `/tmp` (emissão fiscal) e em `.next/cache`, `cap_drop: ALL`, `no-new-privileges`, `init`, limites de memória e de processos, e a porta publicada só em `127.0.0.1`, atrás de um proxy TLS. Os certificados ICP-Brasil ficam em `/run/neuro-ponto/fiscal`, somente leitura. O `.env.production` **não pode conter** `SUPABASE_SERVICE_ROLE_KEY`, porque o container se recusa a subir com ela. O `HEALTHCHECK` consulta `/api/health?probe=live`.
+
+### Rate limit persistente
+
+As rotas `/api/totem/kiosk-punch` e `/api/invitations/claim` consultam a RPC `consume_rate_limit` antes de qualquer outra validação. O contador fica no Postgres, no schema privado `np_rate`, e vale entre instâncias e reinícios. A aplicação envia só subjects HMAC (IP, chave do dispositivo e CPF nunca em claro) com uma prova HMAC conferida contra `np_closure.signing_key`. Os limites ficam no banco:
+
+| Bucket | Limite |
+|---|---|
+| `kiosk_punch:ip` | 120 por minuto |
+| `kiosk_punch:device` | 60 por minuto |
+| `kiosk_punch:cpf` (dispositivo + CPF) | 10 a cada 15 minutos |
+| `invitation_claim:ip` | 10 a cada 15 minutos |
+| `invitation_claim:user` | 5 a cada 15 minutos |
+
+Ao estourar o limite, a rota responde `429` com `Retry-After`. Se o banco estiver indisponível, a requisição passa e o log registra um erro (`rate-limit.unavailable`). O IP vem de `X-Forwarded-For`, conforme `TRUSTED_PROXY_COUNT`:
+
+| Valor | Cenário |
+|---|---|
+| `1` (padrão) | Nginx ou Caddy |
+| `2` | Cloudflare + Nginx |
+| `0` | Aplicação exposta direto. Os cabeçalhos são ignorados e o limite por IP passa a valer para todos os clientes juntos |
+
+O limite `kiosk_punch:cpf` (10) fica acima do bloqueio do banco, que dispara após 5 falhas. Assim, o bloqueio atua primeiro e o desbloqueio feito pelo RH vale na hora. Os 10 funcionam como teto contra força bruta.
+
 ## Integração contínua (GitHub Actions)
 
 O arquivo `.github/workflows/ci.yml` roda em push para `main`, em pull requests e por disparo manual. As actions são fixadas por SHA e o workflow só tem permissão de leitura do repositório. Nenhum secret do repositório é usado.
@@ -42,6 +75,7 @@ O arquivo `.github/workflows/ci.yml` roda em push para `main`, em pull requests 
 | Job | Etapas |
 |---|---|
 | `quality` | `typecheck`, `lint`, `npm test` (`TZ=UTC`) e `build` |
+| `docker-build` | Monta a imagem sem publicar, com cache de camadas do GitHub Actions. Confere que o Node major do `Dockerfile` é o mesmo do CI e que a imagem roda sem root, tem `openssl` e `zip` e não contém `.env` |
 | `integration-e2e` | Sobe um Supabase descartável no runner (portas 54420–54429) e gera o `.env.local` do job com `scripts/ci-env.mjs`. Em seguida verifica divergências entre o banco e as migrations (`scripts/ci-schema-drift.mjs`) e entre os tipos gerados e `database.types.ts`, e roda `test:integration` e `test:e2e` |
 
 O Dependabot (`.github/dependabot.yml`) abre PRs toda segunda-feira às 6h no horário de Brasília. As atualizações menores e de correção ficam num PR por ecossistema (npm e GitHub Actions), e as atualizações de versão principal chegam em PRs separados para revisão. O CI roda em cada PR, e o merge continua manual.

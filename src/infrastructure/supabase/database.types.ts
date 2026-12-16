@@ -738,6 +738,9 @@ isOneToOne: false
 "compute_timesheet_signature_hash":
 { Args: { "p_employee_cpf": string,"p_signed_at": string,"p_signed_by_user_id": string,"p_timesheet_hash": string }; Returns: string
                            },
+"consume_rate_limit":
+{ Args: { "p_bucket": string,"p_proof": string,"p_subject": string }; Returns: Json
+                           },
 "create_employee_invitation":
 { Args: { "p_employee_id": string,"p_expires_hours"?: number }; Returns: Json
                            },

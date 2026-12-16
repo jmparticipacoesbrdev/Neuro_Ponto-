@@ -166,7 +166,9 @@ test('RH ve o alerta no painel e desbloqueia o CPF com motivo registrado', async
   expect(events).toEqual([{ reason: 'Identidade conferida pelo RH (E2E)', failed_count_at_release: 5 }]);
   await hr.close();
 
-  // Depois do desbloqueio o kiosk volta a avaliar o PIN (401, nao 429)
+  // Depois do desbloqueio o kiosk volta a avaliar o PIN na hora (401, nao 429): o rate
+  // limit por dispositivo+CPF (10/15 min, Fase 4D) fica acima do bloqueio de 5 falhas.
+  // Esta é a 7ª tentativa da Maria neste totem.
   const retry = await request.post('/api/totem/kiosk-punch', {
     headers: { 'X-Totem-Device-Key': deviceKey },
     data: { idempotencyKey: crypto.randomUUID(), cpf: CPF.maria, pin: '123123' },

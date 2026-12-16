@@ -1,10 +1,7 @@
 import 'server-only';
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/infrastructure/supabase/database.types';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import { getServerEnv } from '@/infrastructure/config/env';
-import { getRequestId } from '@/infrastructure/observability/request-context';
-import { REQUEST_ID_HEADER } from '@/lib/request-id';
+import { createSupabaseAnonServerClient } from '@/infrastructure/supabase/anon';
 import {
   BIOMETRIC_MATCH_THRESHOLD,
   CURRENT_BIOMETRIC_TERM_TEXT,
@@ -61,12 +58,8 @@ function coreEnvOrThrow() {
 }
 
 async function createSupabaseAnonClient() {
-  const { supabaseUrl, supabaseAnonKey } = coreEnvOrThrow();
-  const requestId = await getRequestId();
-  return createClient<Database>(supabaseUrl, supabaseAnonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    global: { headers: requestId ? { [REQUEST_ID_HEADER]: requestId } : {} },
-  });
+  coreEnvOrThrow();
+  return createSupabaseAnonServerClient();
 }
 
 function getServerKeys(): { hmacKey: string; encryptionKey: string } {
