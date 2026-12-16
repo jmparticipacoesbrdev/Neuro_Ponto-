@@ -30,7 +30,10 @@ npm run lint
 npm test                 # Testes unitários de domínio (TZ=UTC)
 npm run test:integration # Testes de integração contra o Supabase local (RLS, NSR concorrente, 42501, geofencing, hash)
 npm run build
+npm run test:e2e         # E2E Playwright (recria o banco local, sincroniza a chave HMAC, roda o seed e sobe o app na porta 3100)
 ```
+
+O `test:e2e` **apaga e recria o banco local** do Neuro Ponto (`supabase db reset --local`, portas 54420–54429) antes de rodar, porque as tabelas append-only não permitem limpeza. O script se recusa a rodar se o `.env.local` não apontar para `127.0.0.1:54421`. Instale o navegador uma vez com `npx playwright install chromium`. Para repetir só os testes sobre o banco atual, use `npm run test:e2e:only` (os fluxos de batida respeitam o debounce de 60s por colaborador, então prefira o comando completo). Relatório: `playwright-report/`.
 
 ## Fechamento mensal verificado
 
