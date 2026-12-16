@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildContentSecurityPolicy, generateCspNonce } from '@/lib/csp';
+import {
+  buildContentSecurityPolicy,
+  buildReportingEndpointsHeader,
+  resolveRequestOrigin,
+  generateCspNonce,
+} from '@/lib/csp';
 
 function directives(policy: string): Map<string, string[]> {
   return new Map(
@@ -51,6 +56,29 @@ describe('Content-Security-Policy com nonce', () => {
       const d = directives(buildContentSecurityPolicy({ nonce, supabaseUrl: bad, isDevelopment: false }));
       expect(d.get('connect-src')).toEqual(["'self'"]);
     }
+  });
+
+  it('envia violações para /api/csp-report via report-to (Reporting API) e report-uri (legado)', () => {
+    const d = directives(
+      buildContentSecurityPolicy({ nonce, supabaseUrl: undefined, isDevelopment: false }),
+    );
+    expect(d.get('report-to')).toEqual(['csp-endpoint']);
+    expect(d.get('report-uri')).toEqual(['/api/csp-report']);
+    expect(buildReportingEndpointsHeader('https://app.neuroponto.com.br')).toBe(
+      'csp-endpoint="https://app.neuroponto.com.br/api/csp-report"',
+    );
+    expect(() => buildReportingEndpointsHeader('javascript:alert(1)')).toThrow();
+  });
+
+  it('deriva a origem pública dos cabeçalhos Host/X-Forwarded-Proto, rejeitando valores forjados', () => {
+    const h = (init: Record<string, string>) => new Headers(init);
+    expect(resolveRequestOrigin(h({ host: '127.0.0.1:3100' }), 'http:')).toBe('http://127.0.0.1:3100');
+    expect(
+      resolveRequestOrigin(h({ host: 'app.neuroponto.com.br', 'x-forwarded-proto': 'https, http' }), 'http:'),
+    ).toBe('https://app.neuroponto.com.br');
+    expect(resolveRequestOrigin(h({ host: 'evil.com"; x="1' }), 'https:')).toBeNull();
+    expect(resolveRequestOrigin(h({ host: 'a.b', 'x-forwarded-proto': 'javascript' }), 'https:')).toBe('https://a.b');
+    expect(resolveRequestOrigin(h({}), 'https:')).toBeNull();
   });
 
   it('rejeita nonce fora do formato base64', () => {

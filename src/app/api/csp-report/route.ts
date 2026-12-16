@@ -1,0 +1,43 @@
+import { NextResponse } from 'next/server';
+import { CSP_REPORT_CONTENT_TYPES, normalizeCspReports } from '@/lib/csp-report';
+
+export const dynamic = 'force-dynamic';
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+// Coletor de violações de CSP (report-to e report-uri). O navegador envia sem sessão,
+// então nada é gravado no banco: cada violação vira uma linha de log JSON estruturado
+// ("type":"csp-violation") para a plataforma de logs/alertas em produção.
+export async function POST(request: Request) {
+  const contentType = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!(CSP_REPORT_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    return new NextResponse(null, { status: 415 });
+  }
+
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (declared > MAX_BODY_BYTES) {
+    return new NextResponse(null, { status: 413 });
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
+    return new NextResponse(null, { status: 413 });
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
+
+  const reports = normalizeCspReports(body, contentType);
+  if (reports.length === 0) {
+    return new NextResponse(null, { status: 400 });
+  }
+
+  const receivedAt = new Date().toISOString();
+  for (const report of reports) {
+    console.warn(JSON.stringify({ type: 'csp-violation', receivedAt, ...report }));
+  }
+  return new NextResponse(null, { status: 204 });
+}

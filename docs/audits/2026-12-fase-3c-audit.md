@@ -8,9 +8,9 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 |---|---|---|
 | Alta | 2 | 0 |
 | Média | 2 | 0 |
-| Baixa | 8 | 3 |
+| Baixa | 9 | 3 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 79/79 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 48/48.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 86/86 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 52/52.
 
 ## Achados corrigidos
 
@@ -120,6 +120,22 @@ A política anterior cobria só `frame-ancestors`, `base-uri`, `form-action` e `
 - E2E (`e2e/08-csp.spec.ts`): o nonce muda a cada requisição; todo `<script>` do HTML usa o nonce da própria resposta, inclusive no `/totem`; login, navegação do RH, `/ponto` e `/totem` funcionam sem nenhuma violação; HTML injetado com `onerror` não executa e o navegador registra a violação de `script-src`;
 - toda a suíte E2E e o axe passaram sob a nova política.
 
+### C13 · Baixa · Violações de CSP sem monitoramento
+**Correção:**
+- a política passou a ter `report-to csp-endpoint` (Reporting API: Chrome/Edge) e `report-uri /api/csp-report` (legado: Firefox/Safari);
+- o middleware envia `Reporting-Endpoints` com a origem pública, derivada e validada de `Host`/`X-Forwarded-Host`/`X-Forwarded-Proto`. O `request.nextUrl` reflete o host interno: o E2E pegou `localhost` em vez de `127.0.0.1`;
+- o coletor `POST /api/csp-report` não exige sessão (o navegador envia sem credenciais) e **não grava no banco**, para não abrir escrita anônima. Cada violação vira uma linha de log JSON (`"type":"csp-violation"`) para a plataforma de logs/alertas;
+- o normalizador puro (`src/lib/csp-report.ts`):
+  - remove query e fragmento das URLs, que podem conter tokens (ex.: `/ativar?token=`);
+  - reduz `data:`/`blob:`/`javascript:` ao esquema;
+  - corta o trecho do script em 40 caracteres;
+  - valida a diretiva, o que impede injetar quebras de linha no log;
+  - limita a 20 relatórios por requisição e o corpo a 64 KB (`413`); content-type errado recebe `415`.
+
+**Testes:** unitários (dois formatos, sanitização, descarte de malformados, limites, origem forjada) e E2E (cabeçalhos, os dois formatos aceitos, `415`/`400`/`413`, e o Chrome gerando via CDP o `csp-violation` para o `csp-endpoint` quando o XSS é bloqueado).
+**Limitação:** a entrega em lote da Reporting API pelo Chrome headless não ocorreu dentro de 90 s no teste. Então o E2E prova a geração e o destino do relatório no navegador e, separadamente, o contrato HTTP do coletor, mas não a entrega ponta a ponta. Ela deve ser conferida no primeiro deploy, nos logs.
+**Risco aceito:** o coletor é público. Um atacante pode gerar linhas de log (no máximo 20 por requisição). Em produção, aplicar rate limit no edge/WAF para `/api/csp-report`.
+
 ## Verificado sem achado
 
 - **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
@@ -138,7 +154,7 @@ A política anterior cobria só `frame-ancestors`, `base-uri`, `form-action` e `
 1. **Anti-replay do TOTP:** resolvido no Postgres (ver C10). O resgate do código e a batida ainda são duas transações: se a batida falhar depois do resgate, o colaborador espera o próximo código (≤ 30 s).
 2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
-4. **CSP:** resolvida com nonce por requisição (ver C12). Custo: todas as rotas passaram a ter render dinâmico (sem cache estático do HTML), o que é aceitável para um app autenticado. Monitorar violações em produção com `report-to` quando houver um coletor.
+4. **CSP:** nonce por requisição (C12) e relatórios de violação em log estruturado (C13). Custo: render dinâmico em todas as rotas. Em produção: conferir a chegada dos `csp-violation` nos logs, criar alerta e aplicar rate limit no edge para `/api/csp-report`.
 5. **Acessibilidade:** campos com nome acessível (C9) e WCAG 2.1 AA verificado pelo axe a cada execução do E2E (C11). O axe cobre só as regras automatizáveis: um teste manual com leitor de tela (NVDA/VoiceOver) e navegação só por teclado continua recomendado antes da produção.
 6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
 7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.

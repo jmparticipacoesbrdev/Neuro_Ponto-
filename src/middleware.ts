@@ -1,5 +1,10 @@
 import type { NextRequest } from 'next/server';
-import { buildContentSecurityPolicy, generateCspNonce } from '@/lib/csp';
+import {
+  buildContentSecurityPolicy,
+  buildReportingEndpointsHeader,
+  generateCspNonce,
+  resolveRequestOrigin,
+} from '@/lib/csp';
 import { updateSession } from '@/infrastructure/supabase/middleware';
 
 // CSP com nonce por requisição: o Next.js lê o cabeçalho Content-Security-Policy da
@@ -18,6 +23,10 @@ export async function middleware(request: NextRequest) {
 
   const response = await updateSession(request, requestHeaders);
   response.headers.set('Content-Security-Policy', csp);
+  const origin = resolveRequestOrigin(request.headers, request.nextUrl.protocol);
+  if (origin) {
+    response.headers.set('Reporting-Endpoints', buildReportingEndpointsHeader(origin));
+  }
   return response;
 }
 
