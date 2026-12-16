@@ -267,6 +267,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"kiosk_unlock_events": {
+                  Row: {
+                    "failed_count_at_release": number,"id": string,"locked_until_at_release": string | null,"organization_id": string,"reason": string,"released_at": string,"released_by_user_id": string,"scope": string,"subject_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "failed_count_at_release": number,"id"?: string,"locked_until_at_release"?: string | null,"organization_id": string,"reason": string,"released_at"?: string,"released_by_user_id": string,"scope": string,"subject_id": string
+                  }
+                  Update: {
+                    "failed_count_at_release"?: number,"id"?: string,"locked_until_at_release"?: string | null,"organization_id"?: string,"reason"?: string,"released_at"?: string,"released_by_user_id"?: string,"scope"?: string,"subject_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "kiosk_unlock_events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"monthly_timesheets": {
                   Row: {
                     "closed_at": string,"closed_by_user_id": string,"company_id": string,"employee_id": string,"id": string,"organization_id": string,"period_end": string,"period_start": string,"reference_month": string,"signature_hash": string | null,"signature_ip": unknown,"signature_user_agent": string | null,"signed_at": string | null,"signed_by_user_id": string | null,"snapshot_json": NonNullable<Json>,"status": string,"time_bank_policy_applied": string,"timesheet_hash": string,"totals_json": NonNullable<Json>
@@ -699,6 +719,9 @@ isOneToOne: false
 "is_valid_cpf":
 { Args: { "p_cpf": string }; Returns: boolean
                            },
+"list_kiosk_lockouts":
+{ Args: { "p_organization_id": string }; Returns: Json
+                           },
 "log_rejected_punch_attempt":
 { Args: { "p_accuracy_meters"?: number,"p_employee_id"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_source": string }; Returns: string
                            },
@@ -716,6 +739,9 @@ isOneToOne: false
                            },
 "register_totem_punch":
 { Args: { "p_employee_id": string,"p_idempotency_key": string,"p_proof": string,"p_punch_type"?: string,"p_totem_device_id": string,"p_verification_method": string }; Returns: Json
+                           },
+"release_kiosk_lockout":
+{ Args: { "p_organization_id": string,"p_reason": string,"p_scope": string,"p_subject_id": string }; Returns: Json
                            },
 "request_punch_adjustment":
 { Args: { "p_absence_category"?: string,"p_adjustment_type": string,"p_employee_id"?: string,"p_excused_minutes"?: number,"p_organization_id"?: string,"p_reason": string,"p_requested_punch_type"?: string,"p_requested_punched_at"?: string,"p_shift_date": string,"p_target_punch_id"?: string }; Returns: Json

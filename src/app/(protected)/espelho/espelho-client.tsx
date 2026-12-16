@@ -339,6 +339,7 @@ export function EspelhoClient({
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <input
+                        aria-label="CPF para assinatura eletrônica do espelho"
                         type="text"
                         required
                         placeholder="Digite seu CPF (000.000.000-00)"

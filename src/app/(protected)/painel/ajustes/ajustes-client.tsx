@@ -163,6 +163,7 @@ export function AjustesClient({
                 {rejectingId === item.id && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
                     <input
+                      aria-label="Motivo da rejeição do ajuste"
                       type="text"
                       value={reviewNote}
                       onChange={(e) => setReviewNote(e.target.value)}

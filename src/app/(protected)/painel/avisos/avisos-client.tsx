@@ -128,8 +128,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
         <form onSubmit={handlePublish} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700">Título</label>
+              <label htmlFor="aviso-titulo" className="block text-xs font-medium text-slate-700">Título</label>
               <input
+                id="aviso-titulo"
                 type="text"
                 required
                 minLength={3}
@@ -142,8 +143,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">Prioridade</label>
+              <label htmlFor="aviso-prioridade" className="block text-xs font-medium text-slate-700">Prioridade</label>
               <select
+                id="aviso-prioridade"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as 'INFO' | 'IMPORTANT' | 'URGENT')}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -156,8 +158,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">Mensagem</label>
+            <label htmlFor="aviso-mensagem" className="block text-xs font-medium text-slate-700">Mensagem</label>
             <textarea
+              id="aviso-mensagem"
               required
               minLength={5}
               maxLength={4000}
@@ -171,8 +174,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Segmentação</label>
+              <label htmlFor="aviso-segmentacao" className="block text-xs font-medium text-slate-700">Segmentação</label>
               <select
+                id="aviso-segmentacao"
                 value={scopeType}
                 onChange={(e) => setScopeType(e.target.value as 'ORG' | 'COMPANY' | 'BRANCH')}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -185,8 +189,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
 
             {scopeType === 'COMPANY' ? (
               <div>
-                <label className="block text-xs font-medium text-slate-700">Empresa</label>
+                <label htmlFor="aviso-empresa" className="block text-xs font-medium text-slate-700">Empresa</label>
                 <select
+                  id="aviso-empresa"
                   value={companyId}
                   onChange={(e) => setCompanyId(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -200,8 +205,9 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
               </div>
             ) : scopeType === 'BRANCH' ? (
               <div>
-                <label className="block text-xs font-medium text-slate-700">Filial</label>
+                <label htmlFor="aviso-filial" className="block text-xs font-medium text-slate-700">Filial</label>
                 <select
+                  id="aviso-filial"
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -218,10 +224,11 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="aviso-validade" className="block text-xs font-medium text-slate-700">
                 Validade (opcional)
               </label>
               <input
+                id="aviso-validade"
                 type="date"
                 value={expiresDate}
                 onChange={(e) => setExpiresDate(e.target.value)}

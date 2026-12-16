@@ -151,8 +151,9 @@ export function FeriasClient({
 
         <form onSubmit={handleSubmit} className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-slate-600">Periodo Aquisitivo</label>
+            <label htmlFor="ferias-periodo-aquisitivo" className="block text-xs font-medium text-slate-600">Periodo Aquisitivo</label>
             <select
+              id="ferias-periodo-aquisitivo"
               value={cycleIndex}
               onChange={(e) => setCycleIndex(Number(e.target.value))}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -165,8 +166,9 @@ export function FeriasClient({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600">Inicio do Gozo</label>
+            <label htmlFor="ferias-inicio-do-gozo" className="block text-xs font-medium text-slate-600">Inicio do Gozo</label>
             <input
+              id="ferias-inicio-do-gozo"
               type="date"
               required
               value={startDate}
@@ -175,8 +177,9 @@ export function FeriasClient({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600">Fim do Gozo</label>
+            <label htmlFor="ferias-fim-do-gozo" className="block text-xs font-medium text-slate-600">Fim do Gozo</label>
             <input
+              id="ferias-fim-do-gozo"
               type="date"
               required
               value={endDate}
@@ -185,10 +188,11 @@ export function FeriasClient({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600">
+            <label htmlFor="ferias-direito" className="block text-xs font-medium text-slate-600">
               Direito (Art. 130 CLT)
             </label>
             <select
+              id="ferias-direito"
               value={entitledDays}
               onChange={(e) => {
                 const next = Number(e.target.value) as 12 | 18 | 24 | 30;
@@ -204,10 +208,11 @@ export function FeriasClient({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600">
+            <label htmlFor="ferias-abono-pecuniario" className="block text-xs font-medium text-slate-600">
               Abono Pecuniario (max {maxAbono}d = 1/3)
             </label>
             <input
+              id="ferias-abono-pecuniario"
               type="number"
               min={0}
               max={maxAbono}

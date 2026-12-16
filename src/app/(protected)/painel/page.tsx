@@ -1,6 +1,11 @@
 import { getPanelLiveStatus } from '@/infrastructure/repositories/live-status-repository';
 import { getPanelDashboard } from '@/infrastructure/repositories/punch-repository';
-import { getSessionContext } from '@/infrastructure/repositories/session-context';
+import Link from 'next/link';
+import {
+  canManageDirectory,
+  getSessionContext,
+} from '@/infrastructure/repositories/session-context';
+import { listKioskLockoutsForOrg } from '@/infrastructure/repositories/totem-repository';
 import {
   formatCpf,
   formatDateTimeInTimeZone,
@@ -34,9 +39,12 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
     return null;
   }
 
-  const [dashboard, liveStatus] = await Promise.all([
+  const [dashboard, liveStatus, lockouts] = await Promise.all([
     getPanelDashboard(activeOrg.organizationId, params.date),
     getPanelLiveStatus(activeOrg.organizationId),
+    canManageDirectory(activeOrg.role)
+      ? listKioskLockoutsForOrg(activeOrg.organizationId)
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -70,6 +78,24 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
           </button>
         </form>
       </div>
+
+      {lockouts.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+        >
+          <span>
+            <strong>{lockouts.length} bloqueio(s) ativo(s) no kiosk</strong> por tentativas
+            inválidas de PIN/biometria: {lockouts.map((l) => l.label).join(', ')}.
+          </span>
+          <Link
+            href="/painel/totens#bloqueios"
+            className="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600"
+          >
+            Revisar bloqueios
+          </Link>
+        </div>
+      )}
 
       {/* Equipe em tempo real */}
       <LiveStatusClient initialData={liveStatus} />
