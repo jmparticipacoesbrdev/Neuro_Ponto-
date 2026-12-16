@@ -258,7 +258,7 @@ export function FechamentoClient({
                         Baixar PDF
                       </a>
                     ) : (
-                      <span className="text-xs text-slate-400">Congelado</span>
+                      <span className="text-xs text-slate-500">Congelado</span>
                     )}
                   </td>
                 </tr>

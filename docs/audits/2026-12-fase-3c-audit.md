@@ -8,9 +8,9 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 |---|---|---|
 | Alta | 2 | 0 |
 | Média | 2 | 0 |
-| Baixa | 6 | 5 |
+| Baixa | 7 | 4 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 30/30.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 72/72 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 44/44.
 
 ## Achados corrigidos
 
@@ -95,6 +95,14 @@ O `Map` no processo do Next.js não era compartilhado entre instâncias e se per
 O `Map` do processo foi removido.
 **Testes:** domínio (prova = fórmula SQL), integração (prova inválida, anônimo e RH em nome de outro recusados, retry idempotente, replay recusado, outro colaborador pode usar o mesmo código, tabela ilegível) e E2E (`03-totem`, replay da Maria).
 
+### C11 · Baixa · Auditoria WCAG automatizada (antes R5)
+Incluí o `@axe-core/playwright` no E2E (`e2e/07-a11y.spec.ts`), com as regras WCAG 2.0/2.1 nível A e AA, em 14 estados de tela:
+- públicas: `/login`, `/totem` sem pareamento e `/totem` pareado com QR ativo;
+- colaborador: `/ponto`, `/espelho` e `/ferias`;
+- RH: as 8 telas do `/painel`, com `/painel/avisos` avaliado com as leituras expandidas.
+
+As telas são avaliadas já com os dados reais gerados pelos fluxos anteriores. O axe encontrou uma única regra violada: contraste de `text-slate-400` sobre branco (2,63:1, mínimo 4,5:1), em 4 pontos de 3 telas. Troquei por `text-slate-500` (cerca de 4,8:1). No `/totem`, de fundo escuro, o `slate-400` passa.
+
 ## Verificado sem achado
 
 - **RLS:** todas as tabelas de `public` têm RLS `ENABLE` + `FORCE`.
@@ -114,7 +122,7 @@ O `Map` do processo foi removido.
 2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
 4. **CSP parcial:** sem `script-src` com nonce. *Recomendação:* CSP com nonce via middleware antes da produção.
-5. **Acessibilidade:** os nomes dos campos foram resolvidos (ver C9). Falta uma auditoria completa com leitor de tela e contraste, por exemplo axe-core no E2E.
+5. **Acessibilidade:** campos com nome acessível (C9) e WCAG 2.1 AA verificado pelo axe a cada execução do E2E (C11). O axe cobre só as regras automatizáveis: um teste manual com leitor de tela (NVDA/VoiceOver) e navegação só por teclado continua recomendado antes da produção.
 6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
 7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.
 8. **Captura biométrica:** a UI web não captura o rosto. No E2E, o template é enviado pela API autenticada (contrato `enroll`).

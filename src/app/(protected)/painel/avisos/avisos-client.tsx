@@ -347,7 +347,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                       </h4>
                       <ul className="mt-1.5 space-y-1 text-slate-700">
                         {n.acknowledgedEmployees.length === 0 ? (
-                          <li className="text-slate-400">Nenhuma confirmação ainda.</li>
+                          <li className="text-slate-500">Nenhuma confirmação ainda.</li>
                         ) : (
                           n.acknowledgedEmployees.map((a) => (
                             <li key={a.employeeId} className="flex justify-between">
