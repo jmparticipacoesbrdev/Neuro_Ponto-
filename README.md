@@ -35,6 +35,19 @@ npm run test:e2e         # E2E Playwright (recria o banco local, sincroniza a ch
 
 O `test:e2e` **apaga e recria o banco local** do Neuro Ponto (`supabase db reset --local`, portas 54420–54429) antes de rodar, porque as tabelas append-only não permitem limpeza. O script se recusa a rodar se o `.env.local` não apontar para `127.0.0.1:54421`. Instale o navegador uma vez com `npx playwright install chromium`. Para repetir só os testes sobre o banco atual, use `npm run test:e2e:only` (os fluxos de batida respeitam o debounce de 60s por colaborador, então prefira o comando completo). Relatório: `playwright-report/`.
 
+## Integração contínua (GitHub Actions)
+
+O arquivo `.github/workflows/ci.yml` roda em push para `main`, em pull requests e por disparo manual. As actions são fixadas por SHA e o workflow só tem permissão de leitura do repositório. Nenhum secret do repositório é usado.
+
+| Job | Etapas |
+|---|---|
+| `quality` | `typecheck`, `lint`, `npm test` (`TZ=UTC`) e `build` |
+| `integration-e2e` | Sobe um Supabase descartável no runner (portas 54420–54429) e gera o `.env.local` do job com `scripts/ci-env.mjs`. Em seguida verifica divergências entre o banco e as migrations (`scripts/ci-schema-drift.mjs`) e entre os tipos gerados e `database.types.ts`, e roda `test:integration` e `test:e2e` |
+
+O Dependabot (`.github/dependabot.yml`) abre PRs toda segunda-feira às 6h no horário de Brasília. As atualizações menores e de correção ficam num PR por ecossistema (npm e GitHub Actions), e as atualizações de versão principal chegam em PRs separados para revisão. O CI roda em cada PR, e o merge continua manual.
+
+Quando o E2E falha, o relatório do Playwright fica disponível como artifact `playwright-report` por 7 dias, na aba Actions. Se a verificação dos tipos falhar, rode `npm run db:types` e faça o commit do arquivo. No dia 1 de cada mês, antes das 16h no horário de Brasília, o E2E de fechamento falha por regra do banco: a competência anterior ainda está aberta.
+
 ## Observabilidade, health check e auditoria
 
 O ambiente é validado ao subir o servidor (`src/instrumentation.ts` e `src/infrastructure/config/env.ts`). Os erros citam apenas o nome da variável. Em produção, uma configuração inválida encerra o processo. O mesmo acontece se `SUPABASE_SERVICE_ROLE_KEY` estiver presente, porque a chave fica restrita a seeds, testes e scripts de operação. Por isso o `npm start` local com o `.env.local` completo não sobe. Use `SUPABASE_SERVICE_ROLE_KEY= npm start`, como o E2E faz. O `npm run dev` apenas avisa.
