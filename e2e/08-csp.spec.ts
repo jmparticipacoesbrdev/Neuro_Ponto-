@@ -202,3 +202,23 @@ test.describe('coletor de violações (report-to / report-uri)', () => {
     expect(huge.status()).toBe(413);
   });
 });
+
+test('coletor aplica rate limit por IP (30/min) com Retry-After, sem afetar outro IP', async ({ request }) => {
+  const send = (ip: string) =>
+    request.post('/api/csp-report', {
+      headers: { 'Content-Type': 'application/csp-report', 'X-Forwarded-For': ip },
+      data: JSON.stringify({
+        'csp-report': { 'document-uri': 'http://127.0.0.1:3100/ponto', 'blocked-uri': 'inline', 'violated-directive': 'script-src-attr' },
+      }),
+    });
+
+  const flooder = `203.0.113.${Math.floor(Math.random() * 200) + 1}`;
+  for (let i = 0; i < 30; i++) {
+    expect((await send(flooder)).status()).toBe(204);
+  }
+  const limited = await send(flooder);
+  expect(limited.status()).toBe(429);
+  expect(Number(limited.headers()['retry-after'])).toBeGreaterThan(0);
+
+  expect((await send('198.51.100.20')).status()).toBe(204);
+});

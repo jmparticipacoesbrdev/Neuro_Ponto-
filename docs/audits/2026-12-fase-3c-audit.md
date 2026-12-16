@@ -10,7 +10,7 @@ Escopo: banco (`supabase-postgres-best-practices`), segurança de aplicação (R
 | Média | 2 | 0 |
 | Baixa | 9 | 3 |
 
-Verificação final: `typecheck` e `lint` sem erros · `npm test` 86/86 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 52/52.
+Verificação final: `typecheck` e `lint` sem erros · `npm test` 91/91 · `npm run build` ok · `test:integration` 27/27 · `test:e2e` 53/53.
 
 ## Achados corrigidos
 
@@ -134,7 +134,15 @@ A política anterior cobria só `frame-ancestors`, `base-uri`, `form-action` e `
 
 **Testes:** unitários (dois formatos, sanitização, descarte de malformados, limites, origem forjada) e E2E (cabeçalhos, os dois formatos aceitos, `415`/`400`/`413`, e o Chrome gerando via CDP o `csp-violation` para o `csp-endpoint` quando o XSS é bloqueado).
 **Limitação:** a entrega em lote da Reporting API pelo Chrome headless não ocorreu dentro de 90 s no teste. Então o E2E prova a geração e o destino do relatório no navegador e, separadamente, o contrato HTTP do coletor, mas não a entrega ponta a ponta. Ela deve ser conferida no primeiro deploy, nos logs.
-**Risco aceito:** o coletor é público. Um atacante pode gerar linhas de log (no máximo 20 por requisição). Em produção, aplicar rate limit no edge/WAF para `/api/csp-report`.
+**Rate limit (na aplicação):** `src/lib/rate-limit.ts`, janela fixa de 1 min em memória:
+- 30 requisições por IP;
+- teto de 600 por instância, que vale também para quem forja `X-Forwarded-For`;
+- memória limitada a 10 mil chaves (as excedentes dividem um balde de transbordo);
+- as rejeições não consomem a cota.
+
+Acima do limite, a resposta é `429` com `Retry-After`, sem ler o corpo. Fica uma única linha `csp-report-rate-limited` por janela, sem IP.
+**Testes:** unitários (limite por chave, nova janela, teto global com IPs diferentes, rejeição não consome cota, memória limitada) e E2E (30 × 204 → 429 com `Retry-After`; outro IP continua em 204).
+**Risco aceito:** o contador é por instância. Com N instâncias, o limite efetivo é N vezes maior. Como protege só o volume de logs (não uma decisão de segurança), isso é aceitável, mas o rate limit distribuído no edge/WAF continua recomendado em produção.
 
 ## Verificado sem achado
 
@@ -154,7 +162,7 @@ A política anterior cobria só `frame-ancestors`, `base-uri`, `form-action` e `
 1. **Anti-replay do TOTP:** resolvido no Postgres (ver C10). O resgate do código e a batida ainda são duas transações: se a batida falhar depois do resgate, o colaborador espera o próximo código (≤ 30 s).
 2. **DoS dirigido pelo bloqueio do kiosk:** quem souber o CPF de um colega ainda pode bloqueá-lo, mas agora o RH é alertado no `/painel` e pode liberar na hora (ver C8).
 3. **Comparação da prova HMAC no SQL** com `IS DISTINCT FROM`, que não é de tempo constante. Explorar isso por timing de rede é impraticável. Ponto informativo.
-4. **CSP:** nonce por requisição (C12) e relatórios de violação em log estruturado (C13). Custo: render dinâmico em todas as rotas. Em produção: conferir a chegada dos `csp-violation` nos logs, criar alerta e aplicar rate limit no edge para `/api/csp-report`.
+4. **CSP:** nonce por requisição (C12) e relatórios de violação em log estruturado, com rate limit por instância (C13). Custo: render dinâmico em todas as rotas. Em produção: conferir a chegada dos `csp-violation` nos logs, criar alerta e somar um rate limit distribuído no edge/WAF.
 5. **Acessibilidade:** campos com nome acessível (C9) e WCAG 2.1 AA verificado pelo axe a cada execução do E2E (C11). O axe cobre só as regras automatizáveis: um teste manual com leitor de tela (NVDA/VoiceOver) e navegação só por teclado continua recomendado antes da produção.
 6. **FKs de auditoria** (`*_by_user_id → auth.users`) sem índice: aceitável, porque usuários não são apagados e a trilha é imutável.
 7. **`/ponto`:** perfil → (LGPD ∥ avisos) é uma dependência parcial legítima, já paralelizada depois do perfil.
