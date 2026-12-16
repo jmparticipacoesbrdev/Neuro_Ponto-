@@ -267,6 +267,64 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
+                },"notice_acknowledgments": {
+                  Row: {
+                    "acknowledged_at": string,"acknowledged_by_user_id": string,"acknowledged_ip": unknown,"acknowledged_user_agent": string | null,"company_id": string,"employee_id": string,"id": string,"notice_id": string,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acknowledged_at"?: string,"acknowledged_by_user_id": string,"acknowledged_ip"?: unknown,"acknowledged_user_agent"?: string | null,"company_id": string,"employee_id": string,"id"?: string,"notice_id": string,"organization_id": string
+                  }
+                  Update: {
+                    "acknowledged_at"?: string,"acknowledged_by_user_id"?: string,"acknowledged_ip"?: unknown,"acknowledged_user_agent"?: string | null,"company_id"?: string,"employee_id"?: string,"id"?: string,"notice_id"?: string,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notice_acknowledgments_emp_fk"
+      columns: ["employee_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "employees"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "notice_acknowledgments_notice_fk"
+      columns: ["notice_id"]
+isOneToOne: false
+      referencedRelation: "notices"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notices": {
+                  Row: {
+                    "active": boolean,"archived_at": string | null,"archived_by_user_id": string | null,"body": string,"branch_id": string | null,"company_id": string | null,"created_by_user_id": string,"expires_at": string | null,"id": string,"organization_id": string,"priority": string,"published_at": string,"requires_ack": boolean,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"archived_at"?: string | null,"archived_by_user_id"?: string | null,"body": string,"branch_id"?: string | null,"company_id"?: string | null,"created_by_user_id": string,"expires_at"?: string | null,"id"?: string,"organization_id": string,"priority"?: string,"published_at"?: string,"requires_ack"?: boolean,"title": string
+                  }
+                  Update: {
+                    "active"?: boolean,"archived_at"?: string | null,"archived_by_user_id"?: string | null,"body"?: string,"branch_id"?: string | null,"company_id"?: string | null,"created_by_user_id"?: string,"expires_at"?: string | null,"id"?: string,"organization_id"?: string,"priority"?: string,"published_at"?: string,"requires_ack"?: boolean,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notices_branch_company_org_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    },{
+      foreignKeyName: "notices_company_org_fk"
+      columns: ["company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "notices_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"on_call_shifts": {
                   Row: {
                     "company_id": string,"created_at": string,"created_by_user_id": string,"employee_id": string,"ends_at": string,"id": string,"note": string | null,"organization_id": string,"starts_at": string,"status": string
@@ -555,7 +613,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "audit_fiscal_export":
+            "acknowledge_notice":
+{ Args: { "p_ip_address"?: unknown,"p_notice_id": string,"p_user_agent"?: string }; Returns: Json
+                           },
+"archive_notice":
+{ Args: { "p_notice_id": string }; Returns: Json
+                           },
+"audit_fiscal_export":
 { Args: { "p_manifest": string,"p_proof": string }; Returns: string
                            },
 "cancel_punch_adjustment":
@@ -581,6 +645,9 @@ isOneToOne: false
                            },
 "create_employee_invitation":
 { Args: { "p_employee_id": string,"p_expires_hours"?: number }; Returns: Json
+                           },
+"create_notice":
+{ Args: { "p_body": string,"p_branch_id"?: string,"p_company_id"?: string,"p_expires_at"?: string,"p_organization_id": string,"p_priority"?: string,"p_requires_ack"?: boolean,"p_title": string }; Returns: Json
                            },
 "create_totem_device":
 { Args: { "p_branch_id": string,"p_device_key_hash": string,"p_name": string,"p_totp_secret_encrypted": string,"p_totp_step_seconds"?: number }; Returns: Json

@@ -122,6 +122,16 @@ export function NavClient({
                 >
                   Ferias/Sobreaviso
                 </Link>
+                <Link
+                  href="/painel/avisos"
+                  className={`rounded-md px-3 py-1.5 font-medium transition ${
+                    pathname.startsWith('/painel/avisos')
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Avisos
+                </Link>
               </>
             )}
             {canOpenDirectory && (

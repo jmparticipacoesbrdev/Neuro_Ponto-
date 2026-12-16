@@ -12,6 +12,7 @@ interface ClosingRow {
   branchName: string;
   timeBankPolicy: 'NONE' | 'BANK_6M' | 'BANK_12M';
   timesheetStatus: 'OPEN' | 'CLOSED' | 'SIGNED';
+  timesheetId: string | null;
   periodEnded: boolean;
   pendingAdjustmentsCount: number;
   incompleteDaysCount: number;
@@ -249,6 +250,13 @@ export function FechamentoClient({
                       >
                         {row.periodEnded ? 'Fechar Espelho' : 'Somente prévia'}
                       </button>
+                    ) : row.timesheetId ? (
+                      <a
+                        href={`/api/pdf/timesheet/${row.timesheetId}`}
+                        className="inline-flex rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        Baixar PDF
+                      </a>
                     ) : (
                       <span className="text-xs text-slate-400">Congelado</span>
                     )}

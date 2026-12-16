@@ -189,12 +189,18 @@ export function EspelhoClient({
                   >
                     {selected.status === 'SIGNED' ? 'ASSINADO ELETRONICAMENTE' : 'FECHADO'}
                   </span>
+                  <a
+                    href={`/api/pdf/timesheet/${selected.id}`}
+                    className="no-print rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                  >
+                    Baixar PDF Oficial
+                  </a>
                   <button
                     type="button"
                     onClick={() => window.print()}
                     className="no-print rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    Imprimir / Salvar PDF
+                    Imprimir
                   </button>
                 </div>
               </div>

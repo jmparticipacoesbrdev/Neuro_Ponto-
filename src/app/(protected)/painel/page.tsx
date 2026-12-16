@@ -1,3 +1,4 @@
+import { getPanelLiveStatus } from '@/infrastructure/repositories/live-status-repository';
 import { getPanelDashboard } from '@/infrastructure/repositories/punch-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import {
@@ -6,6 +7,7 @@ import {
   formatMinutesAsHours,
   formatNsr,
 } from '@/lib/formatters';
+import { LiveStatusClient } from './live-status-client';
 
 interface PainelPageProps {
   searchParams: Promise<{ date?: string }>;
@@ -32,7 +34,10 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
     return null;
   }
 
-  const dashboard = await getPanelDashboard(activeOrg.organizationId, params.date);
+  const [dashboard, liveStatus] = await Promise.all([
+    getPanelDashboard(activeOrg.organizationId, params.date),
+    getPanelLiveStatus(activeOrg.organizationId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -65,6 +70,9 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
           </button>
         </form>
       </div>
+
+      {/* Equipe em tempo real */}
+      <LiveStatusClient initialData={liveStatus} />
 
       {/* Apuracao diaria CLT por colaborador */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
