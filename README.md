@@ -103,6 +103,23 @@ DB_URL=... node scripts/ops/rotate-keys.mjs closure --out-file F [--apply]
 
 Sem `--apply`, a rotação roda em dry-run. Os backups locais vão para `./backups/` (ignorado pelo git).
 
+### Smoke test de produção
+
+`npm run smoke` confere um build standalone, um container ou um deploy real em 10 verificações: health, cabeçalhos, redirecionamentos sem sessão, `/ponto`, PDF oficial, `/totem`, painel do RH, exportação de folha, isolamento de papéis e ausência de segredos nas respostas. Ele usa contas de smoke dedicadas e não usa `service_role`. Veja a configuração e as travas em [docs/operacao-producao.md](docs/operacao-producao.md#6-smoke-test-de-produção).
+
+## Estado da Fase 4 (Go-Live)
+
+| Etapa | Entrega |
+|---|---|
+| 4A | Relatórios gerenciais e exportação de folha CSV/XLSX auditada |
+| 4B | Logs JSON mascarados, `x-request-id`, `/api/health` e trilha de auditoria append-only |
+| 4C | CI no GitHub Actions (qualidade, integração/E2E, drift, Docker) e Dependabot |
+| 4D | Docker standalone não-root e read-only, hardening de cabeçalhos e rate limit persistente |
+| 4E | Backup verificado, rotação de chaves e runbook de operação |
+| 4F | Smoke test de produção e checklist de compliance atualizado |
+
+O checklist de compliance e as pendências antes do primeiro cliente estão em [blueprint_e_curadoria_de_skills_saas_de_ponto.md](blueprint_e_curadoria_de_skills_saas_de_ponto.md#4-checklist-de-compliance-portaria-6712021--lgpd).
+
 ## Fechamento mensal verificado
 
 Use Node 24 para a aplicação e os testes do Supabase. Em uma instalação local existente, aplique as migrations com `npx supabase migration up --local`. Após a primeira instalação ou uma recriação do banco, rode `node supabase/configure-closure-key.mjs` com acesso ao Docker e reinicie o Next.js. O script sincroniza a chave local com `.env.local`. Em outros ambientes, provisione o valor hexadecimal de 32 bytes da tabela privada `np_closure.signing_key` pelo gerenciador de segredos do servidor, como `CLOSURE_HMAC_KEY`. Nunca use o prefixo público do Next.js para essa chave.

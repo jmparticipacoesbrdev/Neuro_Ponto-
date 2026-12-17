@@ -17,7 +17,8 @@
     "db:seed": "tsx supabase/seed.ts",
     "db:types": "supabase gen types typescript --local > src/infrastructure/supabase/database.types.ts",
     "test:e2e": "node scripts/e2e-prepare.mjs && playwright test",
-    "test:e2e:only": "playwright test"
+    "test:e2e:only": "playwright test",
+    "smoke": "node scripts/ops/smoke-prod.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
