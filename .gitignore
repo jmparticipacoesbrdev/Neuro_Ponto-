@@ -39,3 +39,7 @@ next-env.d.ts
 
 # Backups lógicos (scripts/ops/backup-verify.sh)
 /backups/
+
+# Segredos de operação (smoke, chaves de rotação)
+*.secret
+.smoke*

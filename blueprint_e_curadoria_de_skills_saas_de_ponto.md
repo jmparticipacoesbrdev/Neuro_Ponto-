@@ -111,10 +111,21 @@ Um sistema de ponto lida com **dados sensíveis (LGPD — biometria facial e geo
 
 ## 4. Checklist de Compliance (Portaria 671/2021 + LGPD)
 
-- [ ] **Imutabilidade:** Trigger no banco impedindo `UPDATE` e `DELETE` em `time_punches`.
-- [ ] **NSR Contínuo:** Contador isolado por `company_id` sem buracos na sequência.
-- [ ] **Timestamp Confiável:** Hora do servidor como fonte da verdade (com auditoria de delta para batidas offline).
-- [ ] **Geofencing no Backend:** Validação de raio no servidor (nunca confiar apenas no flag enviado pelo frontend).
-- [ ] **QR Code Dinâmico:** Token TOTP girando a cada 15–30 segundos nos totens para impedir fraude por foto.
-- [ ] **LGPD Biometria:** Termo de consentimento com timestamp/IP + armazenamento criptografado apenas de *embeddings* faciais.
-- [ ] **Assinatura & Exportação:** Hash SHA-256 no espelho de ponto mensal e roadmap para certificado A1 (ICP-Brasil) no AFD/AEJ.
+- [x] **Imutabilidade:** Trigger no banco impedindo `UPDATE` e `DELETE` em `time_punches`. Ver `20261215000300_time_punches_nsr_and_rpcs.sql`; o mesmo padrão append-only (`REVOKE` + triggers `42501`) cobre ajustes, espelhos, registros fiscais, consentimentos e auditoria.
+- [x] **NSR Contínuo:** Contador isolado por `company_id` sem buracos na sequência (`company_nsr_counters`, compartilhado com os eventos cadastrais fiscais).
+- [x] **Timestamp Confiável:** A hora do servidor é a fonte da verdade. `client_recorded_at` guarda a hora do aparelho nas batidas reenviadas, o que permite auditar o delta.
+- [x] **Geofencing no Backend:** Raio validado no servidor (`haversine_distance_meters` na RPC de batida, modos STRICT/AUDIT por filial ou colaborador).
+- [x] **QR Code Dinâmico:** TOTP de 15 ou 30 s nos totens, com proteção contra replay (`20261216000700` e `20261216001100`).
+- [x] **LGPD Biometria:** Termo versionado com data, IP e user agent. Somente o embedding é guardado, cifrado em AES-256-GCM, e é apagado na revogação (`20261216000700`).
+- [x] **Assinatura & Exportação:** Hash SHA-256 no espelho mensal e AFD 004 / AEJ 002 com assinatura CAdES destacada (ICP-Brasil A1). **Pendência operacional:** homologar o par TXT/P7S com certificado real e concluir o registro no INPI ([docs/emissao-fiscal.md](docs/emissao-fiscal.md)).
+
+### Go-Live (Fase 4)
+
+- [x] **Relatórios e folha:** KPIs gerenciais e exportação CSV/XLSX auditada (`/painel/relatorios`).
+- [x] **Observabilidade:** Logs JSON mascarados com `x-request-id`, `/api/health` (readiness e liveness) e validação do ambiente na subida.
+- [x] **Trilha de auditoria:** `security_audit_events` append-only, gravada por triggers, com consulta em `/painel/auditoria`.
+- [x] **CI:** GitHub Actions (qualidade, integração/E2E com Supabase efêmero, drift de schema e tipos, build Docker) e Dependabot.
+- [x] **Produção:** Imagem Docker standalone não-root e read-only, cabeçalhos de segurança endurecidos e rate limit persistente no Postgres.
+- [x] **Backup e chaves:** Backup verificado por restauração, rotação transacional das chaves e runbook ([docs/operacao-producao.md](docs/operacao-producao.md)).
+- [x] **Smoke de produção:** `npm run smoke`, com contas dedicadas, contra o standalone, o container ou o deploy.
+- [ ] **Antes do primeiro cliente:** criar as contas de smoke na organização dedicada, configurar o backup diário com cópia externa, definir o cofre de chaves e homologar a emissão fiscal.

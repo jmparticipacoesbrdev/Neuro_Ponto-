@@ -28,3 +28,9 @@ Dockerfile
 docker-compose*.yml
 backups
 *.dump
+
+# Scripts de operação não entram na imagem (exceto o preparo do standalone)
+scripts/
+!scripts/prepare-standalone.mjs
+*.secret
+.smoke*

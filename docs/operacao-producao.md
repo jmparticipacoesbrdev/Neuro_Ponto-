@@ -127,12 +127,53 @@ A referência técnica completa está em [emissao-fiscal.md](emissao-fiscal.md).
 - **CRLs:** atualize `ICP_BRASIL_CRL_PEM` periodicamente (no mínimo semanalmente, ou conforme o `nextUpdate` das listas). Uma CRL vencida bloqueia a emissão.
 - **INPI:** qualquer nova versão do software que altere o REP-P/PTRP exige conferir se o registro precisa ser atualizado. Uma mudança do documento muda o `inpi_document_sha256` em `public.rep_registrations`, que é atualizado pelo canal administrativo descrito em [emissao-fiscal.md](emissao-fiscal.md#cadastro-no-postgresql).
 
-## 6. Checklist da janela de manutenção
+## 6. Smoke test de produção
+
+Rode `npm run smoke` depois de cada deploy, rotação de chave ou restauração. O script não usa navegador nem `service_role`. Ele entra como um usuário comum (chave anon e senha), no mesmo formato de cookie do navegador.
+
+```bash
+SMOKE_ENV_FILE=/secure/neuro-ponto.smoke.env npm run smoke               # padrão
+SMOKE_ENV_FILE=/secure/neuro-ponto.smoke.env npm run smoke -- --skip-payroll   # zero escrita
+```
+
+Exemplo de `neuro-ponto.smoke.env`, com permissão 0600 e fora do repositório:
+
+```bash
+SMOKE_BASE_URL=https://ponto.exemplo.com.br
+SMOKE_SUPABASE_URL=https://<projeto>.supabase.co
+SMOKE_SUPABASE_ANON_KEY=<chave anon pública>
+SMOKE_HR_EMAIL=smoke-rh@exemplo.com.br
+SMOKE_HR_PASSWORD=<senha>
+SMOKE_EMPLOYEE_EMAIL=smoke-colaborador@exemplo.com.br
+SMOKE_EMPLOYEE_PASSWORD=<senha>
+SMOKE_FORBIDDEN_VALUES_FILE=/secure/neuro-ponto.forbidden    # 0600: chaves que nunca podem vazar
+# Opcionais: SMOKE_COMPANY_ID, SMOKE_PUNCH_ID, SMOKE_PAYROLL_MONTH (AAAA-MM)
+```
+
+- **Contas dedicadas:** um RH e um colaborador numa **organização de smoke separada**, nunca contas reais. O colaborador precisa de pelo menos uma batida antiga para o teste do PDF. Ela pode ser registrada uma única vez na implantação. O smoke nunca registra batidas, porque marcação é registro jurídico permanente.
+- **Única escrita:** a exportação de folha grava `PAYROLL_EXPORTED` na auditoria da organização de smoke. Use `--skip-payroll` para uma execução sem nenhuma escrita.
+- **Travas:** credenciais só trafegam por `https://`, ou por `http` em 127.0.0.1/localhost. Os arquivos `*_FILE` e o `SMOKE_ENV_FILE` precisam ter permissão 0600 ou mais restrita. Senhas não são aceitas por variável de ambiente. Cada requisição tem timeout (padrão 10 s, `--timeout-ms=N`) e redirect manual.
+- **Verificações:**
+  1. health
+  2. cabeçalhos de segurança
+  3. redirecionamentos e 401 sem sessão
+  4. `/ponto`
+  5. PDF oficial
+  6. `/totem`
+  7. relatórios e auditoria do RH
+  8. exportação CSV
+  9. isolamento de papéis
+  10. nenhum valor proibido nem senha de smoke em cabeçalhos ou corpos de todas as respostas
+- **Resultado:** JSON no stdout e resumo no stderr. Exit 1 se alguma verificação falhar; com `--strict`, um skip também conta como falha.
+
+Ambiente local: crie um `.smoke.local.env` (ignorado pelo git e pelo Docker) com os usuários de seed e `SMOKE_BASE_URL` apontando para o standalone (`node .next/standalone/server.js`) ou para o container.
+
+## 7. Checklist da janela de manutenção
 
 1. Avisar os clientes, com data, duração e impacto no totem e no app.
 2. `scripts/ops/backup-verify.sh`, com exit 0 e o relatório arquivado.
 3. Dry-run da operação planejada.
 4. Parar a aplicação, aplicar e atualizar os segredos.
-5. Subir a aplicação. Conferir `/api/health` (`status: ok`) e o smoke test.
+5. Subir a aplicação e rodar `npm run smoke` (seção 6).
 6. Conferir `KEY_ROTATED` em `/painel/auditoria` e registrar a mudança (quem, quando, chamado).
 7. Apagar os arquivos temporários de chave e arquivar a chave aposentada no cofre.
