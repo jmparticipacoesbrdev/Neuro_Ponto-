@@ -69,6 +69,35 @@ function formatPunchTime(iso: string, tz: string): string {
   }
 }
 
+function playSuccessChime(): void {
+  try {
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12); // A5
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Bom dia';
+  if (h < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
 export function TotemKioskClient() {
   const [deviceKey, setDeviceKey] = useState<string | null>(null);
   const [pairingInput, setPairingInput] = useState('');
@@ -81,6 +110,9 @@ export function TotemKioskClient() {
   // Kiosk CPF + PIN punch state (suporta colaboradores user_id = NULL)
   const [cpf, setCpf] = useState('');
   const [pin, setPin] = useState('');
+  const [activeField, setActiveField] = useState<'cpf' | 'pin'>('cpf');
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [showSuccessBanner, setShowSuccessBanner] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => makeUuid());
   const [punchBusy, setPunchBusy] = useState(false);
   const [punchError, setPunchError] = useState<string | null>(null);
@@ -210,12 +242,42 @@ export function TotemKioskClient() {
       setReceipt(json.receipt as KioskReceipt);
       setCpf('');
       setPin('');
+      setActiveField('cpf');
+      setShowSuccessBanner(true);
+      if (soundEnabled) playSuccessChime();
+      window.setTimeout(() => setShowSuccessBanner(false), 2500);
     } catch {
       // Erro de rede -> mantem mesmo idempotencyKey
       setPunchError('Falha de rede. Tente novamente com segurança (idempotência preservada).');
     } finally {
       setPunchBusy(false);
     }
+  }
+
+  function handleKeypadDigit(digit: string) {
+    if (activeField === 'cpf') {
+      const next = (cpf + digit).slice(0, 11);
+      setCpf(next);
+      if (next.length === 11) setActiveField('pin');
+    } else {
+      setPin((prev) => (prev + digit).slice(0, 6));
+    }
+  }
+
+  function handleKeypadBackspace() {
+    if (activeField === 'pin') {
+      if (pin.length > 0) setPin((prev) => prev.slice(0, -1));
+      else setActiveField('cpf');
+    } else {
+      setCpf((prev) => prev.slice(0, -1));
+    }
+  }
+
+  function handleKeypadClear() {
+    setCpf('');
+    setPin('');
+    setActiveField('cpf');
+    setPunchError(null);
   }
 
   async function handleCopyQrPayload() {
@@ -280,6 +342,25 @@ export function TotemKioskClient() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
+      {showSuccessBanner && receipt ? (
+        <div
+          role="status"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/95 p-6 text-center"
+        >
+          <div className="max-w-lg space-y-4 rounded-3xl border border-emerald-400/40 bg-emerald-900/60 p-8 shadow-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">
+              Ponto Registrado · REP-P
+            </p>
+            <h2 className="text-3xl font-bold text-white">
+              {getGreeting()}, {receipt.employee_full_name}!
+            </h2>
+            <p className="font-mono text-xl font-semibold text-emerald-200">
+              NSR #{receipt.nsr} · {formatPunchTime(receipt.punched_at, receipt.branch_timezone)}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900 px-6 py-4">
           <div>
@@ -408,9 +489,16 @@ export function TotemKioskClient() {
                     required
                     maxLength={14}
                     value={cpf}
-                    onChange={(e) => setCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                    onFocus={() => setActiveField('cpf')}
+                    onChange={(e) => {
+                      const next = e.target.value.replace(/\D/g, '').slice(0, 11);
+                      setCpf(next);
+                      if (next.length === 11) setActiveField('pin');
+                    }}
                     placeholder="00000000000"
-                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 font-mono text-lg tracking-wider text-white focus:border-indigo-500 focus:outline-none"
+                    className={`mt-1 w-full rounded-xl border bg-slate-950 px-4 py-3 font-mono text-lg tracking-wider text-white focus:outline-none ${
+                      activeField === 'cpf' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-slate-700'
+                    }`}
                   />
                 </div>
 
@@ -425,11 +513,58 @@ export function TotemKioskClient() {
                     required
                     maxLength={6}
                     value={pin}
+                    onFocus={() => setActiveField('pin')}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="••••••"
-                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 font-mono text-2xl tracking-[0.4em] text-white focus:border-indigo-500 focus:outline-none"
+                    className={`mt-1 w-full rounded-xl border bg-slate-950 px-4 py-3 font-mono text-2xl tracking-[0.4em] text-white focus:outline-none ${
+                      activeField === 'pin' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-slate-700'
+                    }`}
                   />
                 </div>
+
+                {/* Teclado numerico touch para tablet */}
+                <div className="grid grid-cols-3 gap-2 pt-1" role="group" aria-label="Teclado numérico do Totem">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => handleKeypadDigit(d)}
+                      className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-indigo-600"
+                    >
+                      {d}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleKeypadClear}
+                    className="rounded-xl border border-slate-700 bg-slate-800 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                  >
+                    Limpar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleKeypadDigit('0')}
+                    className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-indigo-600"
+                  >
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleKeypadBackspace}
+                    className="rounded-xl border border-slate-700 bg-slate-800 py-3 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                  >
+                    Apagar
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={soundEnabled}
+                    onChange={(e) => setSoundEnabled(e.target.checked)}
+                  />
+                  Emitir sinal sonoro suave ao confirmar batida
+                </label>
 
                 {punchError && (
                   <div className="rounded-xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-sm text-rose-200">

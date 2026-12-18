@@ -33,6 +33,7 @@ export function toApprovedDomainAdjustment(row: {
   target_punch_id: string | null;
   excused_minutes: number | null;
   absence_category: string | null;
+  time_zone?: string | null;
 }): ApprovedAdjustment | null {
   if (row.adjustment_type === 'INCLUDE_PUNCH' && row.requested_punched_at) {
     return {
@@ -41,6 +42,7 @@ export function toApprovedDomainAdjustment(row: {
       shiftDate: row.shift_date,
       requestedPunchedAtUtc: row.requested_punched_at,
       requestedPunchType: row.requested_punch_type as PunchType | null,
+      ...(row.time_zone ? { timeZone: row.time_zone } : {}),
     };
   }
   if (row.adjustment_type === 'DISREGARD_PUNCH' && row.target_punch_id) {

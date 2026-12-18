@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf, formatMinutesAsHours } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface ClosingRow {
   employeeId: string;
@@ -70,7 +71,7 @@ export function FechamentoClient({
     setBusyKey(employeeId);
     setFeedback(null);
     try {
-      const res = await fetch('/api/timesheets/close', {
+      const res = await apiFetch('/api/timesheets/close', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ employeeId, referenceMonth }),
@@ -94,7 +95,7 @@ export function FechamentoClient({
     setBusyKey(companyId);
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/companies', {
+      const res = await apiFetch('/api/admin/companies', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: companyId, timeBankPolicy: policy }),
@@ -115,7 +116,7 @@ export function FechamentoClient({
     setBusyKey('holiday');
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/holidays', {
+      const res = await apiFetch('/api/admin/holidays', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -140,7 +141,7 @@ export function FechamentoClient({
   async function handleDeleteHoliday(id: string) {
     setBusyKey(id);
     try {
-      await fetch('/api/admin/holidays', {
+      await apiFetch('/api/admin/holidays', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id }),

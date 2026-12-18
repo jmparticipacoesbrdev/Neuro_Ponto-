@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isSecureRequest } from '@/lib/cookie-security';
 import type { Database } from './database.types';
 
 // requestHeaders: cabeçalhos repassados ao render (ex.: CSP com nonce); preservados
@@ -16,6 +17,8 @@ export async function updateSession(request: NextRequest, requestHeaders?: Heade
   }
 
   const supabase = createServerClient<Database>(url, anonKey, {
+    // A02-06: cookie de sessão com Secure quando a requisição chega por https.
+    cookieOptions: { secure: isSecureRequest(request.headers, request.nextUrl.protocol) },
     cookies: {
       getAll() {
         return request.cookies.getAll();

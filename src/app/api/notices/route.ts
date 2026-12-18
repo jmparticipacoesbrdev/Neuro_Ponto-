@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -47,9 +48,7 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'NOTICE_ERROR';
-    const status = code === 'FORBIDDEN' ? 403 : code === 'UNAUTHORIZED' ? 401 : 400;
-    return NextResponse.json({ code, message: error.message }, { status });
+    return apiErrorResponse(error, '/api/notices');
   }
 
   return NextResponse.json({ notice: data }, { status: 201 });
@@ -68,7 +67,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ code: 'INVALID_INPUT', message: 'ID do aviso inválido.' }, { status: 400 });
   }
 
-  const scope = await activeWrite();
+  // A03-03: aviso de outra organização responde igual a um inexistente.
+  const scope = await activeWrite(undefined, { table: 'notices', id: parsed.data.noticeId });
   if (scope instanceof NextResponse) return scope;
 
   const { data, error } = await scope.supabase.rpc('archive_notice', {
@@ -76,9 +76,7 @@ export async function PATCH(request: Request) {
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'NOTICE_ARCHIVE_ERROR';
-    const status = code === 'FORBIDDEN' ? 403 : code === 'NOTICE_NOT_FOUND' ? 404 : 400;
-    return NextResponse.json({ code, message: error.message }, { status });
+    return apiErrorResponse(error, '/api/notices');
   }
 
   return NextResponse.json({ notice: data }, { status: 200 });

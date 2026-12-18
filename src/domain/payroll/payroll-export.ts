@@ -158,14 +158,30 @@ function buildLine(sheet: PayrollSheetSource, vacations: readonly PayrollVacatio
   const days = Array.isArray(snapshot.days) ? snapshot.days : [];
   const vacationDays = days.filter((d) => isRecord(d) && d.status === 'VACATION').length;
 
-  const abonoPecuniarioDays = vacations
-    .filter(
-      (v) =>
-        v.employeeId === sheet.employeeId &&
-        v.startDate >= sheet.periodStart &&
-        v.startDate <= sheet.periodEnd,
-    )
-    .reduce((acc, v) => acc + v.abonoPecuniarioDays, 0);
+  // A09-01: o abono pecuniário e sua origem são congelados no espelho fechado. Só espelhos
+  // anteriores ao campo `vacations` caem na base viva (estável após a trava de período fechado).
+  let abonoPecuniarioDays: number;
+  if ('vacations' in snapshot) {
+    if (!Array.isArray(snapshot.vacations)) {
+      throw new PayrollDataError(`Espelho ${id}: férias congeladas inválidas.`);
+    }
+    abonoPecuniarioDays = 0;
+    for (const vacation of snapshot.vacations) {
+      if (!isRecord(vacation)) throw new PayrollDataError(`Espelho ${id}: férias congeladas inválidas.`);
+      const days = readInt(vacation, 'abonoPecuniarioDays', id, true);
+      if (days < 0) throw new PayrollDataError(`Espelho ${id}: férias congeladas inválidas.`);
+      abonoPecuniarioDays += days;
+    }
+  } else {
+    abonoPecuniarioDays = vacations
+      .filter(
+        (v) =>
+          v.employeeId === sheet.employeeId &&
+          v.startDate >= sheet.periodStart &&
+          v.startDate <= sheet.periodEnd,
+      )
+      .reduce((acc, v) => acc + v.abonoPecuniarioDays, 0);
+  }
 
   return {
     timesheetId: id,
@@ -277,10 +293,21 @@ export function computeManagementKpis(
 }
 
 /** Minutos → horas centesimais com vírgula (90 → "1,50"), arredondamento ao centésimo. */
-export function formatCentesimalHours(minutes: number): string {
+/**
+ * A09-02: fonte única do arredondamento de folha. Minutos → centésimos de hora, com a meia
+ * unidade arredondada para longe do zero (simétrico para negativos). Cada rubrica de cada
+ * colaborador é arredondada UMA vez; CSV e XLSX levam este mesmo valor e os totais são a
+ * soma das linhas.
+ */
+export function toCentiHours(minutes: number): number {
   const centi = Math.round((Math.abs(minutes) * 100) / 60);
-  const sign = minutes < 0 && centi > 0 ? '-' : '';
-  return `${sign}${Math.floor(centi / 100)},${String(centi % 100).padStart(2, '0')}`;
+  return minutes < 0 && centi > 0 ? -centi : centi;
+}
+
+export function formatCentesimalHours(minutes: number): string {
+  const centi = toCentiHours(minutes);
+  const abs = Math.abs(centi);
+  return `${centi < 0 ? '-' : ''}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`;
 }
 
 export function formatCpfMask(cpf: string): string {

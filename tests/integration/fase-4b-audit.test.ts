@@ -253,6 +253,8 @@ describe('Fase 4B Integration — Trilha de auditoria append-only, RPCs e health
       p_branch_id: branchId,
       p_format: 'xlsx',
       p_row_count: 3,
+      p_file_sha256: 'b'.repeat(64),
+      p_byte_size: 2048,
     };
     const ok = await hr.client.rpc('log_payroll_export', base);
     expect(ok.error).toBeNull();
@@ -262,7 +264,10 @@ describe('Fase 4B Integration — Trilha de auditoria append-only, RPCs e health
       id: ok.data,
       actor_user_id: hr.userId,
       request_id: hr.requestId,
-      metadata: { format: 'xlsx', row_count: 3, reference_month: '2026-10', branch_id: branchId },
+      metadata: {
+        format: 'xlsx', row_count: 3, reference_month: '2026-10', branch_id: branchId,
+        file_sha256: 'b'.repeat(64), byte_size: 2048,
+      },
     });
 
     const denied = await emp.client.rpc('log_payroll_export', base);
@@ -347,6 +352,8 @@ describe('Fase 4B Integration — Trilha de auditoria append-only, RPCs e health
       p_branch_id: null as unknown as string,
       p_format: 'csv',
       p_row_count: 0,
+      p_file_sha256: 'c'.repeat(64),
+      p_byte_size: 10,
     });
     expect(res.error).toBeNull();
     const { data } = await admin.from('security_audit_events').select('request_id').eq('id', res.data as string).single();

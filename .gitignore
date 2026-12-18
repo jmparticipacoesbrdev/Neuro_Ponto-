@@ -37,8 +37,9 @@ next-env.d.ts
 /playwright-report/
 /playwright/.cache/
 
-# Backups lógicos (scripts/ops/backup-verify.sh)
+# Backups lógicos (scripts/ops/backup-verify.sh) e registro de acessos (access-ledger.mjs)
 /backups/
+/access-ledger*/
 
 # Segredos de operação (smoke, chaves de rotação)
 *.secret

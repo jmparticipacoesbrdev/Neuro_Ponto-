@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import {
   canManageDirectory,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
+import { recordUnavailable } from '@/infrastructure/repositories/active-write';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+
+const punchChannelsSchema = z
+  .array(z.enum(['WEB', 'MOBILE', 'TOTEM']))
+  .min(1)
+  .max(3);
 
 const createBranchSchema = z.object({
   companyId: z.string().uuid(),
@@ -14,6 +21,7 @@ const createBranchSchema = z.object({
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   geofenceRadiusMeters: z.number().int().positive().nullable().optional(),
+  allowedPunchChannels: punchChannelsSchema.optional(),
 });
 
 const patchBranchSchema = z.object({
@@ -24,6 +32,7 @@ const patchBranchSchema = z.object({
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   geofenceRadiusMeters: z.number().int().positive().nullable().optional(),
+  allowedPunchChannels: punchChannelsSchema.optional(),
   active: z.boolean().optional(),
 });
 
@@ -50,12 +59,15 @@ export async function POST(request: Request) {
       latitude: parsed.data.latitude ?? null,
       longitude: parsed.data.longitude ?? null,
       geofence_radius_meters: parsed.data.geofenceRadiusMeters ?? null,
+      ...(parsed.data.allowedPunchChannels !== undefined
+        ? { allowed_punch_channels: Array.from(new Set(parsed.data.allowedPunchChannels)) }
+        : {}),
     })
     .select('*')
     .single();
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/admin/branches');
   }
 
   return NextResponse.json({ branch: data }, { status: 201 });
@@ -84,16 +96,22 @@ export async function PATCH(request: Request) {
       ...(parsed.data.geofenceRadiusMeters !== undefined
         ? { geofence_radius_meters: parsed.data.geofenceRadiusMeters }
         : {}),
+      ...(parsed.data.allowedPunchChannels !== undefined
+        ? { allowed_punch_channels: Array.from(new Set(parsed.data.allowedPunchChannels)) }
+        : {}),
       ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
     })
     .eq('id', parsed.data.id)
     .eq('organization_id', session.activeOrg.organizationId)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/admin/branches');
   }
+
+  // A03-03: nenhuma linha (outra organização ou ID inexistente) → mesmo 404, nunca 500.
+  if (!data) return recordUnavailable();
 
   return NextResponse.json({ branch: data });
 }

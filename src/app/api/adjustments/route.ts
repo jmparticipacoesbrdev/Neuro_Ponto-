@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -17,10 +18,6 @@ const requestAdjustmentSchema = z.object({
     .nullable()
     .optional(),
 });
-
-function codeFromError(message: string): string {
-  return message.split(':')[0]?.trim() ?? 'ADJUSTMENT_ERROR';
-}
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -61,26 +58,9 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const code = codeFromError(error.message);
-    if (code === 'UNAUTHORIZED') {
-      return NextResponse.json({ code, message: 'Sessao invalida.' }, { status: 401 });
-    }
-    if (code === 'FORBIDDEN' || code === 'EMPLOYEE_INACTIVE') {
-      return NextResponse.json({ code, message: error.message }, { status: 403 });
-    }
-    if (code === 'AMBIGUOUS_EMPLOYMENT' || error.code === '23505') {
-      return NextResponse.json(
-        {
-          code: error.code === '23505' ? 'DUPLICATE_DISREGARD' : code,
-          message:
-            error.code === '23505'
-              ? 'Ja existe uma solicitacao ativa de desconsideracao para esta batida.'
-              : error.message,
-        },
-        { status: 409 },
-      );
-    }
-    return NextResponse.json({ code, message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/adjustments', {
+      DUPLICATE: { message: 'Já existe uma solicitação ativa de desconsideração para esta batida.' },
+    });
   }
 
   return NextResponse.json({ adjustment: data }, { status: 201 });

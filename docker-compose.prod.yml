@@ -4,7 +4,7 @@
 #     --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<projeto>.supabase.co \
 #     --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon>
 # .env.production: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, CLOSURE_HMAC_KEY,
-# BIOMETRIC_ENCRYPTION_KEY, TRUSTED_PROXY_COUNT, LOG_LEVEL e, se houver emissão fiscal, as
+# BIOMETRIC_ENCRYPTION_KEY, APP_ORIGINS (https://ponto.suaempresa.com.br), TRUSTED_PROXY_COUNT, LOG_LEVEL e, se houver emissão fiscal, as
 # variáveis REP_*/PTRP_*/ICP_* apontando para /run/neuro-ponto/fiscal.
 # NUNCA inclua SUPABASE_SERVICE_ROLE_KEY: o servidor recusa subir com ela (regra da Fase 4B).
 services:

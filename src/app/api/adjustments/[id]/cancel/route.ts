@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -20,14 +21,10 @@ export async function POST(
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'CANCEL_ERROR';
-    if (code === 'FORBIDDEN') {
-      return NextResponse.json({ code, message: 'Apenas o solicitante pode cancelar.' }, { status: 403 });
-    }
-    if (code === 'ALREADY_REVIEWED') {
-      return NextResponse.json({ code, message: 'Solicitacao ja finalizada.' }, { status: 409 });
-    }
-    return NextResponse.json({ code, message: error.message }, { status: 400 });
+    return apiErrorResponse(error, '/api/adjustments/[id]/cancel', {
+      FORBIDDEN: { message: 'Apenas o solicitante pode cancelar.' },
+      ALREADY_REVIEWED: { message: 'Solicitação já finalizada.' },
+    });
   }
 
   return NextResponse.json({ adjustment: data });

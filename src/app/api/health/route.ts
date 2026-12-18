@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { getEnvEvaluation } from '@/infrastructure/config/env';
 import { requestLogger } from '@/infrastructure/observability/request-context';
+import { clientIpKey } from '@/infrastructure/security/client-ip';
 import { FixedWindowRateLimiter } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -18,9 +19,9 @@ const limiter = new FixedWindowRateLimiter({
   maxKeys: 10_000,
 });
 
+// A04-04: IP conforme TRUSTED_PROXY_COUNT (o primeiro item do X-Forwarded-For é do cliente).
 function clientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return (forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown').slice(0, 64);
+  return clientIpKey(request.headers);
 }
 
 /** Ping ao Postgres via PostgREST com a chave anon, sem sessão e sem service_role. */

@@ -18,6 +18,10 @@ export interface CalculateMonthInput {
   vacationDates?: string[]; // YYYY-MM-DD[]
   punches: PunchEvent[];
   adjustments?: ApprovedAdjustment[];
+  /** D5: data de admissão (YYYY-MM-DD); dias anteriores ficam fora do contrato. */
+  employmentStart?: string;
+  /** D5: data de desligamento (YYYY-MM-DD); dias posteriores ficam fora do contrato. */
+  employmentEnd?: string | null;
 }
 
 export interface MonthlyTotals {
@@ -63,6 +67,8 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
     vacationDates = [],
     punches,
     adjustments = [],
+    employmentStart,
+    employmentEnd,
   } = input;
 
   const startDay = parseIsoDateToUtcDayNumber(periodStart);
@@ -103,6 +109,9 @@ export function calculateMonth(input: CalculateMonthInput): MonthlyCalculationRe
       adjustments,
       isHoliday: holidaySet.has(shiftDate),
       isVacation: vacationSet.has(shiftDate),
+      isOutsideEmployment:
+        (employmentStart !== undefined && shiftDate < employmentStart) ||
+        (employmentEnd != null && shiftDate > employmentEnd),
     });
 
     days.push(dayResult);

@@ -74,4 +74,46 @@ describe('redact — mascaramento de dados sensíveis em logs', () => {
     expect(out.length).toBeLessThanOrEqual(2020);
     expect(out.endsWith('…[truncated]')).toBe(true);
   });
+
+  describe('A07-02 — campos biométricos e segredos do totem', () => {
+    const MARK = 'MARCADOR_A07';
+    const vector = Array.from({ length: 128 }, (_, i) => i / 1000 + 0.123456);
+
+    it('mascara embedding e campos cifrados do modelo por nome', () => {
+      const row = {
+        embedding: vector,
+        embedding_ciphertext: `${MARK}-cipher`,
+        embedding_iv: `${MARK}-iv`,
+        embedding_auth_tag: `${MARK}-tag`,
+        embeddingCiphertext: `${MARK}-camel`,
+        totp_secret: `${MARK}-totp`,
+        totp_secret_encrypted: `${MARK}-totp-enc`,
+        employee_id: 'e-1',
+      };
+      const out = redact({ row });
+      expect(JSON.stringify(out)).not.toContain(MARK);
+      expect(JSON.stringify(out)).not.toContain('0.123456');
+      expect(out).toEqual({
+        row: {
+          embedding: REDACTED,
+          embedding_ciphertext: REDACTED,
+          embedding_iv: REDACTED,
+          embedding_auth_tag: REDACTED,
+          embeddingCiphertext: REDACTED,
+          totp_secret: REDACTED,
+          totp_secret_encrypted: REDACTED,
+          employee_id: 'e-1',
+        },
+      });
+    });
+
+    it('mascara vetor numérico longo mesmo sob um nome qualquer', () => {
+      expect(redact({ features: vector })).toEqual({ features: REDACTED });
+      expect(redact({ nested: [vector] })).toEqual({ nested: [REDACTED] });
+      expect(redact({ raw: Float32Array.from(vector) })).toEqual({ raw: REDACTED });
+      expect(redact({ bytes: Buffer.from('MARCADOR_A07') })).toEqual({ bytes: REDACTED });
+      // listas curtas de números (contagens, coordenadas) continuam visíveis
+      expect(redact({ coords: [-23.5, -46.6] })).toEqual({ coords: [-23.5, -46.6] });
+    });
+  });
 });

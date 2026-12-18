@@ -7,6 +7,10 @@
 # 4. Compara contagem + checksum de conteúdo de todas as tabelas (public, auth,
 #    supabase_migrations e np_*) entre o snapshot de origem e a restauração.
 # 5. Remove o banco temporário (trap), salvo --keep-restore.
+# 6. Grava <dump>.meta.json com o instante do snapshot (usado por restore-reconcile).
+#
+# A10-02: os dados de np_restore.release (liberação da instância) nunca entram no dump: o
+# banco restaurado nasce em quarentena até a reconciliação de acessos.
 #
 # Modos de conexão:
 #   local (padrão sem DB_URL): docker exec no container supabase_db_neuro-ponto
@@ -14,7 +18,8 @@
 #   remoto (DB_URL definido):  binários pg_dump/pg_restore/psql do host, conexão
 #                              DIRETA (não usar pooler em modo transação).
 #
-# Variáveis: DB_URL, BACKUP_DIR (padrão ./backups), PG_CONTAINER.
+# Variáveis: DB_URL, BACKUP_DIR (padrão ./backups), PG_CONTAINER, PG_SOURCE_DB (só modo local;
+#            padrão postgres).
 # Saída: um JSON de relatório no stdout (sem dados); logs no stderr. Exit 1 em divergência.
 set -Eeuo pipefail
 umask 077
@@ -23,7 +28,7 @@ KEEP_RESTORE=0
 for arg in "$@"; do
   case "$arg" in
     --keep-restore) KEEP_RESTORE=1 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "backup-verify: argumento desconhecido: $arg" >&2; exit 2 ;;
   esac
 done
@@ -38,6 +43,7 @@ RESTORE_DB="np_restore_${STAMP,,}"
 DUMP_FILE="${BACKUP_DIR%/}/neuro-ponto-${STAMP}.dump"
 SUM_FILE="${DUMP_FILE}.sha256"
 SOURCE_DB="postgres"
+META_FILE="${DUMP_FILE}.meta.json"
 
 if [[ -n "${DB_URL:-}" ]]; then
   MODE=remote
@@ -58,6 +64,8 @@ else
   published="$(docker port "$CONTAINER" 5432/tcp 2>/dev/null | head -n1 || true)"
   port="${published##*:}"
   [[ "$port" =~ ^544(2[0-9])$ ]] || die "container $CONTAINER não publica 5432 na faixa 54420–54429 (achado: '${published:-nenhum}')."
+  SOURCE_DB="${PG_SOURCE_DB:-postgres}"
+  [[ "$SOURCE_DB" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || die "PG_SOURCE_DB inválido."
   pgtool() { local tool="$1" db="$2"; shift 2; docker exec "$CONTAINER" "$tool" -U postgres -d "$db" "$@"; }
   pgtool_in() { local tool="$1" db="$2"; shift 2; docker exec -i "$CONTAINER" "$tool" -U postgres -d "$db" "$@"; }
 fi
@@ -95,13 +103,18 @@ trap cleanup EXIT
 # --- 1. Snapshot exportado (dump e checksums enxergam exatamente o mesmo estado) ---
 coproc SNAP { pgtool_in psql "$SOURCE_DB" -X -v ON_ERROR_STOP=1 -Atq; }
 SNAP_IN="${SNAP[1]}"
-printf '%s\n' "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" "SELECT pg_export_snapshot();" >&"$SNAP_IN"
-read -r -t 30 -u "${SNAP[0]}" SNAPSHOT_ID || die "não foi possível exportar o snapshot."
+printf '%s\n' "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" \
+  "SELECT pg_export_snapshot() || '|' || to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"');" >&"$SNAP_IN"
+read -r -t 30 -u "${SNAP[0]}" SNAP_LINE || die "não foi possível exportar o snapshot."
+SNAPSHOT_ID="${SNAP_LINE%%|*}"
+SNAPSHOT_AT="${SNAP_LINE#*|}"
 [[ "$SNAPSHOT_ID" =~ ^[0-9A-F-]+$ ]] || die "snapshot inválido."
+[[ "$SNAPSHOT_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$ ]] || die "instante do snapshot inválido."
 log "snapshot $SNAPSHOT_ID exportado."
 
 # Tabelas cobertas: public, auth, supabase_migrations e np_* (todas as tabelas da aplicação).
-SCHEMA_FILTER="n.nspname IN ('public','auth','supabase_migrations') OR n.nspname LIKE 'np\\_%'"
+SCHEMA_FILTER="(n.nspname IN ('public','auth','supabase_migrations') OR n.nspname LIKE 'np\\_%')
+  AND NOT (n.nspname = 'np_restore' AND c.relname = 'release')"
 CHECKSUM_SQL_GEN="SELECT string_agg(format(
   'SELECT %L, count(*), coalesce(sum((''x'' || left(md5(t::text), 16))::bit(64)::bigint::numeric), 0) FROM %I.%I t',
   n.nspname || '.' || c.relname, n.nspname, c.relname), ' UNION ALL ' ORDER BY n.nspname, c.relname)
@@ -124,7 +137,7 @@ checksums() { # $1 = banco, $2 = snapshot opcional
 # --- 2. Dump no snapshot ---
 log "gerando dump ($MODE) em $DUMP_FILE"
 pgtool pg_dump "$SOURCE_DB" -Fc --snapshot="$SNAPSHOT_ID" \
-  -n public -n auth -n supabase_migrations -n 'np_*' > "$DUMP_FILE"
+  -n public -n auth -n supabase_migrations -n 'np_*' --exclude-table-data='np_restore.release' > "$DUMP_FILE"
 [[ -s "$DUMP_FILE" ]] || die "dump vazio."
 SOURCE_SUMS="$(checksums "$SOURCE_DB" "$SNAPSHOT_ID")"
 # Snapshot não é mais necessário.
@@ -135,6 +148,8 @@ close_snapshot
 ( cd "$(dirname "$DUMP_FILE")" && sha256sum -c "$(basename "$SUM_FILE")" >/dev/null ) || die "SHA-256 não confere."
 SHA256="$(cut -d' ' -f1 "$SUM_FILE")"
 BYTES="$(wc -c < "$DUMP_FILE" | tr -d ' ')"
+printf '{"snapshot_at":"%s","sha256":"%s","bytes":%s,"source_db":"%s"}\n' \
+  "$SNAPSHOT_AT" "$SHA256" "$BYTES" "$SOURCE_DB" > "$META_FILE"
 
 # --- 4. Restauração em banco temporário ---
 log "restaurando em $RESTORE_DB"
@@ -159,5 +174,5 @@ log "ok: $TABLES tabelas, $ROWS linhas idênticas."
 
 KEPT="null"
 [[ "$KEEP_RESTORE" == 1 ]] && KEPT="\"$RESTORE_DB\""
-printf '{"ok":true,"mode":"%s","dump":"%s","sha256":"%s","bytes":%s,"tables":%s,"rows":%s,"restore_db_kept":%s}\n' \
-  "$MODE" "$DUMP_FILE" "$SHA256" "$BYTES" "$TABLES" "$ROWS" "$KEPT"
+printf '{"ok":true,"mode":"%s","dump":"%s","sha256":"%s","bytes":%s,"tables":%s,"rows":%s,"snapshot_at":"%s","restore_db_kept":%s}\n' \
+  "$MODE" "$DUMP_FILE" "$SHA256" "$BYTES" "$TABLES" "$ROWS" "$SNAPSHOT_AT" "$KEPT"

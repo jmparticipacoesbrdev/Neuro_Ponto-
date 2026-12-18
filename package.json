@@ -13,7 +13,7 @@
     "test:integration": "TZ=UTC vitest run --config vitest.integration.config.ts",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:reset": "supabase db reset",
+    "db:reset": "supabase db reset && DB_URL=postgresql://postgres:postgres@127.0.0.1:54422/postgres node scripts/ops/restore-reconcile.mjs --initial-release",
     "db:seed": "tsx supabase/seed.ts",
     "db:types": "supabase gen types typescript --local > src/infrastructure/supabase/database.types.ts",
     "test:e2e": "node scripts/e2e-prepare.mjs && playwright test",

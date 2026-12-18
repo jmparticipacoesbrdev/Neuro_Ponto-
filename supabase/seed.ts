@@ -223,8 +223,9 @@ async function main() {
     schedule_type: 'flexible',
     daily_expected_minutes: 480,
     break_minutes: 60,
-    entry_time: null,
-    exit_time: null,
+    // A08-02: horário de referência exigido pelo registro 04 do AEJ (não altera o cálculo).
+    entry_time: '09:00:00',
+    exit_time: '18:00:00',
     config: {
       workDays: [1, 2, 3, 4, 5],
       minIntrajornadaMinutes: 60,

@@ -21,6 +21,7 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     adjustments = [],
     isHoliday = false,
     isVacation = false,
+    isOutsideEmployment = false,
   } = input;
   const resolved = resolveDaySchedule(shiftDate, schedule, isHoliday || isVacation);
 
@@ -43,6 +44,7 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
         punchedAtUtc: adj.requestedPunchedAtUtc,
         punchType: adj.requestedPunchType,
         geofenceStatus: 'NOT_REQUIRED',
+        ...(adj.timeZone ? { timeZone: adj.timeZone } : {}),
       });
     } else if (adj.adjustmentType === 'EXCUSED_ABSENCE') {
       if (adj.excusedMinutes === null) {
@@ -93,6 +95,36 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
     } else if (p.event.geofenceStatus === 'NO_LOCATION') {
       addFlag('GEOFENCE_NO_LOCATION');
     }
+  }
+
+  // D5: dia fora do contrato (antes da admissão ou depois do desligamento). Nada é esperado
+  // nem contado; batidas nesse dia são uma inconsistência que bloqueia o fechamento.
+  if (isOutsideEmployment) {
+    if (pairing.shiftPunches.length > 0) {
+      addFlag('PUNCH_OUTSIDE_EMPLOYMENT');
+    }
+    return {
+      shiftDate,
+      status: 'NOT_EMPLOYED',
+      pairs: pairing.pairs,
+      unpairedPunchIds: pairing.unpairedPunchIds,
+      disregardedPunchIds,
+      includedAdjustmentIds,
+      excusedMinutes: 0,
+      workedClockMinutes: 0,
+      nightClockMinutes: 0,
+      nightExtensionMinutes: 0,
+      nightReductionMinutes: 0,
+      totalComputedMinutes: 0,
+      expectedMinutes: 0,
+      overtimeMinutes: 0,
+      deficitMinutes: 0,
+      breakTakenMinutes: 0,
+      maxBreakMinutes: 0,
+      intrajornadaDeficitMinutes: 0,
+      toleranceApplied: false,
+      flags,
+    };
   }
 
   // Caso dia de ferias (VACATION): nao gera falta nem hora extra comum; se houver batida, emite flag critica PUNCH_DURING_VACATION
@@ -194,12 +226,18 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
 
   const workedClockMinutes = pairing.pairs.reduce((acc, p) => acc + p.durationMinutes, 0);
 
+  const punchEpochMinute = new Map(pairing.shiftPunches.map((p) => [p.event.id, p.epochMinute]));
   let breakTakenMinutes = 0;
   let maxBreakMinutes = 0;
   for (let i = 0; i < pairing.pairs.length - 1; i++) {
     const current = pairing.pairs[i]!;
     const next = pairing.pairs[i + 1]!;
-    const gap = Math.max(0, next.entryMinute - current.exitMinute);
+    // A05-01: intervalo real (UTC), mesmo que as batidas tenham sido gravadas em fusos diferentes.
+    const gap = Math.max(
+      0,
+      (punchEpochMinute.get(next.entryPunchId) ?? next.entryMinute) -
+        (punchEpochMinute.get(current.exitPunchId) ?? current.exitMinute),
+    );
     breakTakenMinutes += gap;
     if (gap > maxBreakMinutes) {
       maxBreakMinutes = gap;

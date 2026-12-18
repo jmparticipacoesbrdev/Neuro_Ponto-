@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
+import { verifierDb } from './support/env';
 import { USERS } from './support/users';
 
 // Depende do 06-timesheet: o espelho do mês anterior do João já está fechado/assinado.
@@ -36,10 +38,23 @@ test('RH abre Relatórios pelo menu, vê indicadores e baixa CSV e XLSX', async 
   await page.getByRole('link', { name: 'Baixar CSV' }).click();
   const csvFile = await csvDownload;
   expect(csvFile.suggestedFilename()).toMatch(new RegExp(`^folha_\\d{14}_${month}\\.csv$`));
-  const csv = readFileSync(await csvFile.path()).toString('utf8');
+  const csvBytes = readFileSync(await csvFile.path());
+  const csv = csvBytes.toString('utf8');
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   expect(csv.slice(1).split('\r\n')[0]).toMatch(/^Competencia;CNPJ;Filial;Matricula;Colaborador;CPF;Status;HE50;HE100;/);
   expect(csv).toContain('111.444.777-35');
+
+  // A09-03: o hash anunciado e o registrado na auditoria são os dos bytes baixados.
+  const csvSha = createHash('sha256').update(csvBytes).digest('hex');
+  const csvResponse = await ctx.request.get(new URL(csvFile.url()).pathname + new URL(csvFile.url()).search);
+  expect(csvResponse.headers()['x-payroll-sha256']).toBe(csvSha);
+  const { data: audited } = await verifierDb()
+    .from('security_audit_events')
+    .select('metadata')
+    .eq('event_type', 'PAYROLL_EXPORTED')
+    .order('occurred_at', { ascending: false })
+    .limit(2);
+  expect(audited?.map((e) => (e.metadata as { file_sha256?: string }).file_sha256)).toEqual([csvSha, csvSha]);
 
   const xlsxDownload = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Baixar XLSX' }).click();

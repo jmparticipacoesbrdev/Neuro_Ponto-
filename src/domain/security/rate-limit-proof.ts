@@ -17,6 +17,41 @@ export const RATE_LIMIT_BUCKETS = [
 
 export type RateLimitBucket = (typeof RATE_LIMIT_BUCKETS)[number];
 
+/**
+ * Espelho dos limites da RPC consume_rate_limit (a fonte é a migration; o teste de
+ * integração confere que coincidem). Usado pelo limitador local durante falhas do banco.
+ * onPermanentFailure (A04-04): 'deny' recusa (503) quando o limitador está mal configurado;
+ * 'local' segue com o limitador por instância para não interromper a marcação.
+ */
+export const RATE_LIMIT_RULES: Record<
+  RateLimitBucket,
+  { limit: number; windowSeconds: number; onPermanentFailure: 'deny' | 'local' }
+> = {
+  'kiosk_punch:ip': { limit: 120, windowSeconds: 60, onPermanentFailure: 'local' },
+  'kiosk_punch:device': { limit: 60, windowSeconds: 60, onPermanentFailure: 'local' },
+  'kiosk_punch:cpf': { limit: 10, windowSeconds: 900, onPermanentFailure: 'local' },
+  'invitation_claim:ip': { limit: 10, windowSeconds: 900, onPermanentFailure: 'deny' },
+  'invitation_claim:user': { limit: 5, windowSeconds: 900, onPermanentFailure: 'deny' },
+};
+
+const TRANSIENT_SQLSTATE = /^(08|53|57|58)|^(40001|40P01)$/;
+const TRANSIENT_POSTGREST = new Set(['PGRST000', 'PGRST001', 'PGRST002', 'PGRST003']);
+
+/**
+ * Falha transitória (rede, prazo, banco/PostgREST fora do ar, conflito de concorrência)
+ * versus permanente (prova recusada, permissão, função ou bucket inexistente, contrato).
+ */
+export function classifyRateLimitFailure(failure: { status?: number; code?: string } | null): 'transient' | 'permanent' {
+  if (!failure) return 'transient';
+  const code = failure.code ?? '';
+  if (TRANSIENT_POSTGREST.has(code) || TRANSIENT_SQLSTATE.test(code)) return 'transient';
+  // Permissão (42), dado inválido (22), exceção da função (P0) e cache de schema (PGRST2xx).
+  if (/^(42|22|P0)|^PGRST2/.test(code)) return 'permanent';
+  const status = failure.status ?? 0;
+  if (status === 0 || status >= 500) return 'transient';
+  return 'permanent';
+}
+
 const HEX64 = /^[a-f0-9]{64}$/;
 
 function keyBytes(hmacKeyHex: string): Buffer {

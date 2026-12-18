@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -30,17 +31,9 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'INVITE_ERROR';
-    if (code === 'FORBIDDEN') {
-      return NextResponse.json({ code, message: 'Sem permissao para gerar convite.' }, { status: 403 });
-    }
-    if (code === 'EMPLOYEE_ALREADY_LINKED') {
-      return NextResponse.json(
-        { code, message: 'Este colaborador ja possui conta vinculada.' },
-        { status: 409 },
-      );
-    }
-    return NextResponse.json({ code, message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/invitations', {
+      FORBIDDEN: { message: 'Sem permissão para gerar convite.' },
+    });
   }
 
   return NextResponse.json({ invitation: data }, { status: 201 });

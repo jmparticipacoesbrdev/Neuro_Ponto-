@@ -48,3 +48,17 @@ it('scopes resource lookups to the current organization before cancellation', as
   expect((await cancel(request(), context)).ok).toBe(true);
   expect(rpc).toHaveBeenCalledWith('cancel_punch_adjustment', { p_adjustment_id: id });
 });
+
+it('A02-04: escolha pendente ou troca em outra aba recusam a gravação com 409', async () => {
+  for (const [orgSelection, code] of [
+    ['FIRST_ACCESS', 'ORG_SELECTION_REQUIRED'],
+    ['PREFERENCE_REVOKED', 'ORG_SELECTION_REQUIRED'],
+    ['ORG_CHANGED', 'ORG_CHANGED'],
+  ] as const) {
+    session.mockResolvedValueOnce({ activeOrg: null, orgSelection });
+    const res = await punch(request());
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe(code);
+  }
+  expect(rpc).not.toHaveBeenCalled();
+});

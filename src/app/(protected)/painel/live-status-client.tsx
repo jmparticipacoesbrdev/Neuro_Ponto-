@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '@/lib/api-fetch';
 
 type LivePresenceState =
   | 'WORKING'
@@ -89,6 +90,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
   const [data, setData] = useState<LiveStatusInitialData>(initialData);
   const [branchFilter, setBranchFilter] = useState<string>('ALL');
   const [stateFilter, setStateFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [refreshing, setRefreshing] = useState(false);
 
   // Uma requisicao por vez: a anterior e abortada para nunca sobrescrever dados novos com antigos.
@@ -100,7 +102,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
     inflightRef.current = controller;
     setRefreshing(true);
     try {
-      const res = await fetch('/api/panel/live-status', {
+      const res = await apiFetch('/api/panel/live-status', {
         cache: 'no-store',
         signal: controller.signal,
       });
@@ -138,10 +140,21 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
 
   const filtered = data.employees.filter((emp) => {
     if (branchFilter !== 'ALL' && emp.branchId !== branchFilter) return false;
-    if (stateFilter === 'LATE') return emp.isLate;
-    if (stateFilter !== 'ALL' && emp.state !== stateFilter) return false;
+    if (stateFilter === 'LATE') {
+      if (!emp.isLate) return false;
+    } else if (stateFilter === 'OUT') {
+      if (emp.state === 'WORKING' || emp.state === 'ON_BREAK') return false;
+    } else if (stateFilter !== 'ALL' && emp.state !== stateFilter) {
+      return false;
+    }
+    if (searchQuery.trim().length > 0) {
+      const q = searchQuery.trim().toLowerCase();
+      if (!emp.fullName.toLowerCase().includes(q)) return false;
+    }
     return true;
   });
+
+  const outCount = Math.max(0, data.summary.total - data.summary.working - data.summary.onBreak);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -152,11 +165,46 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
             <h2 className="text-base font-semibold text-slate-900">
               Equipe em Tempo Real (Hoje)
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Atualizado às {formatTime(data.generatedAtUtc, 'America/Sao_Paulo')} · auto-refresh
               15s
             </p>
           </div>
+        </div>
+
+        {/* Abas rapidas estilo Jibble (Dentro / Em Pausa / Fora / Todos) + Busca */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtro rápido de presença">
+            {(
+              [
+                ['ALL', `Todos (${data.summary.total})`],
+                ['WORKING', `Dentro (${data.summary.working})`],
+                ['ON_BREAK', `Em Pausa (${data.summary.onBreak})`],
+                ['OUT', `Fora (${outCount})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStateFilter(key)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  stateFilter === key
+                    ? 'bg-indigo-700 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            aria-label="Buscar colaborador em tempo real"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar nome..."
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

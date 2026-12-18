@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -39,30 +40,14 @@ export async function POST(
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'REVIEW_ERROR';
-    if (code === 'SELF_APPROVAL_FORBIDDEN') {
-      return NextResponse.json(
-        {
-          code,
-          message:
-            'Auto-aprovacao bloqueada por segregacao de funcoes. Outro gestor/RH ou o owner deve revisar.',
-        },
-        { status: 403 },
-      );
-    }
-    if (code === 'FORBIDDEN') {
-      return NextResponse.json({ code, message: 'Sem permissao para revisar ajustes.' }, { status: 403 });
-    }
-    if (code === 'ALREADY_REVIEWED') {
-      return NextResponse.json({ code, message: 'Este ajuste ja foi finalizado.' }, { status: 409 });
-    }
-    if (code === 'REVIEW_NOTE_REQUIRED') {
-      return NextResponse.json(
-        { code, message: 'Informe um motivo de rejeicao com pelo menos 5 caracteres.' },
-        { status: 422 },
-      );
-    }
-    return NextResponse.json({ code, message: error.message }, { status: 400 });
+    return apiErrorResponse(error, '/api/adjustments/[id]/review', {
+      SELF_APPROVAL_FORBIDDEN: {
+        message: 'Autoaprovação bloqueada por segregação de funções. Outro gestor/RH ou o owner deve revisar.',
+      },
+      FORBIDDEN: { message: 'Sem permissão para revisar ajustes.' },
+      ALREADY_REVIEWED: { message: 'Este ajuste já foi finalizado.' },
+      REVIEW_NOTE_REQUIRED: { message: 'Informe um motivo de rejeição com pelo menos 5 caracteres.' },
+    });
   }
 
   return NextResponse.json({ review: data });

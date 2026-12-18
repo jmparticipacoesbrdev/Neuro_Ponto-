@@ -39,6 +39,12 @@ export interface PunchEvent {
   punchedAtUtc: string;
   punchType: PunchType | null;
   geofenceStatus: GeofenceStatus;
+  /**
+   * Fuso IANA capturado no registro da batida (rep_fiscal_records.zone). Quando
+   * presente, prevalece sobre o fuso informado ao cálculo: a hora local histórica não
+   * muda se a filial trocar de fuso depois (auditoria A05-01).
+   */
+  timeZone?: string;
 }
 
 export type AbsenceCategory =
@@ -54,6 +60,8 @@ export type ApprovedAdjustment =
       shiftDate: string;
       requestedPunchedAtUtc: string;
       requestedPunchType: PunchType | null;
+      /** A08-02: fuso congelado na aprovação; ausente em inclusões anteriores. */
+      timeZone?: string;
     }
   | {
       id: string;
@@ -77,6 +85,8 @@ export interface CalculateDayInput {
   adjustments?: ApprovedAdjustment[];
   isHoliday?: boolean;
   isVacation?: boolean;
+  /** D5: dia antes da admissão ou depois do desligamento. */
+  isOutsideEmployment?: boolean;
 }
 
 export interface PunchPair {
@@ -96,6 +106,7 @@ export type CalculationFlag =
   | 'GEOFENCE_NO_LOCATION'
   | 'HAS_ADJUSTMENTS'
   | 'PUNCH_DURING_VACATION'
+  | 'PUNCH_OUTSIDE_EMPLOYMENT'
   | 'INTERJORNADA_VIOLATION';
 
 export type DailyStatus =
@@ -104,7 +115,8 @@ export type DailyStatus =
   | 'ABSENT'
   | 'DAY_OFF'
   | 'EXCUSED'
-  | 'VACATION';
+  | 'VACATION'
+  | 'NOT_EMPLOYED';
 
 export interface DailyCalculationResult {
   shiftDate: string;

@@ -5,6 +5,7 @@ import {
   PAYROLL_STATUS_LABEL,
   formatCnpjMask,
   formatCpfMask,
+  toCentiHours,
   type ManagementKpis,
   type PayrollLine,
 } from './payroll-export';
@@ -24,7 +25,8 @@ export interface PayrollXlsxMeta {
 
 type Cell =
   | { kind: 'text'; value: string; bold?: boolean }
-  | { kind: 'hours'; minutes: number }
+  /** Horas em centésimos inteiros (A09-02): o arquivo guarda exatamente o valor arredondado. */
+  | { kind: 'hours'; centi: number }
   | { kind: 'int'; value: number }
   | { kind: 'percent'; value: number | null };
 
@@ -54,8 +56,8 @@ function columnLetter(index: number): string {
   return out;
 }
 
-function hoursNumber(minutes: number): string {
-  return String(Math.round((minutes / 60) * 1e6) / 1e6);
+function hoursNumber(centi: number): string {
+  return String(centi / 100);
 }
 
 function cellXml(cell: Cell, ref: string): string {
@@ -63,7 +65,7 @@ function cellXml(cell: Cell, ref: string): string {
     case 'text':
       return `<c r="${ref}" t="inlineStr"${cell.bold ? ` s="${STYLE_BOLD}"` : ''}><is><t xml:space="preserve">${xmlEscape(cell.value)}</t></is></c>`;
     case 'hours':
-      return `<c r="${ref}" s="${STYLE_HOURS}"><v>${hoursNumber(cell.minutes)}</v></c>`;
+      return `<c r="${ref}" s="${STYLE_HOURS}"><v>${hoursNumber(cell.centi)}</v></c>`;
     case 'int':
       return `<c r="${ref}"><v>${cell.value}</v></c>`;
     case 'percent':
@@ -114,7 +116,7 @@ function payrollRows(lines: readonly PayrollLine[], meta: PayrollXlsxMeta): Cell
       ...PAYROLL_COLUMNS.map((c): Cell =>
         c.unit === 'days'
           ? { kind: 'int', value: line.verbas[c.code] }
-          : { kind: 'hours', minutes: line.verbas[c.code] },
+          : { kind: 'hours', centi: toCentiHours(line.verbas[c.code]) },
       ),
     ]),
   ];
@@ -136,21 +138,29 @@ function summaryRows(
     [text('Espelhos fechados exportados'), { kind: 'int', value: kpis.closedTimesheetsCount }],
     [text('Espelhos não fechados (fora do arquivo)'), { kind: 'int', value: kpis.openTimesheetsCount }],
     [text('Absenteísmo'), { kind: 'percent', value: kpis.absenteeismPercent }],
-    [text('Horas extras geradas 50% (h)'), { kind: 'hours', minutes: kpis.overtime50Minutes }],
-    [text('Horas extras geradas 100% (h)'), { kind: 'hours', minutes: kpis.overtime100Minutes }],
-    [text('Horas extras geradas total (h)'), { kind: 'hours', minutes: kpis.overtimeTotalMinutes }],
+    [text('Horas extras geradas 50% (h, indicador gerencial)'), { kind: 'hours', centi: toCentiHours(kpis.overtime50Minutes) }],
+    [text('Horas extras geradas 100% (h, indicador gerencial)'), { kind: 'hours', centi: toCentiHours(kpis.overtime100Minutes) }],
+    [text('Horas extras geradas total (h, indicador gerencial)'), { kind: 'hours', centi: toCentiHours(kpis.overtimeTotalMinutes) }],
     [text('Colaboradores com déficit de intrajornada'), { kind: 'int', value: kpis.intrajornadaAlerts }],
     [text('Colaboradores com déficit de interjornada'), { kind: 'int', value: kpis.interjornadaAlerts }],
     [text('Dias com marcações incompletas'), { kind: 'int', value: kpis.incompleteDays }],
     [],
-    [text('Verba', true), text('Descrição', true), text('Total', true)],
+    [text('Verba', true), text('Descrição', true), text('Total (h)', true), text('Total (min)', true)],
   ];
+  // A09-02: o total em horas é a SOMA dos valores já arredondados de cada linha (igual à soma
+  // do CSV e da aba Folha). O total em minutos é o exato, para conciliação com a apuração.
   for (const column of PAYROLL_COLUMNS) {
-    const total = lines.reduce((acc, l) => acc + l.verbas[column.code], 0);
+    const minutes = lines.reduce((acc, l) => acc + l.verbas[column.code], 0);
+    if (column.unit === 'days') {
+      rows.push([text(column.code), text(column.label), { kind: 'int', value: minutes }]);
+      continue;
+    }
+    const centi = lines.reduce((acc, l) => acc + toCentiHours(l.verbas[column.code]), 0);
     rows.push([
       text(column.code),
       text(column.label),
-      column.unit === 'days' ? { kind: 'int', value: total } : { kind: 'hours', minutes: total },
+      { kind: 'hours', centi },
+      { kind: 'int', value: minutes },
     ]);
   }
   return rows;

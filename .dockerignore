@@ -27,6 +27,7 @@ supabase/.branches
 Dockerfile
 docker-compose*.yml
 backups
+access-ledger*
 *.dump
 
 # Scripts de operação não entram na imagem (exceto o preparo do standalone)

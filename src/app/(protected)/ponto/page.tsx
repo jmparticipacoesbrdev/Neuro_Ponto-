@@ -14,7 +14,7 @@ export default async function PontoPage() {
   if (!session || !activeOrg) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-        Nenhuma organizacao ativa vinculada a este usuario.
+        Nenhuma organização ativa vinculada a este usuário.
       </div>
     );
   }
@@ -27,9 +27,9 @@ export default async function PontoPage() {
   if (!dashboard.profile) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
-        <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador nao vinculado</h1>
+        <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador não vinculado</h1>
         <p className="mt-1">
-          Seu usuario possui acesso administrativo ({activeOrg.role}), mas nao possui um vinculo
+          Seu usuário possui acesso administrativo ({activeOrg.role}), mas não possui um vínculo
           ativo na tabela de colaboradores para registrar ponto proprio.
         </p>
       </div>

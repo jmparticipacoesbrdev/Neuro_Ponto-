@@ -9,5 +9,8 @@ export function createSupabaseBrowserClient() {
     throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY');
   }
 
-  return createBrowserClient<Database>(url, anonKey);
+  // A02-06: cookie de sessão gravado pelo navegador também com Secure em https.
+  return createBrowserClient<Database>(url, anonKey, {
+    cookieOptions: { secure: typeof window !== 'undefined' && window.location.protocol === 'https:' },
+  });
 }

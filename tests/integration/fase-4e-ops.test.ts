@@ -147,7 +147,7 @@ describe('Fase 4E Integration — backup verificado e rotação de chaves', () =
       ]);
     }
     await clone.query('DELETE FROM public.employee_biometric_templates');
-    const emp = (await clone.query('SELECT id, organization_id, company_id FROM public.employees ORDER BY id LIMIT 1')).rows[0];
+    const emp = (await clone.query('SELECT id, organization_id, company_id FROM public.employees WHERE active ORDER BY id LIMIT 1')).rows[0];
     const consent = (await clone.query(
       `INSERT INTO public.biometric_consents (organization_id, company_id, employee_id, term_version, term_text_hash)
        VALUES ($1, $2, $3, 'LGPD-BIO-2026-v1', repeat('a', 64)) RETURNING id`,

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
+import { clientIp } from '@/infrastructure/security/client-ip';
 
 const signSchema = z.object({
   cpfConfirmation: z.string().trim().min(11).max(18),
@@ -24,8 +26,8 @@ export async function POST(
   if (scope instanceof NextResponse) return scope;
   const { supabase } = scope;
 
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  const rawIp = forwardedFor?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || undefined;
+  // A04-04: evidência da assinatura com o IP conforme TRUSTED_PROXY_COUNT (não forjável).
+  const rawIp = clientIp(request.headers) ?? undefined;
   const userAgent = request.headers.get('user-agent') || undefined;
 
   const { data, error } = await supabase.rpc('sign_monthly_timesheet', {
@@ -36,23 +38,10 @@ export async function POST(
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'SIGN_ERROR';
-    if (code === 'CPF_MISMATCH') {
-      return NextResponse.json(
-        { code, message: 'CPF informado nao confere com seu cadastro.' },
-        { status: 403 },
-      );
-    }
-    if (code === 'FORBIDDEN') {
-      return NextResponse.json(
-        { code, message: 'Apenas o proprio colaborador pode assinar seu espelho.' },
-        { status: 403 },
-      );
-    }
-    if (code === 'ALREADY_SIGNED') {
-      return NextResponse.json({ code, message: 'Espelho ja assinado.' }, { status: 409 });
-    }
-    return NextResponse.json({ code, message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/timesheets/[id]/sign', {
+      CPF_MISMATCH: { message: 'CPF informado não confere com seu cadastro.' },
+      FORBIDDEN: { message: 'Apenas o próprio colaborador pode assinar seu espelho.' },
+    });
   }
 
   return NextResponse.json({ signature: data });
