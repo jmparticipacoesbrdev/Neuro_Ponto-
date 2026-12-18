@@ -74,6 +74,9 @@ jobs:
           DB_URL: postgresql://postgres:postgres@127.0.0.1:54422/postgres
         run: node scripts/ops/restore-reconcile.mjs --initial-release
 
+      - name: Seed (mesmo estado do ambiente local; vários testes de integração usam as contas do seed)
+        run: npm run db:seed
+
       - name: Drift — schema aplicado x migrations
         run: node scripts/ci-schema-drift.mjs
 
