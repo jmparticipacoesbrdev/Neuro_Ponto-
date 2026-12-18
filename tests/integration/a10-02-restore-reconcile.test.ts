@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -45,6 +45,28 @@ interface Fixture {
   invitationKept: string;
 }
 const fx = {} as Fixture;
+
+function cpfFrom(seed: number): string {
+  const digits = Array.from(String(100_000_000 + (seed % 899_999_999)).padStart(9, '0'), Number);
+  for (const len of [9, 10]) {
+    const sum = digits.slice(0, len).reduce((acc, d, i) => acc + d * (len + 1 - i), 0);
+    const r = (sum * 10) % 11;
+    digits.push(r === 10 ? 0 : r);
+  }
+  return digits.join('');
+}
+
+function cnpjFrom(seed: number): string {
+  const digits = Array.from(`${String(10_000_000 + (seed % 89_999_999)).padStart(8, '0')}0001`, Number);
+  for (const weights of [
+    [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+    [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+  ]) {
+    const r = digits.reduce((acc, d, i) => acc + d * weights[i]!, 0) % 11;
+    digits.push(r < 2 ? 0 : 11 - r);
+  }
+  return digits.join('');
+}
 
 function envWithout(...names: string[]): NodeJS.ProcessEnv {
   const env = { ...process.env };
@@ -165,31 +187,64 @@ describe('A10-02/A07-01 Integration — restauração com reconciliação de ace
     await prod.query(`SELECT np_restore.release('{"kind":"TEST_PRODUCTION"}'::jsonb)`);
     expect(await released(prod)).toBe(true);
 
-    const emp = async (email: string) => one<{ id: string; user_id: string; member: string }>(prod, `
-      SELECT e.id, e.user_id, m.id AS member FROM public.employees e
-        JOIN auth.users u ON u.id = e.user_id
-        JOIN public.organization_members m ON m.user_id = u.id AND m.organization_id = e.organization_id
-       WHERE u.email = $1 AND e.active`, [email]);
-    const joao = await emp('joao@neuroponto.local');
-    const maria = await emp('maria@neuroponto.local');
-    fx.offboarded = { employee: joao.id, user: joao.user_id };
-    fx.pinChanged = { employee: maria.id, user: maria.user_id, member: maria.member };
-    const others = (await prod.query<{ id: string }>(
-      `SELECT e.id FROM public.employees e
-        WHERE e.active AND e.id <> ALL($1::uuid[]) AND e.geofence_mode_override IS DISTINCT FROM 'STRICT'
-          AND e.geofence_mode_override IS DISTINCT FROM 'AUDIT'
-        ORDER BY e.id LIMIT 3`, [[joao.id, maria.id]])).rows.map((x) => x.id);
-    expect(others).toHaveLength(3);
-    [fx.pinKept, fx.consentEmployee, fx.reactivated] = others as [string, string, string];
-
-    fx.bannedUser = (await one<{ id: string }>(prod, "SELECT id FROM auth.users WHERE email = 'rh@neuroponto.local'")).id;
-    fx.emailChangedUser = (await one<{ id: string }>(prod,
-      "SELECT id FROM auth.users WHERE email NOT IN ('rh@neuroponto.local','joao@neuroponto.local','maria@neuroponto.local') AND deleted_at IS NULL AND banned_until IS NULL ORDER BY id LIMIT 1")).id;
+    // Cenário próprio (sem depender do seed): organização, usuários com sessão, membros,
+    // vínculos e totens criados direto no clone.
+    const tag = randomUUID().slice(0, 8);
+    const ids = {
+      hr: randomUUID(), joao: randomUUID(), maria: randomUUID(), email: randomUUID(),
+    };
+    for (const [name, id] of Object.entries(ids)) {
+      await prod.query(
+        `INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at)
+         VALUES ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, $3, now())`,
+        [id, `${name}-a1002-${tag}@test.local`, `bcrypt-de-teste-${id}`]);
+      const session = randomUUID();
+      await prod.query('INSERT INTO auth.sessions (id, user_id) VALUES ($1, $2)', [session, id]);
+      await prod.query(
+        'INSERT INTO auth.refresh_tokens (token, user_id, session_id, revoked) VALUES ($1, $2, $3, false)',
+        [randomUUID().replace(/-/g, ''), id, session]);
+    }
+    const org = (await one<{ id: string }>(prod,
+      'INSERT INTO public.organizations (name, slug) VALUES ($1, $2) RETURNING id', [`Org A1002 ${tag}`, `org-a1002-${tag}`])).id;
+    const company = (await one<{ id: string }>(prod,
+      `INSERT INTO public.companies (organization_id, legal_name, trade_name, cnpj)
+       VALUES ($1, $2, 'Empresa A1002', $3) RETURNING id`, [org, `Empresa A1002 ${tag} Ltda`, cnpjFrom(Date.now())])).id;
+    const branch = (await one<{ id: string }>(prod,
+      "INSERT INTO public.branches (organization_id, company_id, name, geofence_mode) VALUES ($1, $2, 'Matriz', 'NONE') RETURNING id",
+      [org, company])).id;
+    const schedule = (await one<{ id: string }>(prod,
+      `INSERT INTO public.work_schedules (organization_id, name, schedule_type, daily_expected_minutes, break_minutes, entry_time, exit_time)
+       VALUES ($1, '5x2', '5x2', 480, 60, '08:00', '17:00') RETURNING id`, [org])).id;
+    const member = async (user: string, role: string) => (await one<{ id: string }>(prod,
+      'INSERT INTO public.organization_members (organization_id, user_id, role) VALUES ($1, $2, $3) RETURNING id', [org, user, role])).id;
+    await member(ids.hr, 'hr');
+    await member(ids.joao, 'employee');
+    const mariaMember = await member(ids.maria, 'employee');
+    let cpfSeed = Date.now();
+    const employee = async (name: string, user: string | null) => (await one<{ id: string }>(prod,
+      `INSERT INTO public.employees (organization_id, company_id, branch_id, work_schedule_id, user_id, full_name, cpf, admission_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, '2026-01-02') RETURNING id`,
+      [org, company, branch, schedule, user, `${name} A1002`, cpfFrom(cpfSeed++)])).id;
+    const joao = await employee('João', ids.joao);
+    const maria = await employee('Maria', ids.maria);
+    fx.offboarded = { employee: joao, user: ids.joao };
+    fx.pinChanged = { employee: maria, user: ids.maria, member: mariaMember };
+    fx.pinKept = await employee('PIN mantido', null);
+    fx.consentEmployee = await employee('Consentimento', null);
+    fx.reactivated = await employee('Reativado', null);
+    const inviteEmployees = [await employee('Convite 1', null), await employee('Convite 2', null)];
+    fx.bannedUser = ids.hr;
+    fx.emailChangedUser = ids.email;
+    const totem = async (name: string) => (await one<{ id: string }>(prod,
+      `INSERT INTO public.totem_devices (organization_id, company_id, branch_id, name, device_key_hash, totp_secret_encrypted, created_by_user_id)
+       VALUES ($1, $2, $3, $4, encode(extensions.gen_random_bytes(32), 'hex'), 'cifrado-de-teste', $5) RETURNING id`,
+      [org, company, branch, name, ids.hr])).id;
+    [fx.totemRevoked, fx.totemKept] = [await totem('Totem revogado'), await totem('Totem mantido')];
 
     // Credenciais de partida (estado limpo e conhecido).
     await prod.query('DELETE FROM public.employee_totem_pins');
     await prod.query('DELETE FROM public.employee_biometric_templates');
-    for (const id of [joao.id, maria.id, fx.pinKept, fx.reactivated]) {
+    for (const id of [joao, maria, fx.pinKept, fx.reactivated]) {
       await prod.query(
         `INSERT INTO public.employee_totem_pins (employee_id, organization_id, company_id, pin_hash, updated_by_user_id)
          SELECT id, organization_id, company_id, 'hash-antigo-' || id, $2 FROM public.employees WHERE id = $1`, [id, fx.bannedUser]);
@@ -207,19 +262,12 @@ describe('A10-02/A07-01 Integration — restauração com reconciliação de ace
     // Vínculo desligado ANTES do backup (será reativado depois dele).
     await prod.query('UPDATE public.employees SET active = false WHERE id = $1', [fx.reactivated]);
 
-    const totems = (await prod.query<{ id: string }>('SELECT id FROM public.totem_devices WHERE active ORDER BY id LIMIT 2')).rows;
-    expect(totems).toHaveLength(2);
-    [fx.totemRevoked, fx.totemKept] = totems.map((t) => t.id) as [string, string];
-
-    const inviteEmployees = (await prod.query<{ id: string; organization_id: string; company_id: string }>(
-      'SELECT id, organization_id, company_id FROM public.employees WHERE user_id IS NULL ORDER BY id LIMIT 2')).rows;
-    expect(inviteEmployees).toHaveLength(2);
     const invites: string[] = [];
     for (const e of inviteEmployees) {
       invites.push((await one<{ id: string }>(prod,
         `INSERT INTO public.employee_invitations (organization_id, company_id, employee_id, token_hash, expires_at, created_by_user_id)
          VALUES ($1, $2, $3, encode(extensions.gen_random_bytes(32), 'hex'), now() + interval '7 days', $4) RETURNING id`,
-        [e.organization_id, e.company_id, e.id, fx.bannedUser])).id);
+        [org, company, e, fx.bannedUser])).id);
     }
     [fx.invitationRevoked, fx.invitationKept] = invites as [string, string];
 

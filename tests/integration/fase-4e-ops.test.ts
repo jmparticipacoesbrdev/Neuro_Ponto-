@@ -138,6 +138,15 @@ describe('Fase 4E Integration — backup verificado e rotação de chaves', () =
     await clone.connect();
 
     // Normaliza o clone: todo segredo TOTP passa a ser um v1 válido sob a chave atual.
+    // Sem depender da ordem dos arquivos: garante ao menos um totem no clone.
+    await clone.query(`
+      INSERT INTO public.totem_devices (organization_id, company_id, branch_id, name, device_key_hash, totp_secret_encrypted, created_by_user_id)
+      SELECT b.organization_id, b.company_id, b.id, 'Totem 4E', encode(extensions.gen_random_bytes(32), 'hex'), 'pendente',
+             (SELECT m.user_id FROM public.organization_members m WHERE m.organization_id = b.organization_id LIMIT 1)
+        FROM public.branches b
+       WHERE NOT EXISTS (SELECT 1 FROM public.totem_devices)
+         AND EXISTS (SELECT 1 FROM public.organization_members m WHERE m.organization_id = b.organization_id)
+       LIMIT 1`);
     const devices = (await clone.query('SELECT id FROM public.totem_devices')).rows;
     expect(devices.length).toBeGreaterThan(0);
     for (const d of devices) {
