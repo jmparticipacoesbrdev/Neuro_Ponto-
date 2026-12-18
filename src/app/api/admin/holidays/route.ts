@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import {
   canManageDirectory,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
+import { recordUnavailable } from '@/infrastructure/repositories/active-write';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
 const createHolidaySchema = z.object({
@@ -40,10 +42,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json(
-      { message: error.message },
-      { status: error.code === '23505' ? 409 : 422 },
-    );
+    return apiErrorResponse(error, '/api/admin/holidays', { DUPLICATE: { message: 'Já existe um feriado nesta data.' } });
   }
 
   return NextResponse.json({ holiday: data }, { status: 201 });
@@ -61,15 +60,19 @@ export async function DELETE(request: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('holidays')
     .delete()
     .eq('id', parsed.data.id)
-    .eq('organization_id', session.activeOrg.organizationId);
+    .eq('organization_id', session.activeOrg.organizationId)
+    .select('id');
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/admin/holidays', { DUPLICATE: { message: 'Já existe um feriado nesta data.' } });
   }
+
+  // A03-03: nada apagado (outra organização ou ID inexistente) não é sucesso.
+  if (!data?.length) return recordUnavailable();
 
   return NextResponse.json({ ok: true });
 }

@@ -25,7 +25,18 @@ const SENSITIVE_TOKENS = new Set([
   'totp',
   'session',
   'jwt',
+  // A07-02: modelo biométrico e seus campos cifrados (embedding, embedding_ciphertext,
+  // embedding_iv, embedding_auth_tag).
+  'embedding',
+  'ciphertext',
 ]);
+
+// A07-02: um vetor de características pode chegar sob qualquer nome.
+const MIN_NUMERIC_VECTOR = 64;
+
+function isNumericVector(value: unknown[]): boolean {
+  return value.length >= MIN_NUMERIC_VECTOR && value.every((item) => typeof item === 'number');
+}
 
 const VALUE_PATTERNS: RegExp[] = [
   /Bearer\s+[A-Za-z0-9._~+/=-]+/g,
@@ -59,6 +70,8 @@ function walk(value: unknown, depth: number, ancestors: WeakSet<object>): unknow
     return typeof value === 'bigint' ? value.toString() : value;
   }
   if (value instanceof Date) return value.toISOString();
+  // Buffers e arrays tipados (vetores biométricos, bytes cifrados) nunca vão ao log.
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return REDACTED;
   if (ancestors.has(value)) return '[Circular]';
   if (depth >= MAX_DEPTH) return '[Truncated]';
 
@@ -68,6 +81,7 @@ function walk(value: unknown, depth: number, ancestors: WeakSet<object>): unknow
       return { name: value.name, message: redactString(value.message) };
     }
     if (Array.isArray(value)) {
+      if (isNumericVector(value)) return REDACTED;
       return value.slice(0, MAX_ARRAY).map((item) => walk(item, depth + 1, ancestors));
     }
     const out: Record<string, unknown> = {};

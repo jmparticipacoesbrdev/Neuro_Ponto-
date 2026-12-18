@@ -9,6 +9,7 @@ import {
   formatMinutesAsHours,
   formatNsr,
 } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface PunchReceiptView {
   id: string;
@@ -29,7 +30,7 @@ interface PunchReceiptView {
 }
 
 interface DailySummaryView {
-  status: 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF' | 'EXCUSED' | 'VACATION';
+  status: 'OK' | 'INCOMPLETE_PUNCHES' | 'ABSENT' | 'DAY_OFF' | 'EXCUSED' | 'VACATION' | 'NOT_EMPLOYED';
   workedClockMinutes: number;
   expectedMinutes: number;
   nightClockMinutes: number;
@@ -88,6 +89,7 @@ export function PontoClient({
 }: PontoClientProps) {
   const router = useRouter();
   const [clockText, setClockText] = useState<string>('--:--:--');
+  const [nowMs, setNowMs] = useState<number>(0);
   const [punchType, setPunchType] = useState<'IN' | 'BREAK_OUT' | 'BREAK_IN' | 'OUT' | ''>('');
   const [coords, setCoords] = useState<GeoCoords | null>(null);
   const [geoState, setGeoState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -113,6 +115,7 @@ export function PontoClient({
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
+      setNowMs(now.getTime());
       setClockText(
         new Intl.DateTimeFormat('pt-BR', {
           timeZone: profile.branchTimezone,
@@ -187,7 +190,7 @@ export function PontoClient({
     const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const response = await fetch('/api/punches', {
+      const response = await apiFetch('/api/punches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -269,6 +272,58 @@ export function PontoClient({
             </p>
           </div>
         </div>
+
+        {/* Cronometro ao vivo da jornada em andamento (Fase 5D) */}
+        {(() => {
+          if (punches.length === 0 || nowMs === 0) return null;
+          const ordered = [...punches].sort((a, b) => a.punched_at.localeCompare(b.punched_at));
+          const isOpen = ordered.length % 2 === 1;
+          let totalSec = 0;
+          for (let i = 0; i < ordered.length; i += 2) {
+            const start = Date.parse(ordered[i]!.punched_at);
+            const end = ordered[i + 1] ? Date.parse(ordered[i + 1]!.punched_at) : nowMs;
+            if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+              totalSec += Math.floor((end - start) / 1000);
+            }
+          }
+          const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+          const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+          const ss = String(totalSec % 60).padStart(2, '0');
+          const expectedMin = todaySummary?.expectedMinutes ?? 0;
+          const pct =
+            expectedMin > 0
+              ? Math.min(100, Math.round((totalSec / 60 / expectedMin) * 100))
+              : 0;
+          const needsBreakReminder =
+            isOpen && expectedMin > 360 && ordered.length === 1 && totalSec >= 4 * 3600;
+
+          return (
+            <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-indigo-950">
+                  {isOpen ? 'Jornada em andamento' : 'Jornada pausada / encerrada'}
+                </span>
+                <span className="font-mono text-sm font-bold text-indigo-900">
+                  {hh}:{mm}:{ss}
+                  {expectedMin > 0 ? ` / ${formatMinutesAsHours(expectedMin)}` : ''}
+                </span>
+              </div>
+              {expectedMin > 0 ? (
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
+                  <div
+                    className="h-full bg-indigo-600 transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              ) : null}
+              {needsBreakReminder ? (
+                <p className="text-[11px] font-medium text-amber-900">
+                  Lembrete CLT (Art. 71): lembre-se de registrar seu intervalo mínimo obrigatório.
+                </p>
+              ) : null}
+            </div>
+          );
+        })()}
 
         {/* Status GPS */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-700">

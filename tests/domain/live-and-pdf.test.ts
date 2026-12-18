@@ -6,6 +6,7 @@ import {
 } from '@/domain/live/live-status';
 import {
   generateMonthlyTimesheetPdf,
+  formatReceiptTimeZone,
   generatePunchReceiptPdf,
   sanitizeWinAnsi,
 } from '@/domain/pdf/official-pdfs';
@@ -200,3 +201,30 @@ describe('Domínio PDF Oficial — Comprovante REP-P e Espelho Mensal (pdf-lib)'
     expect(loaded.getTitle()).toContain('2026-12');
   });
 });
+
+describe('Comprovante — fuso histórico (A05-01)', () => {
+  it('indica quando o fuso da batida foi reconstruído na implantação do REP-P', () => {
+    expect(formatReceiptTimeZone('America/Sao_Paulo', false)).toBe('America/Sao_Paulo');
+    expect(formatReceiptTimeZone('America/Sao_Paulo', true)).toBe('America/Sao_Paulo (reconstruído na implantação)');
+  });
+
+  it('gera o PDF com a hora local do fuso capturado e a nota de reconstrução', async () => {
+    const base = {
+      companyLegalName: 'Neuro Tech Soluções Ltda',
+      companyCnpj: '12345678000195',
+      branchName: 'Matriz',
+      employeeFullName: 'João da Silva',
+      employeeCpf: '12345678909',
+      nsr: 7,
+      punchedAtUtc: '2026-12-16T20:12:22.000000Z',
+      source: 'WEB' as const,
+      verificationMethod: 'SESSION_GEO' as const,
+      geofenceStatus: 'INSIDE' as const,
+      distanceMeters: 0,
+      integrityHash: 'b'.repeat(64),
+    };
+    const bytes = await generatePunchReceiptPdf({ ...base, branchTimezone: 'America/Sao_Paulo', timeZoneReconstructed: true });
+    expect(Buffer.from(bytes.slice(0, 5)).toString('ascii')).toBe('%PDF-');
+  });
+});
+

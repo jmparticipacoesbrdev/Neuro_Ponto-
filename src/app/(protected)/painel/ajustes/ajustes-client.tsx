@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface AdjustmentItem {
   id: string;
@@ -54,7 +55,7 @@ export function AjustesClient({
     setBusyId(id);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/adjustments/${id}/review`, {
+      const res = await apiFetch(`/api/adjustments/${id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision, reviewNote: note ?? null }),

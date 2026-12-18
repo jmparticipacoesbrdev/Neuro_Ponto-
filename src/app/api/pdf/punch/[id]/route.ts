@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { generatePunchReceiptPdf } from '@/domain/pdf/official-pdfs';
+import { loadPunchTimeZones } from '@/infrastructure/repositories/punch-time-zones';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
@@ -51,11 +52,20 @@ export async function GET(
   const company = Array.isArray(branch.companies) ? branch.companies[0]! : branch.companies;
   const emp = Array.isArray(row.employees) ? row.employees[0]! : row.employees;
 
+  // A05-01: o comprovante mostra o fuso em que a batida foi capturada, não o fuso atual da filial.
+  let captured;
+  try {
+    captured = (await loadPunchTimeZones(supabase, [row.id])).get(row.id);
+  } catch {
+    return NextResponse.json({ message: 'Falha ao carregar o comprovante.' }, { status: 503 });
+  }
+
   const pdfBytes = await generatePunchReceiptPdf({
     companyLegalName: company.legal_name,
     companyCnpj: company.cnpj.trim(),
     branchName: branch.name,
-    branchTimezone: branch.timezone,
+    branchTimezone: captured?.zone ?? branch.timezone,
+    timeZoneReconstructed: captured?.reconstructed ?? false,
     employeeFullName: emp.full_name,
     employeeCpf: emp.cpf.trim(),
     nsr: Number(row.nsr),

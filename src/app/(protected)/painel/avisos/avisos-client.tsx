@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface PanelNoticeItem {
   id: string;
@@ -66,7 +67,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
         branchId: scopeType === 'BRANCH' ? branchId || null : null,
         expiresAt: expiresDate ? new Date(`${expiresDate}T23:59:59Z`).toISOString() : null,
       };
-      const res = await fetch('/api/notices', {
+      const res = await apiFetch('/api/notices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -89,7 +90,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/notices', {
+      const res = await apiFetch('/api/notices', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ noticeId }),

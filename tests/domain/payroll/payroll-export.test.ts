@@ -165,6 +165,56 @@ describe('buildPayrollLines — consolidação de verbas de folha', () => {
     expect(line!.verbas.ABONO_PEC_DIAS).toBe(10);
   });
 
+  describe('A09-01 — abono pecuniário congelado no espelho', () => {
+    const frozen = (abono: number) => sheet({
+      snapshot: {
+        bankEntries: [],
+        days: [],
+        vacations: [{ id: 'vac-1', startDate: '2026-11-10', endDate: '2026-11-29', abonoPecuniarioDays: abono }],
+      },
+    });
+
+    it('usa o abono gravado no fechamento e ignora pedidos aprovados depois', () => {
+      const late: PayrollVacationSource[] = [
+        { employeeId: 'emp-1', startDate: '2026-11-10', abonoPecuniarioDays: 10 },
+        { employeeId: 'emp-1', startDate: '2026-11-20', abonoPecuniarioDays: 10 },
+      ];
+      const [line] = buildPayrollLines([frozen(5)], late);
+      expect(line!.verbas.ABONO_PEC_DIAS).toBe(5);
+    });
+
+    it('espelho fechado sem férias congeladas exporta zero mesmo com aprovação posterior', () => {
+      const [line] = buildPayrollLines(
+        [sheet({ snapshot: { bankEntries: [], days: [], vacations: [] } })],
+        [{ employeeId: 'emp-1', startDate: '2026-11-10', abonoPecuniarioDays: 10 }],
+      );
+      expect(line!.verbas.ABONO_PEC_DIAS).toBe(0);
+    });
+
+    it('duas reemissões do mesmo espelho dão o mesmo resultado, qualquer que seja a base viva', () => {
+      const first = buildPayrollLines([frozen(5)], []);
+      const second = buildPayrollLines([frozen(5)], [{ employeeId: 'emp-1', startDate: '2026-11-01', abonoPecuniarioDays: 30 }]);
+      expect(second).toEqual(first);
+    });
+
+    it('espelho antigo (sem o campo vacations) mantém a leitura da base', () => {
+      const [line] = buildPayrollLines(
+        [sheet()],
+        [{ employeeId: 'emp-1', startDate: '2026-11-10', abonoPecuniarioDays: 10 }],
+      );
+      expect(line!.verbas.ABONO_PEC_DIAS).toBe(10);
+    });
+
+    it('férias congeladas inválidas falham de forma explícita', () => {
+      const bad = sheet({ snapshot: { bankEntries: [], days: [], vacations: [{ id: 'vac-1', abonoPecuniarioDays: 1.5 }] } });
+      expect(() => buildPayrollLines([bad], [])).toThrow(PayrollDataError);
+      const negative = sheet({ snapshot: { bankEntries: [], days: [], vacations: [{ id: 'vac-1', abonoPecuniarioDays: -1 }] } });
+      expect(() => buildPayrollLines([negative], [])).toThrow(PayrollDataError);
+      const notArray = sheet({ snapshot: { bankEntries: [], days: [], vacations: {} } });
+      expect(() => buildPayrollLines([notArray], [])).toThrow(PayrollDataError);
+    });
+  });
+
   it('ordena por filial e nome (pt-BR) e tolera campos opcionais ausentes como zero', () => {
     const base = totals();
     delete base.standbyEquivalentPayMinutes;

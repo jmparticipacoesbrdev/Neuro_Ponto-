@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
+import { clientIp } from '@/infrastructure/security/client-ip';
 import {
   TotemServiceError,
   grantBiometricConsentForUser,
@@ -10,17 +11,6 @@ const grantConsentSchema = z.object({
   accepted: z.literal(true),
   employeeId: z.string().uuid().nullable().optional(),
 });
-
-function extractClientIp(request: Request): string | null {
-  const fwd = request.headers.get('x-forwarded-for');
-  if (fwd) {
-    const first = fwd.split(',')[0]?.trim();
-    if (first && /^[0-9a-fA-F:.]+$/.test(first)) return first;
-  }
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp && /^[0-9a-fA-F:.]+$/.test(realIp)) return realIp;
-  return null;
-}
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -48,7 +38,7 @@ export async function POST(request: Request) {
     const result = await grantBiometricConsentForUser(scope.supabase, {
       organizationId: scope.organizationId,
       employeeId: parsed.data.employeeId ?? null,
-      ipAddress: extractClientIp(request),
+      ipAddress: clientIp(request.headers),
       userAgent: request.headers.get('user-agent'),
     });
     return NextResponse.json(result, { status: 201 });

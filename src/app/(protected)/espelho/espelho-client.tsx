@@ -8,6 +8,7 @@ import {
   formatDateTimeInTimeZone,
   formatMinutesAsHours,
 } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface CreditLotView {
   referenceMonth: string;
@@ -66,6 +67,7 @@ export function EspelhoClient({
 }: EspelhoClientProps) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string>(timesheets[0]?.id ?? '');
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [cpfConfirm, setCpfConfirm] = useState('');
   const [signing, setSigning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function EspelhoClient({
     setSigning(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/timesheets/${selected.id}/sign`, {
+      const res = await apiFetch(`/api/timesheets/${selected.id}/sign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cpfConfirmation: cpfConfirm }),
@@ -269,32 +271,74 @@ export function EspelhoClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(selected.snapshot.days ?? []).map((d) => (
-                      <tr key={d.shiftDate}>
-                        <td className="px-3 py-2 font-mono font-medium text-slate-800">
-                          {d.shiftDate}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700">{d.status}</td>
-                        <td className="px-3 py-2 font-mono">
-                          {formatMinutesAsHours(d.workedClockMinutes)}
-                        </td>
-                        <td className="px-3 py-2 font-mono">
-                          {formatMinutesAsHours(d.nightClockMinutes)} (+{d.nightReductionMinutes}m)
-                        </td>
-                        <td className="px-3 py-2 font-mono text-emerald-700">
-                          {formatMinutesAsHours(d.overtimeMinutes)}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-rose-700">
-                          {formatMinutesAsHours(d.deficitMinutes)}
-                        </td>
-                        <td className="px-3 py-2 text-[11px] text-slate-600">
-                          {d.flags.length > 0 ? d.flags.join(', ') : '—'}
-                        </td>
-                      </tr>
-                    ))}
+                    {(selected.snapshot.days ?? []).map((d) => {
+                      const isOpen = expandedDay === d.shiftDate;
+                      return (
+                        <tr
+                          key={d.shiftDate}
+                          className={isOpen ? 'bg-indigo-50/60' : 'hover:bg-slate-50/70'}
+                        >
+                          <td className="px-3 py-2 font-mono font-medium text-slate-800">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedDay(isOpen ? null : d.shiftDate)}
+                              className="underline decoration-dotted underline-offset-2 hover:text-indigo-700"
+                            >
+                              {d.shiftDate}
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 text-slate-700">{d.status}</td>
+                          <td className="px-3 py-2 font-mono">
+                            {formatMinutesAsHours(d.workedClockMinutes)}
+                          </td>
+                          <td className="px-3 py-2 font-mono">
+                            {formatMinutesAsHours(d.nightClockMinutes)} (+{d.nightReductionMinutes}m)
+                          </td>
+                          <td className="px-3 py-2 font-mono text-emerald-700">
+                            {formatMinutesAsHours(d.overtimeMinutes)}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-rose-700">
+                            {formatMinutesAsHours(d.deficitMinutes)}
+                          </td>
+                          <td className="px-3 py-2 text-[11px] text-slate-600">
+                            {d.flags.length > 0 ? d.flags.join(', ') : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+
+              {expandedDay ? (() => {
+                const detail = (selected.snapshot.days ?? []).find((d) => d.shiftDate === expandedDay);
+                if (!detail) return null;
+                return (
+                  <div className="no-print mt-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-xs text-slate-800 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <strong className="text-indigo-900">
+                        Detalhe do dia {detail.shiftDate} ({detail.status})
+                      </strong>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDay(null)}
+                        className="text-xs font-semibold text-indigo-800 underline"
+                      >
+                        Fechar
+                      </button>
+                    </div>
+                    <p>
+                      Previsto: <strong className="font-mono">{formatMinutesAsHours(detail.expectedMinutes)}</strong> ·
+                      Trabalhado: <strong className="font-mono">{formatMinutesAsHours(detail.workedClockMinutes)}</strong> ·
+                      Noturno: <strong className="font-mono">{formatMinutesAsHours(detail.nightClockMinutes)} (+{detail.nightReductionMinutes}m)</strong> ·
+                      Abonado: <strong className="font-mono">{formatMinutesAsHours(detail.excusedMinutes ?? 0)}</strong>
+                    </p>
+                    {detail.flags.length > 0 ? (
+                      <p className="text-rose-800">Alertas: {detail.flags.join(', ')}</p>
+                    ) : null}
+                  </div>
+                );
+              })() : null}
 
               {/* Bloco de integridade e assinatura eletronica */}
               <div className="mt-6 space-y-3 border-t border-slate-200 pt-4 text-xs">

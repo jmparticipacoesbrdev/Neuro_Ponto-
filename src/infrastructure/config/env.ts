@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseAllowedOrigins } from '@/lib/request-origin';
 
 /**
  * Validação fail-fast do ambiente do servidor. Sem 'server-only' de propósito:
@@ -21,6 +22,8 @@ export interface ServerEnv {
   biometricEncryptionKey: string;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
   trustedProxyCount: number;
+  /** A04-03: origens aceitas nas gravações em /api/* (vazio em dev = origem da própria requisição). */
+  appOrigins: string[];
   fiscal: { afd: boolean; aej: boolean };
 }
 
@@ -85,6 +88,22 @@ function isValidTimeZone(zone: string): boolean {
   }
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+// A04-03: problema da APP_ORIGINS sem repetir o valor (só a posição do item).
+function appOriginsProblem(raw: string | undefined, nodeEnv: string): { origins: string[]; problem: string | null } {
+  if (raw === undefined) {
+    return { origins: [], problem: nodeEnv === 'production' ? 'obrigatória em produção (origem pública da aplicação)' : null };
+  }
+  const { origins, invalid } = parseAllowedOrigins(raw);
+  if (invalid.length > 0) return { origins: [], problem: 'cada item deve ser uma origem http(s) sem caminho nem curinga' };
+  if (nodeEnv === 'production' && origins.some((o) => o.startsWith('http://') && !LOCAL_HOSTS.has(new URL(o).hostname))) {
+    return { origins: [], problem: 'deve usar https fora de localhost/127.0.0.1' };
+  }
+  if (origins.length === 0 && nodeEnv === 'production') return { origins, problem: 'obrigatória em produção (origem pública da aplicação)' };
+  return { origins, problem: null };
+}
+
 function fiscalProblem(name: string, value: string): string | null {
   if (name.endsWith('_PEM') || name.endsWith('_DOCUMENT') || name.endsWith('_PASSWORD_FILE')) {
     return value.startsWith('/') ? null : 'deve ser um caminho absoluto';
@@ -131,6 +150,9 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
     }
   }
 
+  const appOrigins = appOriginsProblem(value('APP_ORIGINS'), nodeEnv);
+  if (appOrigins.problem) issues.push({ variable: 'APP_ORIGINS', problem: appOrigins.problem });
+
   const fiscal = { afd: false, aej: false };
   for (const [group, names] of Object.entries(FISCAL_GROUPS) as [keyof typeof fiscal, readonly string[]][]) {
     if (!names.some((n) => value(n))) continue;
@@ -171,6 +193,7 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
             biometricEncryptionKey: parsed.data.BIOMETRIC_ENCRYPTION_KEY.toLowerCase(),
             logLevel: parsed.data.LOG_LEVEL,
             trustedProxyCount: parsed.data.TRUSTED_PROXY_COUNT,
+            appOrigins: appOrigins.origins,
             fiscal,
           }
         : null,
@@ -210,6 +233,7 @@ export function getServerEnv(): CoreServerEnv {
     BIOMETRIC_ENCRYPTION_KEY: process.env.BIOMETRIC_ENCRYPTION_KEY,
     LOG_LEVEL: process.env.LOG_LEVEL,
     TRUSTED_PROXY_COUNT: process.env.TRUSTED_PROXY_COUNT,
+    APP_ORIGINS: process.env.APP_ORIGINS,
     NODE_ENV: process.env.NODE_ENV,
   };
   const fingerprint = Object.values(raw).join('\u0000');

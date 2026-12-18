@@ -56,7 +56,8 @@ function describe(event: AuditEventDTO, names: AuditPage['names']): string {
     case 'FISCAL_EXPORTED':
       return `${String(m.export_type ?? '')} ${String(m.period_start ?? '')} a ${String(m.period_end ?? '')} · ${String(m.record_count ?? 0)} registro(s)`;
     case 'PAYROLL_EXPORTED':
-      return `${String(m.format ?? '').toUpperCase()} ${String(m.reference_month ?? '')} · ${String(m.row_count ?? 0)} linha(s)${m.branch_id ? ` · filial ${name(m.branch_id)}` : ''}`;
+      // A09-03: hash abreviado e tamanho do arquivo entregue (eventos antigos não têm).
+      return `${String(m.format ?? '').toUpperCase()} ${String(m.reference_month ?? '')} · ${String(m.row_count ?? 0)} linha(s)${m.branch_id ? ` · filial ${name(m.branch_id)}` : ''}${typeof m.file_sha256 === 'string' ? ` · SHA-256 ${m.file_sha256.slice(0, 12)}… · ${String(m.byte_size ?? 0)} bytes` : ''}`;
     case 'TIME_BANK_POLICY_CHANGED':
       return `${String(m.from ?? '')} → ${String(m.to ?? '')}`;
     case 'LGPD_CONSENT_GRANTED':

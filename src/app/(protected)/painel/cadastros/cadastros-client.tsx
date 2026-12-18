@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface DirectoryView {
   companies: Array<{
@@ -70,6 +71,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
   const [brName, setBrName] = useState('');
   const [brTz, setBrTz] = useState('America/Sao_Paulo');
   const [brMode, setBrMode] = useState<'STRICT' | 'AUDIT' | 'NONE'>('AUDIT');
+  const [brChannels, setBrChannels] = useState<'ALL' | 'TOTEM_ONLY' | 'WEB_TOTEM'>('ALL');
   const [brLat, setBrLat] = useState('');
   const [brLng, setBrLng] = useState('');
   const [brRadius, setBrRadius] = useState('150');
@@ -92,12 +94,14 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
   const [registration, setRegistration] = useState('');
   const [empCpf, setEmpCpf] = useState('');
   const [empAdmission, setEmpAdmission] = useState('2026-12-15');
+  const [empQuery, setEmpQuery] = useState('');
+  const [empFilter, setEmpFilter] = useState<'ALL' | 'APP' | 'TOTEM' | 'INACTIVE'>('ALL');
 
   async function callApi(url: string, method: 'POST' | 'PATCH', body: unknown, okText: string) {
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -143,6 +147,12 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
         latitude: brMode === 'NONE' ? null : Number(brLat),
         longitude: brMode === 'NONE' ? null : Number(brLng),
         geofenceRadiusMeters: brMode === 'NONE' ? null : Number(brRadius),
+        allowedPunchChannels:
+          brChannels === 'TOTEM_ONLY'
+            ? ['TOTEM']
+            : brChannels === 'WEB_TOTEM'
+              ? ['WEB', 'TOTEM']
+              : ['WEB', 'MOBILE', 'TOTEM'],
       },
       'Filial cadastrada com sucesso.',
     );
@@ -181,8 +191,8 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
             : Number(schExpected),
         breakMinutes:
           schType === '12x36' ? (schBreakMode12x36 === 'INDEMNIFIED' ? 0 : 60) : Number(schBreak),
-        entryTime: schType === 'flexible' ? null : schEntry,
-        exitTime: schType === 'flexible' ? null : schExit,
+        entryTime: schEntry,
+        exitTime: schExit,
         config: {
           ...config,
           ...(dsr !== '' && schType !== '12x36' ? { dsrWeekday: Number(dsr) } : {}),
@@ -231,7 +241,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/invitations', {
+      const res = await apiFetch('/api/invitations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ employeeId, expiresHours: 72 }),
@@ -412,6 +422,41 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
           </form>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {/* Busca e filtros rapidos de equipe (Fase 5D) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['ALL', `Todos (${directory.employees.length})`],
+                    ['APP', `Com App (${directory.employees.filter((e) => e.active && e.userId).length})`],
+                    ['TOTEM', `Somente Totem (${directory.employees.filter((e) => e.active && !e.userId).length})`],
+                    ['INACTIVE', `Inativos (${directory.employees.filter((e) => !e.active).length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setEmpFilter(key)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      empFilter === key
+                        ? 'bg-indigo-700 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input
+                aria-label="Buscar colaborador por nome ou CPF"
+                type="text"
+                value={empQuery}
+                onChange={(e) => setEmpQuery(e.target.value)}
+                placeholder="Buscar nome ou CPF..."
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
@@ -423,7 +468,21 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {directory.employees.map((emp) => (
+                {directory.employees
+                  .filter((emp) => {
+                    if (empFilter === 'APP' && (!emp.active || !emp.userId)) return false;
+                    if (empFilter === 'TOTEM' && (!emp.active || emp.userId)) return false;
+                    if (empFilter === 'INACTIVE' && emp.active) return false;
+                    if (empQuery.trim().length > 0) {
+                      const q = empQuery.trim().toLowerCase();
+                      const d = empQuery.replace(/\D/g, '');
+                      const byName = emp.fullName.toLowerCase().includes(q);
+                      const byCpf = d.length > 0 && emp.cpf.includes(d);
+                      if (!byName && !byCpf) return false;
+                    }
+                    return true;
+                  })
+                  .map((emp) => (
                   <tr key={emp.id}>
                     <td className="px-4 py-3 font-medium text-slate-900">
                       {emp.fullName}
@@ -595,6 +654,18 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               <option value="AUDIT">Cerca AUDIT (audita)</option>
               <option value="NONE">Sem cerca (NONE)</option>
             </select>
+            <select
+              aria-label="Canais de ponto permitidos"
+              value={brChannels}
+              onChange={(e) =>
+                setBrChannels(e.target.value as 'ALL' | 'TOTEM_ONLY' | 'WEB_TOTEM')
+              }
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="ALL">Canais: Web + App + Totem</option>
+              <option value="WEB_TOTEM">Canais: Web + Totem</option>
+              <option value="TOTEM_ONLY">Canais: Somente Totem</option>
+            </select>
             {brMode !== 'NONE' && (
               <>
                 <input
@@ -627,6 +698,39 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                   onChange={(e) => setBrRadius(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
                 />
+                {/* Preview visual SVG da cerca eletronica (100% local, sem afrouxar CSP) */}
+                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs text-slate-800">
+                  <div className="flex items-center gap-3">
+                    <svg
+                      width="56"
+                      height="56"
+                      viewBox="0 0 56 56"
+                      aria-hidden="true"
+                      className="shrink-0"
+                    >
+                      <circle cx="28" cy="28" r="24" fill="#e0e7ff" stroke="#4338ca" strokeWidth="1.5" strokeDasharray="3 2" />
+                      <circle cx="28" cy="28" r="5" fill="#4338ca" />
+                    </svg>
+                    <div>
+                      <p className="font-semibold text-indigo-950">
+                        Preview da Cerca Eletrônica ({brMode})
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-700">
+                        Centro: {brLat || '—'}, {brLng || '—'} · Raio: {brRadius || '—'}m
+                      </p>
+                    </div>
+                  </div>
+                  {brLat && brLng ? (
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(brLat)}&mlon=${encodeURIComponent(brLng)}#map=17/${encodeURIComponent(brLat)}/${encodeURIComponent(brLng)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                    >
+                      Abrir no OpenStreetMap ↗
+                    </a>
+                  ) : null}
+                </div>
               </>
             )}
             <button
@@ -739,24 +843,28 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                 />
               </>
             )}
-            {schType !== 'flexible' && (
-              <>
-                <input
-                  aria-label="Horário de entrada"
-                  type="time"
-                  value={schEntry}
-                  onChange={(e) => setSchEntry(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-                <input
-                  aria-label="Horário de saída"
-                  type="time"
-                  value={schExit}
-                  onChange={(e) => setSchExit(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </>
+            {schType === 'flexible' && (
+              <p className="text-xs text-slate-600">
+                Escala flexível: informe um horário de referência. Ele não altera o cálculo e é
+                exigido no Arquivo Eletrônico de Jornada (AEJ).
+              </p>
             )}
+            <input
+              aria-label="Horário de entrada"
+              type="time"
+              required
+              value={schEntry}
+              onChange={(e) => setSchEntry(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Horário de saída"
+              type="time"
+              required
+              value={schExit}
+              onChange={(e) => setSchExit(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
             {schType !== 'flexible' && (
               <>
                 <label className="text-xs text-slate-600">
@@ -818,7 +926,7 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
                     <td className="px-4 py-3 font-medium text-slate-900">{s.name}</td>
                     <td className="px-4 py-3 font-mono text-xs">{s.scheduleType}</td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-700">
-                      {s.entryTime ? `${s.entryTime} - ${s.exitTime}` : 'Flexivel'}
+                      {s.entryTime ? `${s.entryTime} - ${s.exitTime}` : 'Sem horário de referência'}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-700">
                       {s.dailyExpectedMinutes}m / {s.breakMinutes}m

@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { PAYROLL_COLUMNS, PayrollDataError } from '@/domain/payroll/payroll-export';
+import { getUnifiedExportHistory } from '@/infrastructure/repositories/approvals-repository';
 import {
   getPayrollReport,
   listPayrollFilterOptions,
@@ -8,7 +10,13 @@ import { getSessionContext } from '@/infrastructure/repositories/session-context
 import { formatCnpj, formatCpf, formatMinutesAsHours } from '@/lib/formatters';
 
 interface RelatoriosPageProps {
-  searchParams: Promise<{ companyId?: string; branchId?: string; month?: string }>;
+  searchParams: Promise<{
+    companyId?: string;
+    branchId?: string;
+    month?: string;
+    tab?: string;
+    q?: string;
+  }>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +49,15 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
   const activeOrg = session?.activeOrg;
   if (!session || !activeOrg) return null;
 
-  const options = await listPayrollFilterOptions(activeOrg.organizationId);
+  const activeTab = params.tab === 'historico' ? 'historico' : 'resumo';
+  const searchQuery = (params.q ?? '').trim();
+
+  const [options, exportHistory] = await Promise.all([
+    listPayrollFilterOptions(activeOrg.organizationId),
+    activeTab === 'historico'
+      ? getUnifiedExportHistory(activeOrg.organizationId)
+      : Promise.resolve([]),
+  ]);
   const companyId =
     params.companyId && UUID.test(params.companyId)
       ? params.companyId
@@ -51,7 +67,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
 
   let report: PayrollReport | null = null;
   let dataError: string | null = null;
-  if (companyId) {
+  if (activeTab === 'resumo' && companyId) {
     try {
       report = await getPayrollReport({
         organizationId: activeOrg.organizationId,
@@ -65,6 +81,27 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
     }
   }
 
+  const tabHref = (target: 'resumo' | 'historico') => {
+    const q = new URLSearchParams();
+    if (companyId) q.set('companyId', companyId);
+    if (branchId) q.set('branchId', branchId);
+    q.set('month', month);
+    if (target === 'historico') q.set('tab', 'historico');
+    return `/painel/relatorios?${q.toString()}`;
+  };
+
+  const filteredLines = report
+    ? report.lines.filter((line) => {
+        if (!searchQuery) return true;
+        const lower = searchQuery.toLowerCase();
+        const digits = searchQuery.replace(/\D/g, '');
+        return (
+          line.employeeName.toLowerCase().includes(lower) ||
+          (digits.length > 0 && line.employeeCpf.includes(digits))
+        );
+      })
+    : [];
+
   const exportQuery = (format: 'csv' | 'xlsx') => {
     const q = new URLSearchParams({ companyId: companyId ?? '', month, format });
     if (branchId) q.set('branchId', branchId);
@@ -77,13 +114,112 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
           Relatórios gerenciais · Exportação de folha
         </p>
         <h1 className="mt-1 text-2xl font-bold text-slate-900">
           Relatórios — {activeOrg.organizationName}
         </h1>
       </div>
+
+      {/* Sub-abas: Resumo da Folha vs Historico Unificado de Exportacoes */}
+      <nav aria-label="Abas de relatórios" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        <Link
+          href={tabHref('resumo')}
+          aria-current={activeTab === 'resumo' ? 'page' : undefined}
+          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+            activeTab === 'resumo'
+              ? 'bg-indigo-700 text-white'
+              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+          }`}
+        >
+          Resumo & Folha
+        </Link>
+        <Link
+          href={tabHref('historico')}
+          aria-current={activeTab === 'historico' ? 'page' : undefined}
+          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+            activeTab === 'historico'
+              ? 'bg-indigo-700 text-white'
+              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+          }`}
+        >
+          Histórico de Exportações
+        </Link>
+      </nav>
+
+      {activeTab === 'historico' ? (
+        <section
+          aria-labelledby="historico-exportacoes-titulo"
+          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+        >
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2
+              id="historico-exportacoes-titulo"
+              className="text-base font-semibold text-slate-900"
+            >
+              Arquivos Exportados (Folha CSV/XLSX & Fiscais AFD/AEJ)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Trilha imutável consolidada das exportações realizadas nesta organização.
+            </p>
+          </div>
+          {exportHistory.length === 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-slate-600">
+              Nenhuma exportação registrada ainda.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">Categoria / Formato</th>
+                    <th scope="col" className="px-4 py-3">Empresa</th>
+                    <th scope="col" className="px-4 py-3">Competência / Período</th>
+                    <th scope="col" className="px-4 py-3">Registros</th>
+                    <th scope="col" className="px-4 py-3">Hash SHA-256</th>
+                    <th scope="col" className="px-4 py-3">Exportado em</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {exportHistory.map((item) => (
+                    <tr key={`${item.category}:${item.id}`}>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            item.category === 'FISCAL'
+                              ? 'bg-indigo-100 text-indigo-900'
+                              : 'bg-emerald-100 text-emerald-900'
+                          }`}
+                        >
+                          {item.category === 'FISCAL' ? 'Fiscal' : 'Folha'} · {item.format}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-900">{item.companyName}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                        {item.referenceLabel}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                        {item.recordCount ?? '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        {item.fileHash ? `${item.fileHash.slice(0, 16)}…` : '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                        {new Intl.DateTimeFormat('pt-BR', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        }).format(new Date(item.exportedAt))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
 
       <form
         method="GET"
@@ -133,6 +269,19 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             name="month"
             type="month"
             defaultValue={month}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="relatorio-busca" className="text-xs font-medium text-slate-600">
+            Colaborador
+          </label>
+          <input
+            id="relatorio-busca"
+            name="q"
+            type="text"
+            defaultValue={searchQuery}
+            placeholder="Nome ou CPF..."
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
           />
         </div>
@@ -230,7 +379,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             <h2 id="verbas-titulo" className="border-b border-slate-200 px-5 py-4 text-base font-semibold text-slate-900">
               Verbas de folha por colaborador
             </h2>
-            {report.lines.length === 0 ? (
+            {filteredLines.length === 0 ? (
               <p className="px-5 py-6 text-sm text-slate-600">
                 Nenhum espelho fechado para a competência.
               </p>
@@ -255,7 +404,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {report.lines.map((line) => (
+                    {filteredLines.map((line) => (
                       <tr key={line.timesheetId}>
                         <th scope="row" className="px-3 py-2 font-medium text-slate-900">
                           {line.employeeName}
@@ -322,6 +471,8 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
         (CSV) e horas decimais (XLSX); dias para férias e abono pecuniário. Exibição em tela em
         horas e minutos.
       </p>
+        </>
+      )}
     </div>
   );
 }

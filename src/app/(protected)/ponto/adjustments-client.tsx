@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone, formatNsr } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface PunchOption {
   id: string;
@@ -61,7 +62,7 @@ export function SelfAdjustmentsClient({
           ? new Date(`${shiftDate}T${timeStr}:00`).toISOString()
           : null;
 
-      const res = await fetch('/api/adjustments', {
+      const res = await apiFetch('/api/adjustments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -99,7 +100,7 @@ export function SelfAdjustmentsClient({
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(`/api/adjustments/${id}/cancel`, { method: 'POST' });
+      const res = await apiFetch(`/api/adjustments/${id}/cancel`, { method: 'POST' });
       const payload = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
         setMessage({ kind: 'err', text: payload?.message ?? 'Nao foi possivel cancelar.' });

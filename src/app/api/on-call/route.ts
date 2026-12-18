@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import {
   canAccessPanel,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
+import { recordUnavailable } from '@/infrastructure/repositories/active-write';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
 const createOnCallSchema = z.object({
@@ -30,6 +32,12 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
+  // A03-03: colaborador de outra organização responde igual a um inexistente.
+  const { data: target, error: targetError } = await supabase.from('employees').select('id')
+    .eq('organization_id', session.activeOrg.organizationId).eq('id', parsed.data.employeeId).maybeSingle();
+  if (targetError) return NextResponse.json({ message: 'Falha ao validar o registro.' }, { status: 503 });
+  if (!target) return recordUnavailable();
+
   const { data, error } = await supabase
     .from('on_call_shifts')
     .insert({
@@ -45,10 +53,8 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json(
-      { message: error.message },
-      { status: error.code === '23505' ? 409 : 422 },
-    );
+    // A06-01: o banco recusa sobreaviso que toca competência fechada.
+    return apiErrorResponse(error, '/api/on-call', { PERIOD_CLOSED: { message: 'Competência fechada: o sobreaviso não pode ser alterado.' } });
   }
 
   return NextResponse.json({ shift: data }, { status: 201 });
@@ -66,15 +72,19 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('on_call_shifts')
     .update({ status: 'CANCELLED' })
     .eq('id', parsed.data.id)
-    .eq('organization_id', session.activeOrg.organizationId);
+    .eq('organization_id', session.activeOrg.organizationId)
+    .select('id');
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/on-call', { PERIOD_CLOSED: { message: 'Competência fechada: o sobreaviso não pode ser alterado.' } });
   }
+
+  // A03-03: nada cancelado (outra organização ou ID inexistente) não é sucesso.
+  if (!data?.length) return recordUnavailable();
 
   return NextResponse.json({ ok: true });
 }

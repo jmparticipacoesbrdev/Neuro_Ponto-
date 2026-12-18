@@ -202,6 +202,31 @@ describe('Fase 4A Integration — Exportação de folha (RLS + verbas + arquivos
       employeeIds[p.key] = row.id;
     }
 
+    // Férias da Ana: abono pecuniário de 10 dias iniciando na competência, aprovadas antes do
+    // fechamento (A09-01: aprovar depois de fechar é recusado). O espelho é legado, sem `vacations`.
+    await insertOrThrow(
+      admin
+        .from('vacation_requests')
+        .insert({
+          organization_id: orgId,
+          company_id: companyId,
+          employee_id: employeeIds.ana,
+          acquisition_start: '2024-11-20',
+          acquisition_end: '2025-11-19',
+          concession_limit: '2026-11-19',
+          start_date: `${MONTH}-20`,
+          end_date: `${MONTH}-29`,
+          days_count: 10,
+          abono_pecuniario_days: 10,
+          status: 'APPROVED',
+          requested_by_user_id: hr.userId,
+          reviewed_by_user_id: hr.userId,
+          reviewed_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single(),
+    );
+
     const sheet = (key: 'ana' | 'bruno', branchName: string, t: Record<string, number>, bank: unknown[]) => ({
       organization_id: orgId,
       company_id: companyId,
@@ -250,29 +275,6 @@ describe('Fase 4A Integration — Exportação de folha (RLS + verbas + arquivos
         .select('id'),
     );
 
-    // Férias da Ana: abono pecuniário de 10 dias iniciando na competência.
-    await insertOrThrow(
-      admin
-        .from('vacation_requests')
-        .insert({
-          organization_id: orgId,
-          company_id: companyId,
-          employee_id: employeeIds.ana,
-          acquisition_start: '2024-11-20',
-          acquisition_end: '2025-11-19',
-          concession_limit: '2026-11-19',
-          start_date: `${MONTH}-20`,
-          end_date: `${MONTH}-29`,
-          days_count: 10,
-          abono_pecuniario_days: 10,
-          status: 'APPROVED',
-          requested_by_user_id: hr.userId,
-          reviewed_by_user_id: hr.userId,
-          reviewed_at: new Date().toISOString(),
-        })
-        .select('id')
-        .single(),
-    );
   });
 
   it('RH consolida verbas dos espelhos fechados e aponta quem ainda não fechou', async () => {
@@ -371,5 +373,20 @@ describe('Fase 4A Integration — Exportação de folha (RLS + verbas + arquivos
     expect(Object.keys(files)[0]).toBe('[Content_Types].xml');
     expect(strFromU8(files['xl/worksheets/sheet1.xml']!)).toContain('Bruno 4A');
     expect(strFromU8(files['xl/worksheets/sheet2.xml']!)).toContain('Espelhos não fechados');
+
+    // A09-02: por rubrica de horas, a soma das linhas do CSV é igual ao total do Resumo do XLSX.
+    const [head, ...rows] = csv.slice(1).trimEnd().split('\r\n').map((r) => r.split(';'));
+    const resumo = new Map(
+      [...strFromU8(files['xl/worksheets/sheet2.xml']!).matchAll(/<row[^>]*>(.*?)<\/row>/g)]
+        .map(([, row]) => [...row!.matchAll(/<c [^>]*?>(?:<is><t[^>]*>(.*?)<\/t><\/is>|<v>(.*?)<\/v>)<\/c>/g)].map(([, t, v]) => t ?? v ?? ''))
+        .filter((cells) => cells.length === 4 && cells[0] !== 'Verba')
+        .map((cells) => [cells[0]!, Math.round(Number(cells[2]) * 100)]),
+    );
+    expect(resumo.size).toBeGreaterThan(0);
+    for (const [code, centi] of resumo) {
+      const idx = head!.indexOf(code);
+      const csvCenti = rows.reduce((acc, r) => acc + Math.round(Number(r[idx]!.replace(',', '.')) * 100), 0);
+      expect(csvCenti, code).toBe(centi);
+    }
   });
 });

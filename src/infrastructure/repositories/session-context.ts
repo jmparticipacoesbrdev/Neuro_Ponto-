@@ -1,9 +1,15 @@
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import {
+  ACTIVE_ORG_COOKIE,
+  ACTIVE_ORG_HEADER,
+  resolveActiveOrg,
+  type OrgSelectionReason,
+} from '@/lib/active-org';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
-export const ACTIVE_ORG_COOKIE = 'np_active_org_id';
+export { ACTIVE_ORG_COOKIE };
 
 export type OrgRole = 'owner' | 'admin' | 'hr' | 'manager' | 'employee';
 
@@ -32,6 +38,8 @@ export interface SessionContext {
   email: string;
   memberships: OrgMembershipContext[];
   activeOrg: OrgMembershipContext | null;
+  /** A02-04: motivo para pedir a escolha explícita da organização (sem organização ativa). */
+  orgSelection: OrgSelectionReason | null;
 }
 
 export function canAccessPanel(role: OrgRole | null | undefined): boolean {
@@ -81,6 +89,7 @@ async function loadSessionContext(): Promise<SessionContext | null> {
       email: user.email ?? '',
       memberships: [],
       activeOrg: null,
+      orgSelection: null,
     };
   }
 
@@ -99,18 +108,20 @@ async function loadSessionContext(): Promise<SessionContext | null> {
     })
     .filter((item): item is OrgMembershipContext => item !== null);
 
-  const cookieStore = await cookies();
-  const requestedOrgId = cookieStore.get(ACTIVE_ORG_COOKIE)?.value;
-
-  const activeOrg =
-    memberships.find((m) => m.organizationId === requestedOrgId) ??
-    memberships[0] ??
-    null;
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
+  // A02-04: nunca escolhe em silêncio entre vários vínculos; a página que grava declara a
+  // organização que mostrava (cabeçalho), e divergência anula a organização ativa.
+  const resolved = resolveActiveOrg(
+    memberships,
+    cookieStore.get(ACTIVE_ORG_COOKIE)?.value,
+    headerStore.get(ACTIVE_ORG_HEADER),
+  );
 
   return {
     userId: user.id,
     email: user.email ?? '',
-    memberships,
-    activeOrg,
+    memberships: resolved.memberships,
+    activeOrg: resolved.activeOrg,
+    orgSelection: resolved.selection,
   };
 }

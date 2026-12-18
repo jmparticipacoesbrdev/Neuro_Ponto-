@@ -69,6 +69,11 @@ jobs:
           node scripts/ci-env.mjs
           node supabase/configure-closure-key.mjs
 
+      - name: Liberar a instalação nova (banco vazio nasce em quarentena, A10-02)
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54422/postgres
+        run: node scripts/ops/restore-reconcile.mjs --initial-release
+
       - name: Drift — schema aplicado x migrations
         run: node scripts/ci-schema-drift.mjs
 

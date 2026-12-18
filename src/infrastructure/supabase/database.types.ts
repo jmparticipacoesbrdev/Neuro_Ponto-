@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"branches": {
                   Row: {
-                    "active": boolean,"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"timezone": string
+                    "active": boolean,"allowed_punch_channels": (string)[],"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"company_id": string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name": string,"organization_id": string,"timezone"?: string
+                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id": string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name": string,"organization_id": string,"timezone"?: string
                   }
                   Update: {
-                    "active"?: boolean,"company_id"?: string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name"?: string,"organization_id"?: string,"timezone"?: string
+                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id"?: string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name"?: string,"organization_id"?: string,"timezone"?: string
                   }
                   Relationships: [
                     {
@@ -421,14 +421,14 @@ isOneToOne: false
                   ]
                 },"punch_adjustments": {
                   Row: {
-                    "absence_category": string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes": number | null,"id": string,"organization_id": string,"reason": string,"requested_at": string,"requested_by_user_id": string,"requested_punch_type": string | null,"requested_punched_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by_user_id": string | null,"shift_date": string,"status": string,"target_punch_id": string | null
+                    "absence_category": string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes": number | null,"id": string,"organization_id": string,"reason": string,"requested_at": string,"requested_by_user_id": string,"requested_punch_type": string | null,"requested_punched_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by_user_id": string | null,"shift_date": string,"status": string,"target_punch_id": string | null,"time_zone": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "absence_category"?: string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes"?: number | null,"id"?: string,"organization_id": string,"reason": string,"requested_at"?: string,"requested_by_user_id": string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date": string,"status"?: string,"target_punch_id"?: string | null
+                    "absence_category"?: string | null,"adjustment_type": string,"company_id": string,"employee_id": string,"excused_minutes"?: number | null,"id"?: string,"organization_id": string,"reason": string,"requested_at"?: string,"requested_by_user_id": string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date": string,"status"?: string,"target_punch_id"?: string | null,"time_zone"?: string | null
                   }
                   Update: {
-                    "absence_category"?: string | null,"adjustment_type"?: string,"company_id"?: string,"employee_id"?: string,"excused_minutes"?: number | null,"id"?: string,"organization_id"?: string,"reason"?: string,"requested_at"?: string,"requested_by_user_id"?: string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date"?: string,"status"?: string,"target_punch_id"?: string | null
+                    "absence_category"?: string | null,"adjustment_type"?: string,"company_id"?: string,"employee_id"?: string,"excused_minutes"?: number | null,"id"?: string,"organization_id"?: string,"reason"?: string,"requested_at"?: string,"requested_by_user_id"?: string,"requested_punch_type"?: string | null,"requested_punched_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by_user_id"?: string | null,"shift_date"?: string,"status"?: string,"target_punch_id"?: string | null,"time_zone"?: string | null
                   }
                   Relationships: [
                     {
@@ -720,6 +720,9 @@ isOneToOne: false
 "cancel_vacation_request":
 { Args: { "p_vacation_id": string }; Returns: Json
                            },
+"check_request_session":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "claim_employee_invitation":
 { Args: { "p_cpf": string,"p_token": string }; Returns: Json
                            },
@@ -756,6 +759,11 @@ isOneToOne: false
 "fiscal_revision":
 { Args: { "p_company_id": string }; Returns: string
                            },
+"get_punch_time_zones":
+{ Args: { "p_punch_ids": (string)[] }; Returns: {
+              "punch_id": string,"reconstructed": boolean,"zone": string
+            }[]
+                           },
 "grant_biometric_consent":
 { Args: { "p_employee_id"?: string,"p_ip_address"?: unknown,"p_organization_id"?: string,"p_term_text_hash": string,"p_term_version": string,"p_user_agent"?: string }; Returns: Json
                            },
@@ -787,7 +795,7 @@ isOneToOne: false
 { Args: { "p_before_id"?: string,"p_before_occurred_at"?: string,"p_event_type"?: string,"p_from"?: string,"p_limit"?: number,"p_organization_id": string,"p_to"?: string }; Returns: Json
                            },
 "log_payroll_export":
-{ Args: { "p_branch_id": string,"p_company_id": string,"p_format": string,"p_organization_id": string,"p_reference_month": string,"p_row_count": number }; Returns: string
+{ Args: { "p_branch_id": string,"p_byte_size": number,"p_company_id": string,"p_file_sha256": string,"p_format": string,"p_organization_id": string,"p_reference_month": string,"p_row_count": number }; Returns: string
                            },
 "log_rejected_punch_attempt":
 { Args: { "p_accuracy_meters"?: number,"p_employee_id"?: string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_source": string }; Returns: string

@@ -1,7 +1,9 @@
 import { requestLogger } from '@/infrastructure/observability/request-context';
 import { NextResponse } from 'next/server';
 import { CSP_REPORT_CONTENT_TYPES, normalizeCspReports } from '@/lib/csp-report';
+import { clientIpKey } from '@/infrastructure/security/client-ip';
 import { FixedWindowRateLimiter } from '@/lib/rate-limit';
+import { BodyTooLargeError, readBodyWithLimit } from '@/lib/read-body';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +19,9 @@ const limiter = new FixedWindowRateLimiter({
   maxKeys: 10_000,
 });
 
+// A04-04: IP conforme TRUSTED_PROXY_COUNT (o primeiro item do X-Forwarded-For é do cliente).
 function clientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return (forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown').slice(0, 64);
+  return clientIpKey(request.headers);
 }
 
 // Coletor de violações de CSP (report-to e report-uri). O navegador envia sem sessão,
@@ -50,9 +52,13 @@ export async function POST(request: Request) {
   if (declared > MAX_BODY_BYTES) {
     return new NextResponse(null, { status: 413 });
   }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
-    return new NextResponse(null, { status: 413 });
+  // A04-02: o limite vale durante a leitura, inclusive sem Content-Length declarado.
+  let text: string;
+  try {
+    text = await readBodyWithLimit(request, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) return new NextResponse(null, { status: 413 });
+    return new NextResponse(null, { status: 400 });
   }
 
   let body: unknown;

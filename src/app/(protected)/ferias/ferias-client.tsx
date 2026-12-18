@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone, formatMinutesAsHours } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface CycleView {
   acquisitionStart: string;
@@ -80,7 +81,7 @@ export function FeriasClient({
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/vacations', {
+      const res = await apiFetch('/api/vacations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,7 +123,7 @@ export function FeriasClient({
   async function handleCancel(id: string) {
     setBusy(true);
     try {
-      await fetch(`/api/vacations/${id}/cancel`, { method: 'POST' });
+      await apiFetch(`/api/vacations/${id}/cancel`, { method: 'POST' });
       router.refresh();
     } finally {
       setBusy(false);

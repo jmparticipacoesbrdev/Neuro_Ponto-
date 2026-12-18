@@ -16,6 +16,8 @@ const eslintConfig = [
       '.agents/**',
       'node_modules/**',
       'out/**',
+      'playwright-report/**',
+      'test-results/**',
       'next-env.d.ts',
       'supabase/.temp/**',
       'src/infrastructure/supabase/database.types.ts',

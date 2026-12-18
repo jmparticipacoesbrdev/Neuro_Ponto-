@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface SelfNoticeItem {
   id: string;
@@ -42,7 +43,7 @@ export function SelfNoticesClient({ notices }: { notices: SelfNoticeItem[] }) {
     setBusyId(noticeId);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/notices/${noticeId}/ack`, {
+      const res = await apiFetch(`/api/notices/${noticeId}/ack`, {
         method: 'POST',
       });
       if (!res.ok) {

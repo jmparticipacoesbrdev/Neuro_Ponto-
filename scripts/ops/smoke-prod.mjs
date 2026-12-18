@@ -116,12 +116,18 @@ forbidden.push(
 const leaks = [];
 let responsesScanned = 0;
 
-async function http(path, { session, accept } = {}) {
+async function http(path, { session, accept, method = 'GET', extraHeaders = {}, requestBody } = {}) {
   const url = new URL(path, baseUrl);
-  const headers = { 'x-request-id': `smoke-${randomUUID()}` };
+  const headers = { 'x-request-id': `smoke-${randomUUID()}`, ...extraHeaders };
   if (accept) headers.accept = accept;
   if (session) headers.cookie = session.cookieHeader();
-  const res = await fetch(url, { redirect: 'manual', headers, signal: AbortSignal.timeout(flags.timeoutMs) });
+  const res = await fetch(url, {
+    method,
+    body: requestBody,
+    redirect: 'manual',
+    headers,
+    signal: AbortSignal.timeout(flags.timeoutMs),
+  });
   const body = Buffer.from(await res.arrayBuffer());
   responsesScanned++;
   for (const leak of findLeaks(forbidden, { headers: res.headers, body })) {
@@ -284,7 +290,28 @@ await check(9, 'isolamento de papéis (colaborador)', async () => {
   expect(redirectTarget(audit) === '/ponto', `/painel/auditoria redirecionou para ${redirectTarget(audit)}`);
 });
 
-await check(10, 'nenhum segredo em cabeçalhos ou corpos', async () => {
+await check(10, 'origem das gravações e cache privado', async () => {
+  if (!sessions.employee) throw new Skip('sem sessão do colaborador');
+  // A04-03: gravação com Origin de outro site é recusada antes da sessão (sem Set-Cookie).
+  const forged = await http('/api/active-org', {
+    session: sessions.employee,
+    method: 'POST',
+    extraHeaders: { origin: 'https://smoke-outra-origem.invalid', 'content-type': 'application/json' },
+    requestBody: JSON.stringify({ organizationId: randomUUID() }),
+  });
+  expect(forged.status === 403, `POST com outra origem respondeu ${forged.status}`);
+  expect(JSON.parse(forged.text()).code === 'ORIGIN_REJECTED', 'POST com outra origem sem ORIGIN_REJECTED');
+  expect(!forged.headers.get('set-cookie'), 'resposta recusada trouxe Set-Cookie');
+  expect((forged.headers.get('cache-control') ?? '').includes('no-store'), 'resposta recusada sem no-store');
+  // Página e API autenticadas (inclusive a resposta de erro) não podem ir para cache compartilhado.
+  for (const [path, status] of [['/ponto', 200], ['/api/payroll/export', 403]]) {
+    const res = await http(path, { session: sessions.employee });
+    expect(res.status === status, `${path} respondeu ${res.status}`);
+    expect((res.headers.get('cache-control') ?? '').includes('no-store'), `${path} autenticado sem no-store`);
+  }
+});
+
+await check(11, 'nenhum segredo em cabeçalhos ou corpos', async () => {
   expect(responsesScanned > 0, 'nenhuma resposta foi analisada');
   const unique = [...new Set(leaks.map((l) => `${l.label} em ${l.where} de ${l.path}`))];
   expect(unique.length === 0, unique.join('; '));

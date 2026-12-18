@@ -13,6 +13,9 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1):54421\/?$/.test(SUPABASE_URL)) {
   throw new Error('E2E exige o Supabase local neuro-ponto (porta 54421).');
 }
 
+/** Chave pública (anon), para sessões de teste fora do navegador. */
+export const ANON_KEY = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
 const SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 if (!SERVICE_ROLE_KEY) {
   throw new Error('SUPABASE_SERVICE_ROLE_KEY ausente no .env.local (necessario apenas para verificacoes E2E).');

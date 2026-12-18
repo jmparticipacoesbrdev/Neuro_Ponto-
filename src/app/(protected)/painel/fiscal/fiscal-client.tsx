@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatDateTimeInTimeZone } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface CompanyOption {
   id: string;
@@ -51,7 +52,7 @@ export function FiscalClient({
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(url, { cache: 'no-store' });
+      const response = await apiFetch(url, { cache: 'no-store' });
       if (!response.ok || response.headers.get('content-type') !== 'application/zip') {
         const message = await response.json().catch(() => null);
         setError(message?.message ?? 'Falha ao emitir o arquivo.');

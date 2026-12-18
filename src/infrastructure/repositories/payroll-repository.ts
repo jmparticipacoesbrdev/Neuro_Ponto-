@@ -107,9 +107,9 @@ export async function getPayrollReport(filter: PayrollReportFilter): Promise<Pay
 
   const { periodStart, periodEnd } = getMonthPeriodBounds(filter.referenceMonth);
 
-  const [sheets, employees, vacations] = await Promise.all([
-    readAll((from, to) => {
-      let query = db
+  const [allSheets, employees, vacations] = await Promise.all([
+    readAll((from, to) =>
+      db
         .from('monthly_timesheets')
         .select(
           'id, employee_id, status, reference_month, period_start, period_end, totals_json, snapshot_json, employees!inner ( full_name, cpf, esocial_registration, branch_id )',
@@ -117,10 +117,10 @@ export async function getPayrollReport(filter: PayrollReportFilter): Promise<Pay
         )
         .eq('organization_id', filter.organizationId)
         .eq('company_id', filter.companyId)
-        .eq('reference_month', filter.referenceMonth);
-      if (filter.branchId) query = query.eq('employees.branch_id', filter.branchId);
-      return query.order('id').range(from, to);
-    }),
+        .eq('reference_month', filter.referenceMonth)
+        .order('id')
+        .range(from, to),
+    ),
     readAll((from, to) => {
       let query = db
         .from('employees')
@@ -146,6 +146,18 @@ export async function getPayrollReport(filter: PayrollReportFilter): Promise<Pay
         .range(from, to),
     ),
   ]);
+
+  // A05-01: o espelho fechado pertence à filial gravada no fechamento, não à filial atual
+  // do colaborador (que pode ter sido transferido depois). Espelhos antigos sem branchId
+  // caem na filial atual.
+  const sheets = filter.branchId
+    ? allSheets.filter((s) => {
+        const snapshot = s.snapshot_json as Record<string, unknown> | null;
+        const closedBranch =
+          snapshot && typeof snapshot.branchId === 'string' ? snapshot.branchId : s.employees.branch_id;
+        return closedBranch === filter.branchId;
+      })
+    : allSheets;
 
   const sources: PayrollSheetSource[] = sheets.map((s) => {
     const snapshot = s.snapshot_json as Record<string, unknown> | null;
@@ -176,7 +188,7 @@ export async function getPayrollReport(filter: PayrollReportFilter): Promise<Pay
     })),
   );
 
-  const closed = new Set(lines.map((l) => l.employeeId));
+  const closed = new Set(allSheets.map((s) => s.employee_id));
   const openEmployees = employees
     .filter((e) => !closed.has(e.id))
     .map((e) => ({ employeeId: e.id, fullName: e.full_name }))
@@ -219,7 +231,10 @@ export class PayrollAuditError extends Error {
   }
 }
 
-/** Registra PAYROLL_EXPORTED (RPC com a sessão do usuário). Sem auditoria, sem arquivo. */
+/**
+ * Registra PAYROLL_EXPORTED (RPC com a sessão do usuário) para um arquivo JÁ gerado, com o
+ * SHA-256 e o tamanho dos bytes que serão entregues (A09-03). Sem auditoria, sem arquivo.
+ */
 export async function logPayrollExport(input: {
   organizationId: string;
   companyId: string;
@@ -227,6 +242,8 @@ export async function logPayrollExport(input: {
   branchId: string | null;
   format: 'csv' | 'xlsx';
   rowCount: number;
+  fileSha256: string;
+  byteSize: number;
 }): Promise<string> {
   const db = await createSupabaseServerClient();
   const { data, error } = await db.rpc('log_payroll_export', {
@@ -236,6 +253,8 @@ export async function logPayrollExport(input: {
     p_branch_id: input.branchId as string,
     p_format: input.format,
     p_row_count: input.rowCount,
+    p_file_sha256: input.fileSha256,
+    p_byte_size: input.byteSize,
   });
   if (error || typeof data !== 'string') throw new PayrollAuditError();
   return data;

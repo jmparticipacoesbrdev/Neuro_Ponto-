@@ -5,7 +5,10 @@ export interface PunchReceiptPdfInput {
   companyLegalName: string;
   companyCnpj: string;
   branchName: string;
+  /** Fuso capturado no registro da batida (rep_fiscal_records.zone), nunca o fuso atual da filial. */
   branchTimezone: string;
+  /** true quando o fuso foi reconstruído na implantação do REP-P (registro legado). */
+  timeZoneReconstructed?: boolean;
   employeeFullName: string;
   employeeCpf: string;
   nsr: number;
@@ -57,6 +60,10 @@ export interface MonthlyTimesheetPdfInput {
     onCallStandbyMinutes: number;
   };
   days: readonly TimesheetDayPdfRow[];
+}
+
+export function formatReceiptTimeZone(zone: string, reconstructed: boolean): string {
+  return reconstructed ? `${zone} (reconstruído na implantação)` : zone;
 }
 
 export function sanitizeWinAnsi(input: string): string {
@@ -235,7 +242,15 @@ export async function generatePunchReceiptPdf(
 
   y -= 40;
   drawLabeledField(page, 'Filial / Unidade', input.branchName, margin, y, fontBold, fontRegular);
-  drawLabeledField(page, 'Fuso Horário', input.branchTimezone, margin + 320, y, fontBold, fontRegular);
+  drawLabeledField(
+    page,
+    'Fuso Horário',
+    formatReceiptTimeZone(input.branchTimezone, input.timeZoneReconstructed ?? false),
+    margin + 320,
+    y,
+    fontBold,
+    fontRegular,
+  );
 
   // Dados do Trabalhador
   y -= 48;

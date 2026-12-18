@@ -79,7 +79,7 @@ async function employments(db: Client, p: Period): Promise<Employment[]> {
       db
         .from('punch_adjustments')
         .select(
-          'id,employee_id,adjustment_type,target_punch_id,requested_punched_at,reason,shift_date',
+          'id,employee_id,adjustment_type,target_punch_id,requested_punched_at,reason,shift_date,time_zone',
           { count: 'exact' },
         )
         .eq('organization_id', organizationId)
@@ -165,7 +165,8 @@ async function employments(db: Client, p: Period): Promise<Employment[]> {
           type,
           pair,
           source: 'I',
-          stamp: dh(inclusion.requested_punched_at, snapshot.branchTimezone),
+          // A08-02: fuso congelado na aprovação; inclusões antigas seguem o do espelho.
+          stamp: dh(inclusion.requested_punched_at, inclusion.time_zone ?? snapshot.branchTimezone),
           reason: inclusion.reason,
         });
       } else {

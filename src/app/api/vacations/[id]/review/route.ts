@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -32,14 +33,10 @@ export async function POST(
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'REVIEW_ERROR';
-    const status =
-      code === 'SELF_APPROVAL_FORBIDDEN' || code === 'FORBIDDEN'
-        ? 403
-        : code === 'ALREADY_REVIEWED'
-          ? 409
-          : 422;
-    return NextResponse.json({ code, message: error.message }, { status });
+    // A09-01: o banco recusa férias que tocam competência fechada.
+    return apiErrorResponse(error, '/api/vacations/[id]/review', {
+      PERIOD_CLOSED: { message: 'Competência fechada: as férias deste período não podem ser alteradas.' },
+    });
   }
 
   return NextResponse.json({ review: data });

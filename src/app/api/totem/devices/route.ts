@@ -33,7 +33,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const scope = await activeWrite();
+  // A03-03: filial de outra organização responde igual a uma inexistente.
+  const scope = await activeWrite(undefined, { table: 'branches', id: parsed.data.branchId });
   if (scope instanceof NextResponse) return scope;
 
   try {
@@ -66,7 +67,8 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const scope = await activeWrite();
+  // A03-03: totem de outra organização responde igual a um inexistente.
+  const scope = await activeWrite(undefined, { table: 'totem_devices', id: parsed.data.deviceId });
   if (scope instanceof NextResponse) return scope;
 
   try {

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface TotemLgpdClientProps {
   employeeId: string;
@@ -76,7 +77,7 @@ export function TotemLgpdClient({
         };
 
     try {
-      const res = await fetch('/api/totem/punch-qr', {
+      const res = await apiFetch('/api/totem/punch-qr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -109,7 +110,7 @@ export function TotemLgpdClient({
     setLgpdError(null);
     setLgpdFeedback(null);
     try {
-      const res = await fetch('/api/lgpd/biometrics/consent', {
+      const res = await apiFetch('/api/lgpd/biometrics/consent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accepted: true, employeeId }),
@@ -132,7 +133,7 @@ export function TotemLgpdClient({
     setLgpdError(null);
     setLgpdFeedback(null);
     try {
-      const res = await fetch('/api/lgpd/biometrics/revoke', {
+      const res = await apiFetch('/api/lgpd/biometrics/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -161,7 +162,7 @@ export function TotemLgpdClient({
     setLgpdError(null);
     setLgpdFeedback(null);
     try {
-      const res = await fetch('/api/totem/pin', {
+      const res = await apiFetch('/api/totem/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin }),

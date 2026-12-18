@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface VacationRow {
   id: string;
@@ -70,7 +71,7 @@ export function FeriasSobreavisoClient({
         return;
       }
 
-      const res = await fetch(`/api/vacations/${id}/review`, {
+      const res = await apiFetch(`/api/vacations/${id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision, reviewNote }),
@@ -93,7 +94,7 @@ export function FeriasSobreavisoClient({
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/on-call', {
+      const res = await apiFetch('/api/on-call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,7 +123,7 @@ export function FeriasSobreavisoClient({
   async function handleCancelOnCall(id: string) {
     setBusy(true);
     try {
-      await fetch('/api/on-call', {
+      await apiFetch('/api/on-call', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id }),

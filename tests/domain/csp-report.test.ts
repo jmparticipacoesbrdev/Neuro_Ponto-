@@ -26,7 +26,6 @@ describe('Normalização de relatórios de violação de CSP', () => {
         sourceFile: 'https://app.neuroponto.com.br/_next/static/chunks/a.js',
         line: 10,
         column: 5,
-        sample: null,
       },
     ]);
   });
@@ -59,7 +58,9 @@ describe('Normalização de relatórios de violação de CSP', () => {
       directive: 'script-src-attr',
       disposition: 'enforce',
     });
-    expect(report!.sample).toHaveLength(40);
+    // A04-02: a amostra (trecho da página/script) não é necessária ao diagnóstico e não vai ao log.
+    expect(report).not.toHaveProperty('sample');
+    expect(JSON.stringify(report)).not.toContain('document.cookie');
   });
 
   it('mantém palavras-chave (inline/eval/data) e reduz URLs data:/blob: ao esquema', () => {

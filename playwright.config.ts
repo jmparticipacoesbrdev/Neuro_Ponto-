@@ -49,6 +49,8 @@ export default defineConfig({
     env: {
       ...localEnv,
       SUPABASE_SERVICE_ROLE_KEY: '',
+      // A04-03: origem pública aceita nas gravações (obrigatória em produção).
+      APP_ORIGINS: `http://127.0.0.1:${PORT}`,
       NODE_ENV: 'production',
       PORT: String(PORT),
       HOSTNAME: '127.0.0.1',

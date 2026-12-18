@@ -8,6 +8,7 @@ const base = {
   CLOSURE_HMAC_KEY: HEX,
   BIOMETRIC_ENCRYPTION_KEY: 'cd'.repeat(32),
   NODE_ENV: 'production',
+  APP_ORIGINS: 'https://ponto.example.com',
 };
 
 describe('evaluateServerEnv — validação fail-fast do ambiente', () => {
@@ -99,5 +100,24 @@ describe('evaluateServerEnv — validação fail-fast do ambiente', () => {
         'TRUSTED_PROXY_COUNT',
       ]);
     }
+  });
+
+  it('A04-03: APP_ORIGINS obrigatória em produção, https fora de localhost, sem caminho nem curinga', () => {
+    const ok = evaluateServerEnv({ ...base, APP_ORIGINS: 'https://Ponto.Example.com, http://127.0.0.1:3100, http://localhost:3000' });
+    expect(ok.ok).toBe(true);
+    expect(ok.env?.appOrigins).toEqual(['https://ponto.example.com', 'http://127.0.0.1:3100', 'http://localhost:3000']);
+
+    const missing = evaluateServerEnv({ ...base, APP_ORIGINS: undefined });
+    expect(missing.issues).toEqual([{ variable: 'APP_ORIGINS', problem: expect.stringContaining('obrigatória') }]);
+
+    for (const bad of ['http://ponto.example.com', 'https://ponto.example.com/app', '*', 'ponto.example.com']) {
+      const r = evaluateServerEnv({ ...base, APP_ORIGINS: bad });
+      expect(r.issues.map((i) => i.variable), bad).toEqual(['APP_ORIGINS']);
+      expect(JSON.stringify(r.issues)).not.toContain(bad === '*' ? '"*"' : bad);
+    }
+
+    const dev = evaluateServerEnv({ ...base, NODE_ENV: 'development', APP_ORIGINS: undefined });
+    expect(dev.ok).toBe(true);
+    expect(dev.env?.appOrigins).toEqual([]);
   });
 });

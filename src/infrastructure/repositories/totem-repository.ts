@@ -1,4 +1,5 @@
 import 'server-only';
+import { classifyApiError } from '@/lib/api-errors';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import { getServerEnv } from '@/infrastructure/config/env';
 import { createSupabaseAnonServerClient } from '@/infrastructure/supabase/anon';
@@ -112,7 +113,9 @@ function mapRpcError(message: string): TotemServiceError {
       403,
     );
   }
-  return new TotemServiceError(code, message, 400);
+  // A04-01: demais códigos saem pelo catálogo público; a mensagem crua do banco não vaza.
+  const { status, body } = classifyApiError({ message });
+  return new TotemServiceError(body.code, body.message, status === 500 ? 400 : status);
 }
 
 export interface TotemDeviceSummary {

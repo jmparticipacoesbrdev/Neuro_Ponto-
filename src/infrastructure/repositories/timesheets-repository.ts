@@ -1,6 +1,7 @@
 import 'server-only';
 import { periodEnded } from '@/domain/timesheet/period';
 import { IncompleteReadError, readAll } from './complete-read';
+import { loadPunchTimeZones } from './punch-time-zones';
 import {
   calculateDay,
   calculateMonth,
@@ -18,9 +19,15 @@ import {
   type WorkScheduleConfig,
 } from '@/domain/clt';
 import type { GeofenceStatus, PunchType } from '@/domain/punch/integrity-hash';
-import { monthlyOnCall } from '@/domain/timesheet/monthly-on-call';
+import { competenceStartUtc, monthlyOnCall } from '@/domain/timesheet/monthly-on-call';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import { toApprovedDomainAdjustment } from './adjustments-repository';
+
+function localDateYmd(utc: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(utc));
+}
 
 export function getMonthPeriodBounds(referenceMonth: string): {
   periodStart: string;
@@ -102,6 +109,8 @@ export async function buildEmployeeMonthClosure(
       branch_id,
       full_name,
       cpf,
+      admission_date,
+      terminated_at,
       companies!inner ( id, legal_name, cnpj, time_bank_policy ),
       branches!inner ( id, name, timezone ),
       work_schedules!inner (
@@ -139,7 +148,8 @@ export async function buildEmployeeMonthClosure(
   const nextDay = endWindow.toISOString().slice(0, 10);
   endWindow.setUTCDate(endWindow.getUTCDate() + 2);
 
-  const [punchesRes, adjRes, holidaysRes, bankRes, vacRes, shifts] = await Promise.all([
+  const previousMonth = previousDay.slice(0, 7);
+  const [punchesRes, adjRes, holidaysRes, bankRes, vacRes, shifts, previousSheet] = await Promise.all([
     readAll((from, to) => supabase
       .from('time_punches')
       .select('*', { count: 'exact' })
@@ -172,7 +182,7 @@ export async function buildEmployeeMonthClosure(
       .order('id').range(from, to)),
     readAll((from, to) => supabase
       .from('vacation_requests')
-      .select('id, start_date, end_date', { count: 'exact' })
+      .select('id, start_date, end_date, abono_pecuniario_days', { count: 'exact' })
       .eq('employee_id', employeeId)
       .eq('status', 'APPROVED')
       .lte('start_date', periodEnd)
@@ -186,7 +196,14 @@ export async function buildEmployeeMonthClosure(
       .lt('starts_at', endWindow.toISOString())
       .gt('ends_at', startWindow.toISOString())
       .order('id').range(from, to)),
+    supabase
+      .from('monthly_timesheets')
+      .select('snapshot_json')
+      .eq('employee_id', employeeId)
+      .eq('reference_month', previousMonth)
+      .maybeSingle(),
   ]);
+  if (previousSheet.error) throw new IncompleteReadError(previousSheet.error.code);
 
   const vacationDates: string[] = [];
   for (const vr of vacRes) {
@@ -200,12 +217,19 @@ export async function buildEmployeeMonthClosure(
     }
   }
 
-  const punches: PunchEvent[] = punchesRes.map((p) => ({
-    id: p.id,
-    punchedAtUtc: p.punched_at,
-    punchType: p.punch_type as PunchType | null,
-    geofenceStatus: p.geofence_status as GeofenceStatus,
-  }));
+  // A05-01: cada batida é apurada no fuso em que foi capturada; sem ele o espelho não fecha.
+  const punchZones = await loadPunchTimeZones(supabase, punchesRes.map((p) => p.id));
+  const punches: PunchEvent[] = punchesRes.map((p) => {
+    const zone = punchZones.get(p.id);
+    if (!zone) throw new IncompleteReadError();
+    return {
+      id: p.id,
+      punchedAtUtc: p.punched_at,
+      punchType: p.punch_type as PunchType | null,
+      geofenceStatus: p.geofence_status as GeofenceStatus,
+      timeZone: zone.zone,
+    };
+  });
 
   const pendingAdjustmentsCount = adjRes.filter(a =>
     a.status === 'PENDING' && a.shift_date >= periodStart && a.shift_date <= periodEnd).length;
@@ -217,9 +241,22 @@ export async function buildEmployeeMonthClosure(
       return adjustment;
     });
 
-  const holidays = holidaysRes
-    .filter((h) => h.branch_id === null || h.branch_id === branch.id)
-    .map((h) => h.holiday_date);
+  // A05-01: feriado de filial vale para o dia conforme a filial onde as batidas foram feitas;
+  // dias sem batida seguem a filial atual.
+  const punchBranchesByDate = new Map<string, Set<string>>();
+  for (const p of punchesRes) {
+    const date = localDateYmd(p.punched_at, punchZones.get(p.id)!.zone);
+    const set = punchBranchesByDate.get(date) ?? new Set<string>();
+    set.add(p.branch_id);
+    punchBranchesByDate.set(date, set);
+  }
+  const holidays = [...new Set(holidaysRes
+    .filter((h) => {
+      if (h.branch_id === null) return true;
+      const punchBranches = punchBranchesByDate.get(h.holiday_date);
+      return punchBranches ? punchBranches.has(h.branch_id) : h.branch_id === branch.id;
+    })
+    .map((h) => h.holiday_date))];
 
   const historicalEntries: TimeBankLedgerEntry[] = bankRes.map((e) => ({
     id: e.id,
@@ -245,6 +282,9 @@ export async function buildEmployeeMonthClosure(
     schedule,
     holidays,
     vacationDates,
+    // D5: dias fora do contrato não são jornada esperada nem falta.
+    employmentStart: emp.admission_date,
+    employmentEnd: emp.terminated_at,
     punches: punches.filter(p => !used.has(p.id)),
     adjustments: approvedAdjustments,
   });
@@ -272,23 +312,46 @@ export async function buildEmployeeMonthClosure(
     used.add(pair.exitPunchId);
   }
   const next = adjacentDay(nextDay, punches.filter(p => !used.has(p.id)));
+  // A05-01: a competência começa exatamente onde a anterior terminou (fim UTC gravado no
+  // espelho anterior; espelhos antigos usam o fuso gravado neles).
+  const previousSnapshot = previousSheet.data?.snapshot_json as
+    | { onCall?: { untilUtc?: string }; branchTimezone?: string }
+    | null
+    | undefined;
+  const previousUntilUtc = previousSnapshot
+    ? (previousSnapshot.onCall?.untilUtc ??
+      competenceStartUtc(periodStart, previousSnapshot.branchTimezone ?? branch.timezone))
+    : undefined;
   const onCall = monthlyOnCall(branch.timezone, periodStart, periodEnd,
     shifts.map(s => ({ id: s.id, startsAtUtc: s.starts_at, endsAtUtc: s.ends_at })),
-    [previous, ...monthly.days, next], punches, approvedAdjustments);
+    [previous, ...monthly.days, next], punches, approvedAdjustments, previousUntilUtc);
   const snapshotJson = {
     revision,
     bankEntries: bankEntriesJson,
     onCall,
     companyLegalName: company.legal_name,
     companyCnpj: company.cnpj.trim(),
+    branchId: branch.id,
     branchName: branch.name,
     branchTimezone: branch.timezone,
     employeeFullName: emp.full_name,
     employeeCpf: emp.cpf.trim(),
+    employmentStart: emp.admission_date,
+    employmentEnd: emp.terminated_at,
     scheduleName: sched.name,
     schedule,
     holidays,
     days: monthly.days,
+    // A09-01: abono pecuniário e origem congelados; a folha lê daqui, não da base viva.
+    vacations: vacRes
+      .filter((v) => v.start_date >= periodStart && v.start_date <= periodEnd)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id.localeCompare(b.id))
+      .map((v) => ({
+        id: v.id,
+        startDate: v.start_date,
+        endDate: v.end_date,
+        abonoPecuniarioDays: v.abono_pecuniario_days,
+      })),
   };
 
   const totalsJson = {

@@ -2,6 +2,8 @@
 // Aceita o formato legado (report-uri, application/csp-report) e a Reporting API
 // (report-to, application/reports+json). Remove query/fragmento das URLs (podem conter
 // tokens, ex.: /ativar?token=) e limita tamanho e quantidade para não inflar os logs.
+// A amostra do script (sample/script-sample) é descartada: não é necessária ao diagnóstico
+// e pode conter trechos da página (A04-02).
 
 export interface CspViolationReport {
   documentUrl: string | null;
@@ -11,12 +13,10 @@ export interface CspViolationReport {
   sourceFile: string | null;
   line: number | null;
   column: number | null;
-  sample: string | null;
 }
 
 export const CSP_REPORT_CONTENT_TYPES = ['application/csp-report', 'application/reports+json'] as const;
 const MAX_REPORTS = 20;
-const MAX_SAMPLE = 40;
 const DIRECTIVE_PATTERN = /^[a-z-]{3,40}$/;
 const KEYWORDS = new Set(['inline', 'eval', 'wasm-eval', 'trusted-types-policy', 'trusted-types-sink', 'self']);
 
@@ -53,7 +53,6 @@ function fromFields(fields: {
   sourceFile: unknown;
   line: unknown;
   column: unknown;
-  sample: unknown;
 }): CspViolationReport | null {
   const directive = str(fields.directive, 64);
   if (!directive || !DIRECTIVE_PATTERN.test(directive)) return null;
@@ -67,7 +66,6 @@ function fromFields(fields: {
     sourceFile: sanitizeUrl(fields.sourceFile),
     line: int(fields.line),
     column: int(fields.column),
-    sample: str(fields.sample, MAX_SAMPLE),
   };
 }
 
@@ -87,7 +85,6 @@ export function normalizeCspReports(body: unknown, contentType: string): CspViol
       sourceFile: r['source-file'],
       line: r['line-number'],
       column: r['column-number'],
-      sample: r['script-sample'],
     });
     return normalized ? [normalized] : [];
   }
@@ -108,7 +105,6 @@ export function normalizeCspReports(body: unknown, contentType: string): CspViol
         sourceFile: r.sourceFile,
         line: r.lineNumber,
         column: r.columnNumber,
-        sample: r.sample,
       });
       if (normalized) out.push(normalized);
     }

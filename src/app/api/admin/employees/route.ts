@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { isValidCpf } from '@/domain/validators/cpf';
 import {
   canManageDirectory,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
+import { recordUnavailable } from '@/infrastructure/repositories/active-write';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 
 const createEmployeeSchema = z.object({
@@ -65,10 +67,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json(
-      { message: error.message },
-      { status: error.code === '23505' ? 409 : 422 },
-    );
+    return apiErrorResponse(error, '/api/admin/employees', { DUPLICATE: { message: 'Já existe um colaborador ativo com este CPF ou esta conta nesta empresa.' } });
   }
 
   return NextResponse.json({ employee: data }, { status: 201 });
@@ -104,11 +103,14 @@ export async function PATCH(request: Request) {
     .eq('id', parsed.data.id)
     .eq('organization_id', session.activeOrg.organizationId)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/admin/employees', { DUPLICATE: { message: 'Já existe um colaborador ativo com este CPF ou esta conta nesta empresa.' } });
   }
+
+  // A03-03: nenhuma linha (outra organização ou ID inexistente) → mesmo 404, nunca 500.
+  if (!data) return recordUnavailable();
 
   return NextResponse.json({ employee: data });
 }

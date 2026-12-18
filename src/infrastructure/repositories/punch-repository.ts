@@ -14,6 +14,7 @@ import {
   toApprovedDomainAdjustment,
   type AdjustmentListItemDTO,
 } from './adjustments-repository';
+import { loadPunchTimeZones } from './punch-time-zones';
 
 export interface PunchReceiptDTO {
   id: string;
@@ -215,6 +216,9 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
   ]);
 
   const rawPunches = punchRows ?? [];
+  // A05-01: cada batida é exibida e apurada no fuso em que foi capturada.
+  const zones = await loadPunchTimeZones(supabase, rawPunches.map((p) => p.id));
+  const zoneOf = (id: string) => zones.get(id)?.zone ?? branch.timezone;
   const approvedAdjustments: ApprovedAdjustment[] = (approvedAdjRows ?? [])
     .map(toApprovedDomainAdjustment)
     .filter((a): a is ApprovedAdjustment => a !== null);
@@ -227,7 +231,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     company_cnpj: company.cnpj.trim(),
     branch_id: p.branch_id,
     branch_name: branch.name,
-    branch_timezone: branch.timezone,
+    branch_timezone: zoneOf(p.id),
     employee_id: p.employee_id,
     employee_full_name: empRow.full_name,
     employee_cpf: empRow.cpf.trim(),
@@ -246,6 +250,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     punchedAtUtc: p.punched_at,
     punchType: p.punch_type as PunchType | null,
     geofenceStatus: p.geofence_status as GeofenceStatus,
+    timeZone: zoneOf(p.id),
   }));
 
   const todayCalculation = calculateDay({
@@ -257,7 +262,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
   });
 
   const todayPunches = receipts.filter(
-    (r) => getLocalDateString(new Date(r.punched_at), branch.timezone) === todayDate,
+    (r) => getLocalDateString(new Date(r.punched_at), r.branch_timezone) === todayDate,
   );
 
   return {
@@ -344,6 +349,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
     adjustmentsByEmp.set(row.employee_id, list);
   }
 
+  const windowZones = await loadPunchTimeZones(supabase, (punches ?? []).map((p) => p.id));
   const punchesByEmp = new Map<string, PunchEvent[]>();
   for (const p of punches ?? []) {
     const list = punchesByEmp.get(p.employee_id) ?? [];
@@ -352,6 +358,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
       punchedAtUtc: p.punched_at,
       punchType: p.punch_type as PunchType | null,
       geofenceStatus: p.geofence_status as GeofenceStatus,
+      timeZone: windowZones.get(p.id)?.zone,
     });
     punchesByEmp.set(p.employee_id, list);
   }
@@ -410,6 +417,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
     .order('punched_at', { ascending: false })
     .limit(30);
 
+  const recentZones = await loadPunchTimeZones(supabase, (recentRows ?? []).map((p) => p.id));
   const recentPunches: PunchReceiptDTO[] = (recentRows ?? []).map((p) => {
     const meta = empMap.get(p.employee_id);
     return {
@@ -420,7 +428,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
       company_cnpj: meta?.companyCnpj ?? '',
       branch_id: p.branch_id,
       branch_name: meta?.branchName ?? '',
-      branch_timezone: meta?.branchTimezone ?? 'America/Sao_Paulo',
+      branch_timezone: recentZones.get(p.id)?.zone ?? meta?.branchTimezone ?? 'America/Sao_Paulo',
       employee_id: p.employee_id,
       employee_full_name: meta?.fullName ?? p.employee_id,
       employee_cpf: meta?.cpf ?? '',

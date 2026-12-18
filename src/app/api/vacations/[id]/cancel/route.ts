@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -20,7 +21,7 @@ export async function POST(
   });
 
   if (error) {
-    return NextResponse.json({ message: error.message }, { status: 422 });
+    return apiErrorResponse(error, '/api/vacations/[id]/cancel');
   }
 
   return NextResponse.json({ vacation: data });

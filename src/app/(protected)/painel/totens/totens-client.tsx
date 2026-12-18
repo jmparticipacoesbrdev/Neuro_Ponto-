@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { apiFetch } from '@/lib/api-fetch';
 
 interface TotemDeviceItem {
   id: string;
@@ -100,7 +101,7 @@ export function TotensClient({
     setError(null);
     setCreatedKey(null);
     try {
-      const res = await fetch('/api/totem/devices', {
+      const res = await apiFetch('/api/totem/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ branchId, name: name.trim(), totpStepSeconds }),
@@ -128,7 +129,7 @@ export function TotensClient({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/totem/devices', {
+      const res = await apiFetch('/api/totem/devices', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId }),
@@ -151,7 +152,7 @@ export function TotensClient({
     setError(null);
     setPinFeedback(null);
     try {
-      const res = await fetch('/api/totem/pin', {
+      const res = await apiFetch('/api/totem/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ employeeId: pinTargetId, pin: pinValue }),
@@ -174,7 +175,7 @@ export function TotensClient({
     setError(null);
     setPinFeedback(null);
     try {
-      const res = await fetch('/api/lgpd/biometrics/revoke', {
+      const res = await apiFetch('/api/lgpd/biometrics/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -207,7 +208,7 @@ export function TotensClient({
     setError(null);
     setPinFeedback(null);
     try {
-      const res = await fetch('/api/totem/lockouts', {
+      const res = await apiFetch('/api/totem/lockouts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope: item.scope, subjectId: item.subjectId, reason }),
@@ -261,6 +262,34 @@ export function TotensClient({
           Abrir Tela do Totem (/totem)
         </Link>
       </div>
+
+      {initialDevices.every((d) => !d.active) ? (
+        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5">
+          <h2 className="text-sm font-bold text-indigo-950">
+            Comece em 3 passos com o Modo Totem
+          </h2>
+          <ol className="mt-3 grid gap-3 text-xs text-indigo-950 sm:grid-cols-3">
+            <li className="rounded-xl border border-indigo-200 bg-white p-3">
+              <span className="font-bold text-indigo-700">1. Cadastre o dispositivo</span>
+              <p className="mt-1 text-slate-700">
+                Escolha a filial abaixo e gere a chave única de pareamento.
+              </p>
+            </li>
+            <li className="rounded-xl border border-indigo-200 bg-white p-3">
+              <span className="font-bold text-indigo-700">2. Pareie o tablet em /totem</span>
+              <p className="mt-1 text-slate-700">
+                Abra <code>/totem</code> no tablet da portaria e cole a chave gerada.
+              </p>
+            </li>
+            <li className="rounded-xl border border-indigo-200 bg-white p-3">
+              <span className="font-bold text-indigo-700">3. Acompanhe em Tempo Real</span>
+              <p className="mt-1 text-slate-700">
+                Veja cada batida QR TOTP ou CPF+PIN aparecer ao vivo no Painel RH.
+              </p>
+            </li>
+          </ol>
+        </section>
+      ) : null}
 
       {error && (
         <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

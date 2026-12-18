@@ -1,6 +1,7 @@
 // Prepara o Supabase LOCAL do Neuro Ponto para a suite E2E (Playwright).
 // Uso exclusivo em desenvolvimento: recria o banco (portas 54420-54429),
-// sincroniza CLOSURE_HMAC_KEY no .env.local e roda o seed programatico.
+// sincroniza CLOSURE_HMAC_KEY no .env.local, libera a instalação nova (A10-02)
+// e roda o seed programatico.
 // Nunca toca em outros projetos Supabase (ex.: faixa 54321-54327).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -24,6 +25,13 @@ run('npx', ['supabase', 'db', 'reset', '--local']);
 
 console.log('[e2e] Sincronizando CLOSURE_HMAC_KEY no .env.local...');
 run('node', ['supabase/configure-closure-key.mjs']);
+
+// A10-02: banco recém-criado nasce em quarentena; libera antes do seed (sem organizações).
+console.log('[e2e] Liberando a instalação nova (restore-reconcile --initial-release)...');
+execFileSync('node', ['scripts/ops/restore-reconcile.mjs', '--initial-release'], {
+  stdio: 'inherit',
+  env: { ...process.env, DB_URL: 'postgresql://postgres:postgres@127.0.0.1:54422/postgres' },
+});
 
 console.log('[e2e] Rodando seed...');
 run('npm', ['run', 'db:seed']);

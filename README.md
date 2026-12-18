@@ -58,13 +58,13 @@ As rotas `/api/totem/kiosk-punch` e `/api/invitations/claim` consultam a RPC `co
 | `invitation_claim:ip` | 10 a cada 15 minutos |
 | `invitation_claim:user` | 5 a cada 15 minutos |
 
-Ao estourar o limite, a rota responde `429` com `Retry-After`. Se o banco estiver indisponível, a requisição passa e o log registra um erro (`rate-limit.unavailable`). O IP vem de `X-Forwarded-For`, conforme `TRUSTED_PROXY_COUNT`:
+Ao estourar o limite, a rota responde `429` com `Retry-After`. A RPC tem prazo de 2 s. Se o banco estiver indisponível ou lento, vale um limitador local por instância com os mesmos limites, e o log registra `rate-limit.unavailable`. Se a falha for de configuração (prova HMAC recusada, função ausente, resposta fora do contrato), o log registra `rate-limit.misconfigured`: os convites respondem `503` e o kiosk segue com o limitador local, para não parar a marcação. O IP de todas as rotas, inclusive o gravado como evidência em ciência de aviso, consentimento LGPD e assinatura do espelho, vem de `X-Forwarded-For`, conforme `TRUSTED_PROXY_COUNT`:
 
 | Valor | Cenário |
 |---|---|
 | `1` (padrão) | Nginx ou Caddy |
 | `2` | Cloudflare + Nginx |
-| `0` | Aplicação exposta direto. Os cabeçalhos são ignorados e o limite por IP passa a valer para todos os clientes juntos |
+| `0` | Aplicação exposta direto. Os cabeçalhos são ignorados, o limite por IP passa a valer para todos os clientes juntos e o IP das evidências fica vazio |
 
 O limite `kiosk_punch:cpf` (10) fica acima do bloqueio do banco, que dispara após 5 falhas. Assim, o bloqueio atua primeiro e o desbloqueio feito pelo RH vale na hora. Os 10 funcionam como teto contra força bruta.
 
@@ -99,13 +99,17 @@ Procedimentos de produção (backup, janela de manutenção, guarda legal de 5 a
 scripts/ops/backup-verify.sh                       # local: dump + SHA-256 + restauração verificada em banco temporário
 DB_URL=... node scripts/ops/rotate-keys.mjs biometric --old-key-file F --new-key-file F [--apply]
 DB_URL=... node scripts/ops/rotate-keys.mjs closure --out-file F [--apply]
+DB_URL=... node scripts/ops/access-ledger.mjs snapshot --dir D --key-file F   # retrato assinado dos acessos (cron)
+DB_URL=... node scripts/ops/restore-reconcile.mjs --ledger-dir D --key-file F --dump F [--dry-run]
 ```
 
 Sem `--apply`, a rotação roda em dry-run. Os backups locais vão para `./backups/` (ignorado pelo git).
 
+Restauração (A10-02): um banco restaurado nasce em **quarentena**, e a API responde 503 `RESTORE_QUARANTINE` até `restore-reconcile` aplicar o último retrato do registro de acessos. Isso evita que desligamentos, bloqueios, revogações e trocas de PIN ou senha feitos depois do backup sejam desfeitos. Banco novo e vazio é liberado com `restore-reconcile --initial-release`, que `npm run db:reset`, o E2E e o CI já executam.
+
 ### Smoke test de produção
 
-`npm run smoke` confere um build standalone, um container ou um deploy real em 10 verificações: health, cabeçalhos, redirecionamentos sem sessão, `/ponto`, PDF oficial, `/totem`, painel do RH, exportação de folha, isolamento de papéis e ausência de segredos nas respostas. Ele usa contas de smoke dedicadas e não usa `service_role`. Veja a configuração e as travas em [docs/operacao-producao.md](docs/operacao-producao.md#6-smoke-test-de-produção).
+`npm run smoke` confere um build standalone, um container ou um deploy real em 11 verificações: health, cabeçalhos, redirecionamentos sem sessão, `/ponto`, PDF oficial, `/totem`, painel do RH, exportação de folha, isolamento de papéis, origem das gravações e cache privado, e ausência de segredos nas respostas. Ele usa contas de smoke dedicadas e não usa `service_role`. Veja a configuração e as travas em [docs/operacao-producao.md](docs/operacao-producao.md#6-smoke-test-de-produção).
 
 ## Estado da Fase 4 (Go-Live)
 
@@ -139,9 +143,13 @@ A tela `/painel/relatorios` e a rota `GET /api/payroll/export?companyId=&month=Y
 | `FALTA` | Faltas e atrasos descontados na folha, após a compensação no banco |
 | `BH_CRED`, `BH_DEB`, `BH_SALDO` e `BH_EXP` | Movimentos e saldo final do banco de horas |
 | `SOBREAV` e `ACION` | Sobreaviso equivalente (1/3) e horas acionadas |
-| `ABONO_MIN`, `FERIAS_DIAS` e `ABONO_PEC_DIAS` | Ausências abonadas, dias de férias e abono pecuniário das férias iniciadas na competência |
+| `ABONO_MIN`, `FERIAS_DIAS` e `ABONO_PEC_DIAS` | Ausências abonadas, dias de férias e abono pecuniário das férias iniciadas na competência. O abono vem congelado no espelho fechado |
 
-O CSV usa UTF-8 com BOM, `;`, CRLF e horas centesimais com vírgula, e neutraliza fórmulas nos campos de texto. O XLSX traz horas decimais exatas na aba Folha e indicadores e totais na aba Resumo. O filtro de filial usa a filial atual do colaborador, e o arquivo mostra a filial gravada no espelho. Os valores em reais e o mapeamento para as rubricas do software de folha ficam fora do sistema.
+O CSV usa UTF-8 com BOM, `;`, CRLF e horas centesimais com vírgula, e neutraliza fórmulas nos campos de texto. O XLSX traz as mesmas linhas na aba Folha e indicadores e totais na aba Resumo.
+
+**Arredondamento.** Cada rubrica de horas de cada colaborador é convertida de minutos para centésimos de hora **uma única vez**: a meia unidade sobe, com sinal simétrico (−1 min vira −0,02). O CSV e a aba Folha trazem exatamente esse valor. O total em horas do Resumo é a soma dos valores arredondados das linhas, e portanto bate com a soma do CSV. Ao lado, a coluna "Total (min)" traz o total exato em minutos, para conciliar com a apuração. A diferença entre os dois totais é de no máximo 0,005 h por linha. Os indicadores gerenciais do Resumo (horas extras geradas) vêm dos minutos brutos e são arredondados uma vez no total, porque não são lançamento de folha.
+
+O filtro de filial usa a filial gravada no espelho fechado; espelhos anteriores a esse campo usam a filial atual do colaborador. Os valores em reais e o mapeamento para as rubricas do software de folha ficam fora do sistema.
 
 ## Permissões por organização
 

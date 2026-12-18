@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
 import { z } from 'zod';
 import {
   clientIpKey,
@@ -49,20 +50,7 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const code = error.message.split(':')[0]?.trim() ?? 'CLAIM_ERROR';
-    const messages: Record<string, { status: number; message: string }> = {
-      CPF_MISMATCH: { status: 403, message: 'CPF nao confere com o cadastro do convite.' },
-      INVITATION_INVALID: { status: 404, message: 'Convite nao encontrado.' },
-      INVITATION_REVOKED: { status: 410, message: 'Este convite foi revogado pelo RH.' },
-      INVITATION_EXPIRED: { status: 410, message: 'Este convite expirou. Solicite um novo ao RH.' },
-      INVITATION_ALREADY_CLAIMED: { status: 409, message: 'Este convite ja foi utilizado.' },
-      EMPLOYEE_ALREADY_LINKED: { status: 409, message: 'Este colaborador ja possui conta vinculada.' },
-    };
-    const mapped = messages[code];
-    return NextResponse.json(
-      { code, message: mapped?.message ?? error.message },
-      { status: mapped?.status ?? 422 },
-    );
+    return apiErrorResponse(error, '/api/invitations/claim');
   }
 
   return NextResponse.json({ linked: data });

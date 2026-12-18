@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { apiErrorResponse } from '@/infrastructure/observability/api-error-response';
+import { domainErrorCode } from '@/lib/api-errors';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
 
@@ -14,9 +16,11 @@ const registerPunchSchema = z.object({
   clientRecordedAt: z.string().datetime().nullable().optional(),
 });
 
-function extractErrorCode(message: string): string {
-  const prefix = message.split(':')[0]?.trim() ?? '';
-  return prefix;
+function geofenceDistances(message: string): string | null {
+  const match = /distance=(\d+(?:\.\d+)?)m effective=(\d+(?:\.\d+)?)m radius=(\d+(?:\.\d+)?)m/.exec(message);
+  if (!match) return null;
+  const [distance, effective, radius] = match.slice(1).map((n) => Math.round(Number(n)));
+  return `distância ${distance} m, efetiva ${effective} m, raio ${radius} m`;
 }
 
 export async function POST(request: Request) {
@@ -47,6 +51,36 @@ export async function POST(request: Request) {
   if (scope instanceof NextResponse) return scope;
   const { supabase, organizationId } = scope;
 
+  // Politica de canais por filial (Fase 5C): valida se o canal (WEB/MOBILE/TOTEM) esta liberado
+  const user = supabase.auth?.getUser
+    ? (await supabase.auth.getUser()).data.user
+    : null;
+  if (user) {
+    const empQuery = supabase
+      .from('employees')
+      .select('id, branches!inner(allowed_punch_channels)')
+      .eq('organization_id', organizationId)
+      .eq('active', true);
+    const { data: empRow } = input.employeeId
+      ? await empQuery.eq('id', input.employeeId).maybeSingle()
+      : await empQuery.eq('user_id', user.id).maybeSingle();
+
+    if (empRow) {
+      const branch = Array.isArray(empRow.branches) ? empRow.branches[0] : empRow.branches;
+      const allowed = branch?.allowed_punch_channels ?? ['WEB', 'MOBILE', 'TOTEM'];
+      if (!allowed.includes(input.source)) {
+        return NextResponse.json(
+          {
+            code: 'CHANNEL_NOT_ALLOWED',
+            message:
+              'Esta filial não permite registro de ponto por este canal. Utilize um canal autorizado (ex.: Totem).',
+          },
+          { status: 403 },
+        );
+      }
+    }
+  }
+
   const { data, error } = await supabase.rpc('register_punch', {
     p_idempotency_key: input.idempotencyKey,
     p_source: input.source,
@@ -60,7 +94,7 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    const code = extractErrorCode(error.message);
+    const code = domainErrorCode(error);
 
     if (code === 'LOCATION_REQUIRED' || code === 'OUT_OF_GEOFENCE') {
       // Log auditavel da tentativa recusada no modo STRICT usando a sessao do proprio usuario (nunca service_role)
@@ -72,57 +106,15 @@ export async function POST(request: Request) {
         p_longitude: input.longitude ?? undefined,
         p_accuracy_meters: input.accuracyMeters ?? undefined,
       });
-
-      const friendly =
-        code === 'LOCATION_REQUIRED'
-          ? 'Localizacao obrigatoria pela politica da filial. Ative o GPS para registrar o ponto.'
-          : `Fora da cerca eletronica permitida (${error.message.replace('OUT_OF_GEOFENCE:', '').trim()}).`;
-
-      return NextResponse.json({ code, message: friendly }, { status: 422 });
     }
 
-    if (code === 'PUNCH_TOO_SOON') {
-      return NextResponse.json(
-        {
-          code,
-          message: 'Aguarde pelo menos 60 segundos entre batidas consecutivas.',
-        },
-        { status: 429 },
-      );
-    }
-
-    if (code === 'AMBIGUOUS_EMPLOYMENT') {
-      return NextResponse.json(
-        {
-          code,
-          message:
-            'Multiplos vinculos ativos encontrados. Selecione a organizacao antes de bater o ponto.',
-        },
-        { status: 409 },
-      );
-    }
-
-    if (code === 'EMPLOYEE_INACTIVE') {
-      return NextResponse.json(
-        {
-          code,
-          message: 'Nenhum perfil ativo de colaborador encontrado para este usuario.',
-        },
-        { status: 403 },
-      );
-    }
-
-    if (code === 'UNAUTHORIZED') {
-      return NextResponse.json(
-        { code, message: 'Usuario nao autenticado.' },
-        { status: 401 },
-      );
-    }
-
-    return NextResponse.json(
-      { code: code || 'PUNCH_ERROR', message: error.message },
-      { status: 400 },
-    );
+    // A04-01: só números saem da mensagem do banco; o texto é montado aqui.
+    const distances = code === 'OUT_OF_GEOFENCE' ? geofenceDistances(error.message) : null;
+    return apiErrorResponse(error, '/api/punches', {
+      ...(distances ? { OUT_OF_GEOFENCE: { message: `Fora da cerca eletrônica permitida (${distances}).` } } : {}),
+      EMPLOYEE_INACTIVE: { message: 'Nenhum perfil ativo de colaborador encontrado para este usuário.' },
+      UNAUTHORIZED: { message: 'Usuário não autenticado.' },
+    });
   }
 
   return NextResponse.json({ receipt: data }, { status: 201 });

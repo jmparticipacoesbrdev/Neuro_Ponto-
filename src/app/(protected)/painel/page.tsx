@@ -6,6 +6,7 @@ import {
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
 import { listKioskLockoutsForOrg } from '@/infrastructure/repositories/totem-repository';
+import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import {
   formatCpf,
   formatDateTimeInTimeZone,
@@ -39,13 +40,42 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
     return null;
   }
 
-  const [dashboard, liveStatus, lockouts] = await Promise.all([
-    getPanelDashboard(activeOrg.organizationId, params.date),
-    getPanelLiveStatus(activeOrg.organizationId),
-    canManageDirectory(activeOrg.role)
-      ? listKioskLockoutsForOrg(activeOrg.organizationId)
-      : Promise.resolve([]),
-  ]);
+  const supabase = await createSupabaseServerClient();
+  const [dashboard, liveStatus, lockouts, compCount, branchCount, schedCount, empCount] =
+    await Promise.all([
+      getPanelDashboard(activeOrg.organizationId, params.date),
+      getPanelLiveStatus(activeOrg.organizationId),
+      canManageDirectory(activeOrg.role)
+        ? listKioskLockoutsForOrg(activeOrg.organizationId)
+        : Promise.resolve([]),
+      supabase
+        .from('companies')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', activeOrg.organizationId)
+        .eq('active', true),
+      supabase
+        .from('branches')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', activeOrg.organizationId)
+        .eq('active', true),
+      supabase
+        .from('work_schedules')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', activeOrg.organizationId),
+      supabase
+        .from('employees')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', activeOrg.organizationId)
+        .eq('active', true),
+    ]);
+
+  const onboardingSteps = [
+    { label: 'Cadastrar empresa (CNPJ)', done: (compCount.count ?? 0) > 0 },
+    { label: 'Criar filial e cerca eletrônica', done: (branchCount.count ?? 0) > 0 },
+    { label: 'Definir escala de trabalho', done: (schedCount.count ?? 0) > 0 },
+    { label: 'Cadastrar primeiro colaborador', done: (empCount.count ?? 0) > 0 },
+  ];
+  const onboardingDone = onboardingSteps.filter((s) => s.done).length;
 
   return (
     <div className="space-y-6">
@@ -96,6 +126,43 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
           </Link>
         </div>
       )}
+
+      {/* Checklist Comecar a Usar (exibido apenas enquanto organizacao nao concluiu os 4 passos) */}
+      {onboardingDone < onboardingSteps.length ? (
+        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-indigo-950">
+                Começar a Usar ({onboardingDone}/{onboardingSteps.length})
+              </h2>
+              <p className="text-xs text-slate-700">
+                Conclua a configuração inicial da organização para começar a operar.
+              </p>
+            </div>
+            <Link
+              href="/painel/cadastros"
+              className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800"
+            >
+              Ir para Cadastros
+            </Link>
+          </div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-4 text-xs">
+            {onboardingSteps.map((step) => (
+              <li
+                key={step.label}
+                className={`rounded-xl border px-3 py-2 font-medium ${
+                  step.done
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-indigo-200 bg-white text-slate-800'
+                }`}
+              >
+                {step.done ? '✓ ' : '○ '}
+                {step.label}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* Equipe em tempo real */}
       <LiveStatusClient initialData={liveStatus} />

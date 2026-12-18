@@ -1,5 +1,8 @@
 import 'server-only';
-import type { WorkSchedule } from '../clt/types';
+import type { PunchPair, WorkSchedule } from '../clt/types';
+import { evaluateNightShift } from '../clt/night-shift';
+import { resolveDaySchedule } from '../clt/schedule';
+import { parseTimeToMinutes } from '../clt/timezone';
 import { isValidCpf } from '../validators/cpf';
 import {
   check,
@@ -29,17 +32,57 @@ export interface Employment {
   events: { type: '1' | '2' | '3' | '4'; date: string; minutes?: number }[];
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d(:00)?$/;
+
+function hasReferenceHours(s: WorkSchedule) {
+  return Boolean(s.entryTime && s.exitTime && HHMM.test(s.entryTime) && HHMM.test(s.exitTime));
+}
+
 function hours(s: WorkSchedule) {
   const { breakStartTime: start, breakEndTime: end } = s.config;
   check(Boolean(start) === Boolean(end), 'Intervalo contratual incompleto.');
   const values = [s.entryTime, ...(start && end ? [start, end] : []), s.exitTime];
   return values.map((v) => {
-    check(
-      v && /^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(v),
-      'Informe os horários contratuais da escala.',
-    );
+    check(v && HHMM.test(v), 'Informe os horários contratuais da escala.');
     return v.slice(0, 5).replace(':', '');
   });
+}
+
+/**
+ * A08-02: durJornada do registro 04. A jornada contratual (minutos de relógio, como o
+ * cálculo CLT a compara) mais a redução da hora noturna (Art. 73 §1º) dos horários de
+ * referência, inclusive prorrogação após as 05h quando a escala a admite. Com intervalo
+ * flutuante, considera-se o intervalo fora da faixa noturna sempre que couber.
+ */
+export function contractualDuration(s: WorkSchedule): number {
+  check(hasReferenceHours(s), 'Informe os horários contratuais da escala.');
+  const day = resolveDaySchedule('2000-01-03', {
+    ...s,
+    // Só interessa a jornada de um dia trabalhado; a âncora da 12x36 não altera a duração.
+    config: { ...s.config, anchorDate: '2000-01-03', workDays: [1] },
+  });
+  const expected = day.expectedMinutes;
+  const entry = parseTimeToMinutes(s.entryTime!);
+  const rawExit = parseTimeToMinutes(s.exitTime!);
+  const exit = rawExit <= entry ? rawExit + 1440 : rawExit;
+  const pair = (a: number, b: number): PunchPair => ({
+    entryPunchId: '',
+    exitPunchId: '',
+    entryMinute: a,
+    exitMinute: b,
+    durationMinutes: Math.max(0, b - a),
+  });
+  const fixedBreak = day.scheduledBreakStartMinute !== null && day.scheduledBreakEndMinute !== null;
+  const pairs = fixedBreak
+    ? [pair(entry, day.scheduledBreakStartMinute!), pair(day.scheduledBreakEndMinute!, exit)]
+    : [pair(entry, exit)];
+  const night = evaluateNightShift({
+    pairs,
+    nightExtensionEnabled: day.nightExtensionEnabled,
+    tolerancePerPunchMinutes: 0,
+  });
+  const eligible = Math.min(night.nightClockMinutes + night.nightExtensionMinutes, expected);
+  return expected + Math.round(eligible / 7);
 }
 
 export function generateAej(
@@ -84,7 +127,11 @@ export function generateAej(
       registrations.add(key);
       add(6, id, field(emp.registration, 30));
     }
-    const duration = emp.schedule.dailyExpectedMinutes;
+    check(
+      hasReferenceHours(emp.schedule),
+      `Escala sem horário de referência para o AEJ (vínculo ${field(emp.name, 150)}). Informe entrada e saída na escala.`,
+    );
+    const duration = contractualDuration(emp.schedule);
     check(
       Number.isInteger(duration) && duration > 0 && duration <= 1440,
       'Duração contratual inválida.',

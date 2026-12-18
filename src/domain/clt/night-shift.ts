@@ -37,16 +37,20 @@ export function evaluateNightShift(input: NightShiftInput): NightShiftResult {
   let nightClockMinutes = 0;
   let coreNightClockMinutes = 0;
 
+  // A05-01: cada par é avaliado no horário civil do fuso da ENTRADA, com a duração real
+  // (a saída pode ter sido gravada em outro fuso). Com o mesmo fuso, frameExit === exitMinute.
+  const frameExit = (pair: (typeof pairs)[number]) => pair.entryMinute + pair.durationMinutes;
+
   for (const pair of pairs) {
     const earlyOverlap = overlapMinutes(
       pair.entryMinute,
-      pair.exitMinute,
+      frameExit(pair),
       EARLY_MORNING_NIGHT_START,
       EARLY_MORNING_NIGHT_END,
     );
     const mainOverlap = overlapMinutes(
       pair.entryMinute,
-      pair.exitMinute,
+      frameExit(pair),
       NIGHT_WINDOW_START,
       NIGHT_WINDOW_END,
     );
@@ -57,7 +61,7 @@ export function evaluateNightShift(input: NightShiftInput): NightShiftResult {
   let nightExtensionMinutes = 0;
   if (nightExtensionEnabled && coreNightClockMinutes > 0) {
     const firstEntry = pairs[0]!.entryMinute;
-    const lastExit = pairs[pairs.length - 1]!.exitMinute;
+    const lastExit = frameExit(pairs[pairs.length - 1]!);
 
     // Nucleo noturno 22:00-05:00 cumprido pela entrada ate 22:00 (+ tolerancia) e saida final apos 05:00.
     // Intervalos intrajornada no meio nao quebram o direito e nao entram em eligibleNightClockMinutes.
@@ -66,9 +70,9 @@ export function evaluateNightShift(input: NightShiftInput): NightShiftResult {
       lastExit > NIGHT_WINDOW_END
     ) {
       for (const pair of pairs) {
-        if (pair.exitMinute > NIGHT_WINDOW_END) {
+        if (frameExit(pair) > NIGHT_WINDOW_END) {
           const extStart = Math.max(pair.entryMinute, NIGHT_WINDOW_END);
-          nightExtensionMinutes += Math.max(0, pair.exitMinute - extStart);
+          nightExtensionMinutes += Math.max(0, frameExit(pair) - extStart);
         }
       }
     }
