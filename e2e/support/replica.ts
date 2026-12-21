@@ -25,6 +25,8 @@ export async function startReplica(port = 3101): Promise<Replica> {
       HOSTNAME: '127.0.0.1',
       // Em produção as réplicas ficam atrás da mesma origem pública; aqui cada uma tem a sua.
       APP_ORIGINS: `${APP},${url}`,
+      // Igual ao webServer: 1 proxy confiável, independente do .env.local de desenvolvimento.
+      TRUSTED_PROXY_COUNT: '1',
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   });

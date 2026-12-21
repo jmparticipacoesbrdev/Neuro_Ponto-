@@ -51,6 +51,9 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: '',
       // A04-03: origem pública aceita nas gravações (obrigatória em produção).
       APP_ORIGINS: `http://127.0.0.1:${PORT}`,
+      // Os testes de rate limit simulam IPs pelo X-Forwarded-For (1 proxy confiável), mesmo
+      // que o .env.local de desenvolvimento use outro valor.
+      TRUSTED_PROXY_COUNT: '1',
       NODE_ENV: 'production',
       PORT: String(PORT),
       HOSTNAME: '127.0.0.1',
