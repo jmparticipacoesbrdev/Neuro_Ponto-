@@ -127,7 +127,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
         <Link
           href={tabHref('resumo')}
           aria-current={activeTab === 'resumo' ? 'page' : undefined}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+          className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${
             activeTab === 'resumo'
               ? 'bg-indigo-700 text-white'
               : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -138,7 +138,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
         <Link
           href={tabHref('historico')}
           aria-current={activeTab === 'historico' ? 'page' : undefined}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+          className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${
             activeTab === 'historico'
               ? 'bg-indigo-700 text-white'
               : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'

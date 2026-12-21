@@ -25,6 +25,19 @@ body {
   outline-offset: 2px;
 }
 
+/* Quem pede menos movimento não vê transições nem animações (e o axe do E2E não mede
+   cores no meio de uma transição). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
