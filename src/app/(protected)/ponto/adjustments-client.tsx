@@ -89,7 +89,7 @@ export function SelfAdjustmentsClient({
         titleId="ajustes-titulo"
         subtitle="As batidas originais nunca são alteradas; ajustes aprovados entram no cálculo."
         action={
-          <button type="button" onClick={() => setOpenForm((prev) => !prev)} className={buttonOutlineBlue}>
+          <button type="button" aria-expanded={openForm} onClick={() => setOpenForm((prev) => !prev)} className={buttonOutlineBlue}>
             {openForm ? (
               'Fechar'
             ) : (

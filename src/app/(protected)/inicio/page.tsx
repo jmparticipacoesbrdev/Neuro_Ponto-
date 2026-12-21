@@ -47,21 +47,25 @@ interface ListLink {
   pill: { label: string; tone: PillTone };
 }
 
+const summaryCardSize = 'min-h-32';
+
 function ListCard({
   icon,
   title,
   id,
   items,
   empty,
+  compact = false,
 }: {
   icon: React.ReactNode;
   title: string;
   id: string;
   items: ListLink[];
   empty: string;
+  compact?: boolean;
 }) {
   return (
-    <Card className="p-6" aria-labelledby={id}>
+    <Card className={compact ? `${summaryCardSize} self-start p-5` : 'p-6'} aria-labelledby={id}>
       <h2 id={id} className="flex items-center gap-3 border-b border-slate-100 pb-4 text-lg font-bold text-slate-900">
         <span className="text-slate-700">{icon}</span>
         {title}
@@ -103,8 +107,8 @@ export default async function InicioPage() {
   if (!profile) {
     return (
       <Card className="p-6 text-sm text-slate-700">
-        <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador não vinculado</h1>
-        <p className="mt-1">
+        <h1 className="ui-page-title">Perfil de colaborador não vinculado</h1>
+        <p className="ui-page-description">
           Seu usuário não tem cadastro de colaborador nesta organização, então não há jornada própria para mostrar.
         </p>
       </Card>
@@ -233,12 +237,12 @@ export default async function InicioPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Olá, {firstName}!</h1>
-        <p className="mt-0.5 text-slate-600">Aqui está o resumo da sua jornada.</p>
+        <h1 className="ui-page-title">Olá, {firstName}!</h1>
+        <p className="ui-page-description">Aqui está o resumo da sua jornada.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-        <Card className="p-6 sm:p-8" aria-labelledby="jornada-titulo">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="flex flex-col p-6 sm:p-8 lg:col-span-2" aria-labelledby="jornada-titulo">
           <div className="flex items-start gap-3">
             <IconCalendar size={28} className="text-blue-600" />
             <div>
@@ -282,12 +286,14 @@ export default async function InicioPage() {
             </div>
           </div>
 
-          <Link
-            href="/ponto"
-            className="mt-8 flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-6 py-4 text-base font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-700"
-          >
-            <IconClock size={22} /> Registrar ponto
-          </Link>
+          <div className="mt-auto pt-8">
+            <Link
+              href="/ponto"
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 px-6 py-4 text-base font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-700"
+            >
+              <IconClock size={22} /> Registrar ponto
+            </Link>
+          </div>
         </Card>
 
         <div className="grid grid-cols-1 gap-4">
@@ -295,16 +301,16 @@ export default async function InicioPage() {
             <Link
               key={s.href}
               href={s.href}
-              className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-blue-300"
+              className={`ui-surface ${summaryCardSize} flex items-center gap-4 p-5 transition-colors hover:border-blue-300`}
             >
               <IconTile>{s.icon}</IconTile>
-              <span className="flex-1">
+              <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium text-slate-600">{s.label}</span>
                 <span className={`block text-2xl font-extrabold tracking-tight tabular-nums ${s.className}`}>
                   {s.value}
                 </span>
               </span>
-              <IconChevronRight className="text-slate-400" />
+              <IconChevronRight className="shrink-0 text-slate-400" />
             </Link>
           ))}
         </div>
@@ -364,6 +370,7 @@ export default async function InicioPage() {
           title="Próximos eventos"
           items={eventos}
           empty="Nenhum evento agendado."
+          compact
         />
       </div>
     </div>

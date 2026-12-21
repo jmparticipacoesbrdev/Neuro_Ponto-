@@ -15,7 +15,7 @@ export function Card({
 } & React.HTMLAttributes<HTMLElement>) {
   return (
     <Tag
-      className={`rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(30,64,175,0.12)] ${className}`}
+      className={`ui-surface ${className}`}
       {...rest}
     >
       {children}
@@ -37,10 +37,10 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         {icon ? <span className="mt-0.5 text-blue-600">{icon}</span> : null}
-        <div>
+        <div className="min-w-0 wrap-break-word">
           <h2 id={titleId} className="text-lg font-bold tracking-tight text-slate-900">
             {title}
           </h2>
@@ -82,22 +82,22 @@ export function PageHeader({
   subtitle,
   actions,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex items-center gap-4">
-        <IconTile size="lg">{icon}</IconTile>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-          {subtitle ? <p className="mt-0.5 text-sm text-slate-600 sm:text-base">{subtitle}</p> : null}
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+        {icon ? <IconTile>{icon}</IconTile> : null}
+        <div className="min-w-0">
+          <h1 className="ui-page-title">{title}</h1>
+          {subtitle ? <p className="ui-page-description">{subtitle}</p> : null}
         </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    </header>
   );
 }
 
@@ -151,13 +151,13 @@ export function Pill({ tone, children, icon }: { tone: PillTone; children: React
 }
 
 export const buttonPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-blue-700 disabled:opacity-60';
 
 export const buttonSecondary =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-center text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
 
 export const buttonOutlineBlue =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-blue-300 bg-white px-5 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-300 bg-white px-5 py-2.5 text-center text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60';
 
 export const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20';
+  'min-h-11 w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 disabled:bg-slate-50 sm:text-sm';

@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, buttonPrimary } from '@/components/ui';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatDateTimeInTimeZone } from '@/lib/formatters';
@@ -90,7 +91,7 @@ export function FiscalClient({
       {busy && <p role="status">Gerando, assinando e registrando a emissão…</p>}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Exportar AFD (REP-P) */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="ui-surface p-6">
           <h2 className="text-base font-semibold text-slate-900">
             AFD — Arquivo Fonte de Dados (REP-P)
           </h2>
@@ -103,7 +104,7 @@ export function FiscalClient({
               aria-label="Empresa do arquivo fiscal"
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass}`}
             >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -117,14 +118,14 @@ export function FiscalClient({
                 type="date"
                 value={afdStart}
                 onChange={(e) => setAfdStart(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputClass} sm:w-auto`}
               />
               <input
                 aria-label="Data final do AFD"
                 type="date"
                 value={afdEnd}
                 onChange={(e) => setAfdEnd(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputClass} sm:w-auto`}
               />
             </div>
             <button
@@ -137,7 +138,7 @@ export function FiscalClient({
                   `/api/fiscal/afd?companyId=${companyId}&start=${afdStart}&end=${afdEnd}`,
                 )
               }
-              className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               Baixar AFD assinado (.zip)
             </button>
@@ -145,7 +146,7 @@ export function FiscalClient({
         </section>
 
         {/* Exportar AEJ */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="ui-surface p-6">
           <h2 className="text-base font-semibold text-slate-900">
             AEJ — Arquivo Eletrônico de Jornada
           </h2>
@@ -159,7 +160,7 @@ export function FiscalClient({
               aria-label="Empresa do arquivo fiscal"
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass}`}
             >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -172,7 +173,7 @@ export function FiscalClient({
               type="month"
               value={aejMonth}
               onChange={(e) => setAejMonth(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass}`}
             />
             <button
               type="button"
@@ -180,7 +181,7 @@ export function FiscalClient({
               onClick={() =>
                 triggerDownload(`/api/fiscal/aej?companyId=${companyId}&month=${aejMonth}`)
               }
-              className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              className={`w-full ${buttonPrimary}`}
             >
               Baixar AEJ assinado (.zip)
             </button>
@@ -189,12 +190,12 @@ export function FiscalClient({
       </div>
 
       {/* Historico auditavel de exportacoes */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden ui-surface">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">Histórico de emissões fiscais</h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Histórico de exportações fiscais" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -216,7 +217,7 @@ export function FiscalClient({
               ) : (
                 logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="px-4 py-3 font-mono font-semibold text-indigo-700">
+                    <td className="px-4 py-3 font-mono font-semibold text-blue-700">
                       {l.exportType}
                     </td>
                     <td className="px-4 py-3">

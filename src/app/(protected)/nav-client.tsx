@@ -115,11 +115,22 @@ export function NavClient({
   setConfirmedOrg(activeOrgId);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationRef = useRef<HTMLDialogElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [navError, setNavError] = useState<string | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) navigationRef.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -129,7 +140,10 @@ export function NavClient({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setUserMenuOpen(false);
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false);
+        accountButtonRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
@@ -235,7 +249,7 @@ export function NavClient({
   ];
 
   const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.href : pathname.startsWith(item.href);
+    pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
 
   const activeMembership = memberships.find((m) => m.organizationId === activeOrgId) ?? null;
   const nameForHeader = displayName?.trim() || email;
@@ -247,7 +261,7 @@ export function NavClient({
       <div className="space-y-1">
         {title ? (
           !compact ? (
-            <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="px-3 pt-3 pb-1 text-xs font-semibold text-slate-600">
               {title}
             </p>
           ) : (
@@ -262,28 +276,26 @@ export function NavClient({
               href={item.href}
               title={compact ? item.label : undefined}
               aria-current={active ? 'page' : undefined}
-              onClick={() => setMobileOpen(false)}
-              className={`group flex items-center gap-3 rounded-xl px-4 py-2.5 text-[15px] font-medium transition ${
-                compact ? 'justify-center px-0' : ''
+              onClick={() => navigationRef.current?.close()}
+              className={`group flex min-h-11 items-center gap-3 rounded-xl py-2 text-sm font-medium transition-colors ${
+                compact ? 'justify-center' : 'px-3'
               } ${
                 active
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                  ? 'bg-blue-50 font-semibold text-blue-800 ring-1 ring-inset ring-blue-200'
                   : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700'
               }`}
             >
               <span className="relative shrink-0">
                 {item.icon}
-                {compact && item.badge && item.badge > 0 ? (
+                {compact && (item.badge ?? 0) > 0 ? (
                   <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />
                 ) : null}
               </span>
               {!compact ? <span className="flex-1 truncate">{item.label}</span> : null}
-              {!compact && item.badge && item.badge > 0 ? (
+              {!compact && (item.badge ?? 0) > 0 ? (
                 <span
                   aria-label={`${item.badge} pendência(s)`}
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold leading-none ${
-                    active ? 'bg-white text-blue-700' : 'bg-rose-600 text-white'
-                  }`}
+                  className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white"
                 >
                   {item.badge}
                 </span>
@@ -295,16 +307,25 @@ export function NavClient({
     );
   };
 
-  const sidebarContent = (compact: boolean) => (
-    <div className="flex h-full flex-col border-r border-slate-200/80 bg-white">
-      <div className={`flex h-20 items-center ${compact ? 'justify-center' : 'px-5'}`}>
-        <Link href="/" aria-label="Neuro Ponto — início" onClick={() => setMobileOpen(false)}>
+  const sidebarContent = (compact: boolean, mobile = false) => (
+    <div className="flex h-full flex-col border-r border-slate-200 bg-white">
+      <div className={`flex h-16 shrink-0 items-center ${compact ? 'justify-center' : 'justify-between px-4'}`}>
+        <Link href="/" aria-label="Neuro Ponto — início" onClick={() => navigationRef.current?.close()}>
           <BrandLogo compact={compact} />
         </Link>
+        {mobile ? (
+          <button
+            type="button"
+            onClick={() => navigationRef.current?.close()}
+            className="min-h-11 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+          >
+            Fechar
+          </button>
+        ) : null}
       </div>
 
-      <nav aria-label="Navegação principal" className="flex-1 space-y-2 overflow-y-auto px-3 pb-4">
-        {renderGroup(null, personalItems, compact)}
+      <nav aria-label="Navegação principal" className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 pb-4">
+        {renderGroup('Meu ponto', personalItems, compact)}
         {renderGroup('Análise', analyzeItems, compact)}
         {renderGroup('Gestão', manageItems, compact)}
       </nav>
@@ -326,46 +347,51 @@ export function NavClient({
   );
 
   return (
-    <div className="flex min-h-screen bg-[var(--background)]">
+    <div className="app-shell flex min-h-dvh">
+      <a href="#conteudo-principal" className="no-print sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">
+        Ir para o conteúdo
+      </a>
       {/* Menu lateral (desktop) */}
       <aside
-        className={`no-print hidden shrink-0 transition-all duration-200 lg:block ${
+        className={`no-print hidden shrink-0 lg:block ${
           collapsed ? 'w-[84px]' : 'w-64'
         }`}
       >
-        <div className="sticky top-0 h-screen">{sidebarContent(collapsed)}</div>
+        <div className="sticky top-0 h-dvh">{sidebarContent(collapsed)}</div>
       </aside>
 
       {/* Menu lateral (celular) */}
-      {mobileOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu de navegação"
-          className="no-print fixed inset-0 z-50 flex lg:hidden"
-        >
-          <div className="h-full w-72 max-w-[85vw] shadow-2xl">{sidebarContent(false)}</div>
-          <button
-            type="button"
-            aria-label="Fechar menu"
-            onClick={() => setMobileOpen(false)}
-            className="flex-1 bg-slate-950/40"
-          />
-        </div>
-      ) : null}
+      <dialog
+        id="mobile-navigation"
+        ref={navigationRef}
+        aria-label="Menu de navegação"
+        onClose={() => setMobileOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="mobile-navigation no-print fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent backdrop:bg-slate-950/45 lg:hidden"
+      >
+        <div className="h-full w-72 max-w-[85vw]">{sidebarContent(false, true)}</div>
+      </dialog>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-20 items-center justify-between gap-3 border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur sm:px-8">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 sm:gap-3 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
+              onClick={() => {
+                navigationRef.current?.showModal();
+                setMobileOpen(true);
+              }}
               aria-label="Abrir menu de navegação"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+              aria-controls="mobile-navigation"
+              aria-expanded={mobileOpen}
+              aria-haspopup="dialog"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
             >
               <IconMenu />
             </button>
-            <span className="lg:hidden">
+            <span className={memberships.length > 1 ? 'hidden' : 'lg:hidden'}>
               <BrandLogo compact />
             </span>
 
@@ -375,7 +401,7 @@ export function NavClient({
                 value={activeOrgId ?? ''}
                 disabled={switching}
                 onChange={(e) => handleOrgChange(e.target.value)}
-                className="max-w-[14rem] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-300"
+                className="min-h-11 min-w-0 max-w-[14rem] truncate rounded-xl border border-slate-300 bg-white px-2 text-base font-medium text-slate-700 sm:px-3 sm:text-sm"
               >
                 {activeOrgId ? null : (
                   <option value="" disabled>
@@ -389,14 +415,14 @@ export function NavClient({
                 ))}
               </select>
             ) : memberships[0] ? (
-              <span className="hidden items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 sm:inline-flex">
+              <span className="hidden min-w-0 items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 sm:inline-flex">
                 <IconBuilding size={16} />
-                {memberships[0].organizationName}
+                <span className="truncate">{memberships[0].organizationName}</span>
               </span>
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             {canOpenPanel ? (
               <Link
                 href="/painel/aprovacoes"
@@ -405,7 +431,7 @@ export function NavClient({
                     ? `${pendingApprovalsCount} aprovação(ões) pendente(s)`
                     : 'Aprovações: nenhuma pendência'
                 }
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                className="relative inline-flex size-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               >
                 <IconBell size={22} />
                 {pendingApprovalsCount > 0 ? (
@@ -419,19 +445,19 @@ export function NavClient({
             <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
-                aria-haspopup="menu"
+                ref={accountButtonRef}
                 aria-expanded={userMenuOpen}
                 onClick={() => setUserMenuOpen((v) => !v)}
-                className="flex items-center gap-3 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-slate-50"
+                className="flex min-h-11 items-center gap-1.5 rounded-xl px-1.5 hover:bg-slate-50 sm:gap-3"
               >
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-sm font-bold text-white"
+                  className="inline-flex size-9 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white"
                 >
                   {initialsOf(nameForHeader)}
                 </span>
                 <span className="hidden text-left md:block">
-                  <span className="block text-sm font-semibold text-slate-900">
+                  <span className="block max-w-40 truncate text-sm font-semibold text-slate-900">
                     {displayName ? shortName(displayName) : email}
                   </span>
                   {roleLabel ? <span className="block text-xs text-slate-500">{roleLabel}</span> : null}
@@ -442,7 +468,6 @@ export function NavClient({
 
               {userMenuOpen ? (
                 <div
-                  role="menu"
                   className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-2 shadow-xl shadow-slate-900/10"
                 >
                   <div className="border-b border-slate-100 px-4 pb-3 pt-1">
@@ -454,7 +479,6 @@ export function NavClient({
                   </div>
                   <Link
                     href="/perfil"
-                    role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                     className="mt-1 flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
@@ -463,13 +487,12 @@ export function NavClient({
                   </Link>
                   <button
                     type="button"
-                    role="menuitem"
                     disabled={signingOut}
                     onClick={handleSignOut}
                     className="mt-1 flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
                     <IconLogOut size={18} />
-                    {signingOut ? 'Saindo...' : 'Sair'}
+                    {signingOut ? 'Saindo…' : 'Sair'}
                   </button>
                 </div>
               ) : null}
@@ -486,7 +509,9 @@ export function NavClient({
           </div>
         ) : null}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+        <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          {children}
+        </main>
       </div>
     </div>
   );

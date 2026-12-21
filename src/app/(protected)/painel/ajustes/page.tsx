@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui';
 import { listOrgAdjustments } from '@/infrastructure/repositories/adjustments-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { AjustesClient } from './ajustes-client';
@@ -24,16 +25,12 @@ export default async function AjustesPage({ searchParams }: AjustesPageProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            Portaria MTE 671 · Trilha Imutavel
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            Fila de Ajustes e Abonos
-          </h1>
-        </div>
+        <PageHeader
+          title={<>Fila de Ajustes e Abonos</>}
+          subtitle={<>Portaria MTE 671 · Trilha Imutavel</>}
+        />
 
-        <div className="flex gap-2 text-xs font-medium">
+        <div className="flex flex-wrap gap-2 text-xs font-medium">
           {[
             { key: 'PENDING', label: 'Pendentes' },
             { key: 'APPROVED', label: 'Aprovados' },
@@ -45,7 +42,7 @@ export default async function AjustesPage({ searchParams }: AjustesPageProps) {
               href={`/painel/ajustes?status=${tab.key}`}
               className={`rounded-lg border px-3 py-1.5 ${
                 currentStatus === tab.key
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  ? 'border-blue-600 bg-blue-600 text-white'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >

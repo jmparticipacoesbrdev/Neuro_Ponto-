@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, buttonPrimary } from '@/components/ui';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf, formatMinutesAsHours } from '@/lib/formatters';
@@ -167,14 +168,14 @@ export function FechamentoClient({
       )}
 
       {/* Tabela de fechamento mensal */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden ui-surface">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             Competencia {referenceMonth} — Consolidacao e Fechamento
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Espelhos da competência" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -206,7 +207,7 @@ export function FechamentoClient({
                       {formatMinutesAsHours(row.overtime50Minutes)}
                     </span>{' '}
                     /{' '}
-                    <span className="text-indigo-700">
+                    <span className="text-blue-700">
                       {formatMinutesAsHours(row.overtime100Minutes)}
                     </span>
                   </td>
@@ -222,7 +223,7 @@ export function FechamentoClient({
                         row.timesheetStatus === 'SIGNED'
                           ? 'bg-emerald-50 text-emerald-700'
                           : row.timesheetStatus === 'CLOSED'
-                            ? 'bg-indigo-50 text-indigo-700'
+                            ? 'bg-blue-50 text-blue-700'
                             : 'bg-slate-100 text-slate-700'
                       }`}
                     >
@@ -247,14 +248,14 @@ export function FechamentoClient({
                           !row.periodEnded || busyKey === row.employeeId || row.pendingAdjustmentsCount > 0
                         }
                         onClick={() => void handleCloseTimesheet(row.employeeId, row.fullName)}
-                        className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                       >
                         {row.periodEnded ? 'Fechar Espelho' : 'Somente prévia'}
                       </button>
                     ) : row.timesheetId ? (
                       <a
                         href={`/api/pdf/timesheet/${row.timesheetId}`}
-                        className="inline-flex rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                        className="inline-flex rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                       >
                         Baixar PDF
                       </a>
@@ -271,7 +272,7 @@ export function FechamentoClient({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Politica de Banco de Horas por empresa */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="ui-surface p-5">
           <h2 className="text-base font-semibold text-slate-900">
             Politica de Banco de Horas por Empresa (CLT Art. 59 §5º)
           </h2>
@@ -280,7 +281,7 @@ export function FechamentoClient({
           </p>
           <ul className="mt-4 divide-y divide-slate-100 text-sm">
             {companies.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+              <li key={c.id} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
                 <div>
                   <p className="font-medium text-slate-900">{c.tradeName}</p>
                   <p className="font-mono text-xs text-slate-500">{formatCnpj(c.cnpj)}</p>
@@ -295,7 +296,7 @@ export function FechamentoClient({
                       e.target.value as 'NONE' | 'BANK_6M' | 'BANK_12M',
                     )
                   }
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                  className={`${inputClass} min-h-11 min-w-0 font-medium`}
                 >
                   <option value="BANK_6M">Banco 6 meses (Acordo Ind.)</option>
                   <option value="BANK_12M">Banco 12 meses (ACT/CCT)</option>
@@ -307,7 +308,7 @@ export function FechamentoClient({
         </section>
 
         {/* Calendario de Feriados (Nacional / Estadual / Municipal por Filial) */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="ui-surface p-5">
           <h2 className="text-base font-semibold text-slate-900">
             Calendario de Feriados (Nacional / Filial)
           </h2>
@@ -318,7 +319,7 @@ export function FechamentoClient({
               required
               value={holidayDate}
               onChange={(e) => setHolidayDate(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="Nome do feriado"
@@ -327,13 +328,13 @@ export function FechamentoClient({
               placeholder="Nome do feriado"
               value={holidayName}
               onChange={(e) => setHolidayName(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              className={`${inputClass} sm:w-auto flex-1`}
             />
             <select
               aria-label="Abrangência do feriado (nacional ou filial)"
               value={holidayBranchId}
               onChange={(e) => setHolidayBranchId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              className={`${inputClass} sm:w-auto`}
             >
               <option value="">Todas as filiais (Nacional)</option>
               {branches.map((b) => (
@@ -345,7 +346,7 @@ export function FechamentoClient({
             <button
               type="submit"
               disabled={busyKey === 'holiday'}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className={buttonPrimary}
             >
               Adicionar
             </button>

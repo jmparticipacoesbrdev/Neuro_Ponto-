@@ -54,9 +54,9 @@ export function OrgChooserClient({ reason, memberships }: OrgChooserClientProps)
   return (
     <section
       aria-labelledby="org-chooser-title"
-      className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="mx-auto max-w-lg ui-surface p-6"
     >
-      <h1 id="org-chooser-title" className="text-lg font-semibold text-slate-900">
+      <h1 id="org-chooser-title" className="ui-page-title">
         Selecione a organização
       </h1>
       {reason === 'PREFERENCE_REVOKED' ? (
@@ -76,7 +76,7 @@ export function OrgChooserClient({ reason, memberships }: OrgChooserClientProps)
               type="button"
               disabled={busy !== null}
               onClick={() => choose(m.organizationId)}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-indigo-500 hover:bg-indigo-50 disabled:opacity-60"
+              className="min-h-11 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-left text-sm font-semibold text-slate-800 wrap-break-word hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
             >
               {m.organizationName}{' '}
               <span className="text-xs font-normal text-slate-600">({ROLE_LABEL[m.role] ?? m.role})</span>

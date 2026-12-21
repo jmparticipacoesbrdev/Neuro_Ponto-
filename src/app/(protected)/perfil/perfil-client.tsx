@@ -76,14 +76,14 @@ export function PerfilClient({ email, role, organizationName, lastSignIn, profil
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Perfil e configurações</h1>
-        <p className="mt-0.5 text-slate-600">Gerencie suas informações e preferências.</p>
+        <h1 className="ui-page-title">Perfil e configurações</h1>
+        <p className="ui-page-description">Gerencie suas informações e preferências.</p>
       </div>
 
       <Card className="flex flex-wrap items-center gap-6 p-6">
         <span
           aria-hidden="true"
-          className="inline-flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-3xl font-bold text-white"
+          className="inline-flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-blue-700 text-3xl font-bold text-white"
         >
           {initialsOf(name)}
         </span>
@@ -101,7 +101,7 @@ export function PerfilClient({ email, role, organizationName, lastSignIn, profil
         </div>
       </Card>
 
-      <div role="tablist" aria-label="Seções do perfil" className="flex flex-wrap gap-1 border-b border-slate-200">
+      <div role="tablist" aria-label="Seções do perfil" className="ui-tab-list">
         {tabs.map(([key, label, icon]) => (
           <button
             key={key}
@@ -111,11 +111,7 @@ export function PerfilClient({ email, role, organizationName, lastSignIn, profil
             aria-selected={tab === key}
             aria-controls="painel-perfil"
             onClick={() => setTab(key)}
-            className={`-mb-px flex items-center gap-2 rounded-t-xl border-b-2 px-5 py-3 text-sm font-semibold transition ${
-              tab === key
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="ui-tab"
           >
             {icon}
             {label}

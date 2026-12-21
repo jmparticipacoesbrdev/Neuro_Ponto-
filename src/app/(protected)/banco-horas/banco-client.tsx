@@ -186,23 +186,25 @@ function BalanceChart({ points }: { points: Array<{ month: string; balance: numb
           </text>
         </g>
       </svg>
-      <table className="sr-only">
-        <caption>Saldo do banco de horas ao fim de cada mês</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mês</th>
-            <th scope="col">Saldo</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.month}>
-              <td>{monthName(p.month)}</td>
-              <td>{signed(p.balance)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Saldo do banco de horas ao fim de cada mês</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mês</th>
+              <th scope="col">Saldo</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.month}>
+                <td>{monthName(p.month)}</td>
+                <td>{signed(p.balance)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -422,7 +424,7 @@ export function BancoHorasClient({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Movimentações do banco de horas">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>

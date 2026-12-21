@@ -293,13 +293,11 @@ export function TotemKioskClient() {
 
   if (!deviceKey) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-slate-100">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl space-y-6">
+      <main className="kiosk flex min-h-dvh items-center justify-center bg-slate-950 p-4 text-slate-100">
+        <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8">
           <div>
-            <span className="inline-flex rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-300">
-              Neuro Ponto • Modo Totem REP-P
-            </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">
+            <p className="text-sm font-semibold text-blue-300">Neuro Ponto</p>
+            <h1 className="ui-page-title mt-2 text-white">
               Parear Dispositivo Kiosk
             </h1>
             <p className="mt-2 text-sm text-slate-400">
@@ -315,18 +313,20 @@ export function TotemKioskClient() {
               </label>
               <input
                 id="kiosk-chave-do-dispositivo"
+                name="deviceKey"
                 type="password"
+                autoComplete="off"
                 required
                 minLength={16}
                 value={pairingInput}
                 onChange={(e) => setPairingInput(e.target.value)}
                 placeholder="np_totem_..."
-                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-950 px-3.5 py-2.5 font-mono text-base text-white focus:border-blue-400 sm:text-sm"
               />
             </div>
             <button
               type="submit"
-              className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
+              className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800"
             >
               Ativar Modo Totem
             </button>
@@ -341,7 +341,7 @@ export function TotemKioskClient() {
     : 0;
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
+    <main className="kiosk min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
       {showSuccessBanner && receipt ? (
         <div
           role="status"
@@ -430,12 +430,12 @@ export function TotemKioskClient() {
                 </div>
 
                 <div className="w-full max-w-xs space-y-2">
-                  <div className="font-mono text-4xl font-bold tracking-[0.25em] text-indigo-300">
+                  <div className="font-mono text-4xl font-bold tracking-[0.25em] text-blue-300">
                     {qr.code.slice(0, 3)} {qr.code.slice(3)}
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
                     <div
-                      className="h-full bg-indigo-500 transition-all duration-1000"
+                      className="h-full bg-blue-500 transition-[width] duration-1000"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
@@ -451,7 +451,7 @@ export function TotemKioskClient() {
                     <button
                       type="button"
                       onClick={handleCopyQrPayload}
-                      className="text-indigo-400 hover:text-indigo-300"
+                      className="text-blue-400 hover:text-blue-300"
                     >
                       {copiedPayload ? 'Payload copiado!' : 'Copiar payload QR'}
                     </button>
@@ -497,7 +497,7 @@ export function TotemKioskClient() {
                     }}
                     placeholder="00000000000"
                     className={`mt-1 w-full rounded-xl border bg-slate-950 px-4 py-3 font-mono text-lg tracking-wider text-white focus:outline-none ${
-                      activeField === 'cpf' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-slate-700'
+                      activeField === 'cpf' ? 'border-blue-400 ring-1 ring-blue-400' : 'border-slate-700'
                     }`}
                   />
                 </div>
@@ -517,7 +517,7 @@ export function TotemKioskClient() {
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="••••••"
                     className={`mt-1 w-full rounded-xl border bg-slate-950 px-4 py-3 font-mono text-2xl tracking-[0.4em] text-white focus:outline-none ${
-                      activeField === 'pin' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-slate-700'
+                      activeField === 'pin' ? 'border-blue-400 ring-1 ring-blue-400' : 'border-slate-700'
                     }`}
                   />
                 </div>
@@ -529,7 +529,7 @@ export function TotemKioskClient() {
                       key={d}
                       type="button"
                       onClick={() => handleKeypadDigit(d)}
-                      className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-indigo-600"
+                      className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-blue-600"
                     >
                       {d}
                     </button>
@@ -544,7 +544,7 @@ export function TotemKioskClient() {
                   <button
                     type="button"
                     onClick={() => handleKeypadDigit('0')}
-                    className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-indigo-600"
+                    className="rounded-xl border border-slate-700 bg-slate-800 py-3 font-mono text-xl font-bold text-white hover:bg-slate-700 active:bg-blue-600"
                   >
                     0
                   </button>

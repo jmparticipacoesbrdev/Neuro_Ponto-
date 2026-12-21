@@ -53,9 +53,35 @@ test.describe('Acessibilidade — telas públicas', () => {
 test.describe('Acessibilidade — colaborador', () => {
   test.use({ storageState: USERS.joao.storage });
 
-  for (const path of ['/ponto', '/espelho', '/ferias']) {
+  for (const path of [
+    '/inicio',
+    '/ponto',
+    '/espelho',
+    '/banco-horas',
+    '/solicitacoes',
+    '/ferias',
+    '/sobreaviso',
+    '/documentos',
+    '/perfil',
+  ]) {
     test(`sem violações WCAG 2.1 AA em ${path}`, async ({ page }) => {
       await expectNoA11yViolations(page, path);
+    });
+  }
+
+  test('sem violações WCAG 2.1 AA em /ferias com o diálogo de solicitação aberto', async ({ page }) => {
+    await expectNoA11yViolations(page, '/ferias', async (p) => {
+      await p.getByRole('button', { name: 'Solicitar férias' }).first().click();
+      await expect(p.getByRole('dialog')).toBeVisible();
+    });
+  });
+
+  for (const tab of ['Privacidade', 'Segurança']) {
+    test(`sem violações WCAG 2.1 AA em /perfil na aba ${tab}`, async ({ page }) => {
+      await expectNoA11yViolations(page, '/perfil', async (p) => {
+        await p.getByRole('tab', { name: tab }).click();
+        await expect(p.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+      });
     });
   }
 });

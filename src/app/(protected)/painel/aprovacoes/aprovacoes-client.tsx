@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, PageHeader } from '@/components/ui';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { formatCpf } from '@/lib/formatters';
@@ -214,18 +215,13 @@ export function AprovacoesClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-          Central de Aprovações · Governança RH
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Aprovações — {organizationName}
-        </h1>
-      </div>
+      <PageHeader
+        title={<>Aprovações — {organizationName}</>}
+      />
 
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="ui-surface p-4">
           <p className="text-xs font-medium uppercase text-slate-600">Total Pendente</p>
           <p className="mt-1 font-mono text-2xl font-bold text-slate-900">
             {counts.totalPendingReviews}
@@ -237,9 +233,9 @@ export function AprovacoesClient({
             {counts.pendingAdjustments}
           </p>
         </div>
-        <div className="rounded-xl border border-indigo-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium uppercase text-indigo-800">Solicitações de Férias</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-indigo-900">
+        <div className="rounded-xl border border-blue-200 bg-white p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase text-blue-800">Solicitações de Férias</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-blue-900">
             {counts.pendingVacations}
           </p>
         </div>
@@ -265,17 +261,13 @@ export function AprovacoesClient({
       ) : null}
 
       {/* Abas */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2" role="tablist">
+      <div className="ui-tab-list" role="tablist" aria-label="Aprovações por situação">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'PENDING'}
           onClick={() => setTab('PENDING')}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-            tab === 'PENDING'
-              ? 'bg-indigo-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-          }`}
+          className="ui-tab"
         >
           Pendentes ({counts.totalPendingReviews})
         </button>
@@ -284,11 +276,7 @@ export function AprovacoesClient({
           role="tab"
           aria-selected={tab === 'UNSIGNED'}
           onClick={() => setTab('UNSIGNED')}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-            tab === 'UNSIGNED'
-              ? 'bg-indigo-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-          }`}
+          className="ui-tab"
         >
           Espelhos Sem Assinatura ({counts.unsignedTimesheets})
         </button>
@@ -297,18 +285,14 @@ export function AprovacoesClient({
           role="tab"
           aria-selected={tab === 'HISTORY'}
           onClick={() => setTab('HISTORY')}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-            tab === 'HISTORY'
-              ? 'bg-indigo-600 text-white'
-              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-          }`}
+          className="ui-tab"
         >
           Histórico ({recentHistory.length})
         </button>
       </div>
 
       {tab === 'PENDING' ? (
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <section className="ui-surface overflow-hidden">
           {/* Barra de filtros + acoes em lote */}
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 p-4 bg-slate-50/70">
             <div className="flex flex-wrap items-end gap-3">
@@ -322,7 +306,7 @@ export function AprovacoesClient({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Nome ou CPF..."
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                  className={`${inputClass} sm:w-auto mt-1`}
                 />
               </div>
 
@@ -334,7 +318,7 @@ export function AprovacoesClient({
                   id="aprov-filial"
                   value={branchFilter}
                   onChange={(e) => setBranchFilter(e.target.value)}
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                  className={`${inputClass} sm:w-auto mt-1`}
                 >
                   <option value="ALL">Todas</option>
                   {branches.map((b) => (
@@ -355,7 +339,7 @@ export function AprovacoesClient({
                   onChange={(e) =>
                     setKindFilter(e.target.value as 'ALL' | 'ADJUSTMENT' | 'VACATION')
                   }
-                  className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                  className={`${inputClass} sm:w-auto mt-1`}
                 >
                   <option value="ALL">Todos</option>
                   <option value="ADJUSTMENT">Ajustes de Ponto</option>
@@ -413,7 +397,7 @@ export function AprovacoesClient({
             </div>
           ) : null}
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Solicitações pendentes" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                 <tr>
@@ -456,7 +440,7 @@ export function AprovacoesClient({
                             className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               item.kind === 'ADJUSTMENT'
                                 ? 'bg-amber-100 text-amber-900'
-                                : 'bg-indigo-100 text-indigo-900'
+                                : 'bg-blue-100 text-blue-900'
                             }`}
                           >
                             {item.kind === 'ADJUSTMENT' ? 'Ajuste' : 'Férias'}
@@ -486,8 +470,8 @@ export function AprovacoesClient({
       ) : null}
 
       {tab === 'UNSIGNED' ? (
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <section className="ui-surface overflow-hidden">
+          <div className="overflow-x-auto" role="region" aria-label="Espelhos sem assinatura" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                 <tr>
@@ -535,7 +519,7 @@ export function AprovacoesClient({
                           type="button"
                           disabled={busy}
                           onClick={() => void handleRemindUnsigned(ts)}
-                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                         >
                           Lembrar no Mural
                         </button>
@@ -550,8 +534,8 @@ export function AprovacoesClient({
       ) : null}
 
       {tab === 'HISTORY' ? (
-        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <section className="ui-surface overflow-hidden">
+          <div className="overflow-x-auto" role="region" aria-label="Histórico de aprovações" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                 <tr>

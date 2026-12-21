@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass } from '@/components/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 
@@ -157,7 +158,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
   const outCount = Math.max(0, data.summary.total - data.summary.working - data.summary.onBreak);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section className="overflow-hidden ui-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -189,7 +190,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
                 onClick={() => setStateFilter(key)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   stateFilter === key
-                    ? 'bg-indigo-700 text-white'
+                    ? 'bg-blue-700 text-white'
                     : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
@@ -203,7 +204,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar nome..."
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           />
         </div>
 
@@ -212,7 +213,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
             aria-label="Filtrar por filial"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            className={`${inputClass} sm:w-auto`}
           >
             <option value="ALL">Todas as filiais</option>
             {data.branches.map((b) => (
@@ -226,7 +227,7 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
             aria-label="Filtrar por status"
             value={stateFilter}
             onChange={(e) => setStateFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+            className={`${inputClass} sm:w-auto`}
           >
             <option value="ALL">Todos os status</option>
             <option value="WORKING">Trabalhando</option>
@@ -276,13 +277,13 @@ export function LiveStatusClient({ initialData }: { initialData: LiveStatusIniti
             {data.summary.vacation}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="ui-surface p-3">
           <p className="text-[11px] font-medium text-slate-600">Total Ativos</p>
           <p className="mt-1 font-mono text-xl font-bold text-slate-900">{data.summary.total}</p>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" role="region" aria-label="Presença da equipe" tabIndex={0}>
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>

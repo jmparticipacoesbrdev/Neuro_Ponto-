@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass } from '@/components/ui';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api-fetch';
@@ -124,7 +125,7 @@ export function VerificacaoClient({ branches, employees, currentIp }: Verificaca
   return (
     <section
       aria-labelledby="verificacao-titulo"
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="space-y-5 ui-surface p-5"
     >
       <div>
         <h2 id="verificacao-titulo" className="text-base font-semibold text-slate-900">
@@ -201,7 +202,7 @@ export function VerificacaoClient({ branches, employees, currentIp }: Verificaca
                     type="button"
                     disabled={busy || !dirty}
                     onClick={() => void saveBranchMethods(branch)}
-                    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                   >
                     Salvar métodos
                   </button>
@@ -245,7 +246,7 @@ export function VerificacaoClient({ branches, employees, currentIp }: Verificaca
                       onChange={(e) =>
                         setNetInput((prev) => ({ ...prev, [branch.id]: { ...input, cidr: e.target.value } }))
                       }
-                      className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                      className={`${inputClass} sm:w-auto min-w-0 flex-1 font-mono`}
                     />
                     <input
                       aria-label={`Descrição da rede da filial ${branch.name}`}
@@ -254,7 +255,7 @@ export function VerificacaoClient({ branches, employees, currentIp }: Verificaca
                       onChange={(e) =>
                         setNetInput((prev) => ({ ...prev, [branch.id]: { ...input, label: e.target.value } }))
                       }
-                      className="w-40 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      className={`${inputClass} sm:w-auto w-40`}
                     />
                     {currentIp ? (
                       <button
@@ -287,7 +288,7 @@ export function VerificacaoClient({ branches, employees, currentIp }: Verificaca
         <p className="mt-1 text-xs text-slate-600">
           Para quem trabalha em outro local (externo, home office), defina métodos próprios. Os demais seguem a filial.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200" role="region" aria-label="Verificações de cadastro" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>

@@ -329,7 +329,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
             </p>
           </div>
           <div className="no-print flex items-center gap-2">
-            <div role="tablist" aria-label="Filtrar dias" className="inline-flex rounded-xl bg-slate-100 p-1">
+            <div role="tablist" aria-label="Filtrar dias" className="ui-tab-list">
               {(
                 [
                   ['ALL', 'Todas as marcações'],
@@ -342,9 +342,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
                   role="tab"
                   aria-selected={filter === key}
                   onClick={() => setFilter(key)}
-                  className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
-                    filter === key ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className="ui-tab"
                 >
                   {label}
                 </button>
@@ -361,7 +359,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Dias do espelho">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>

@@ -1,5 +1,6 @@
 'use client';
 
+import { buttonPrimary, inputClass } from '@/components/ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { createSupabaseBrowserClient } from '@/infrastructure/supabase/client';
@@ -99,10 +100,10 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
 
   if (confirmationEmail) {
     return (
-      <form className="mt-6 space-y-4" onSubmit={(e) => e.preventDefault()}>
+      <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
         <div
           role="status"
-          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-3 text-sm text-indigo-900"
+          className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-900"
         >
           Enviamos um link de confirmação para <strong>{confirmationEmail}</strong>. Abra-o para
           concluir a ativação. Seu convite continua válido.
@@ -112,19 +113,20 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
       {signedInEmail ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
           Sessão ativa como <strong>{signedInEmail}</strong>. Confirme o código e o CPF abaixo.
         </div>
       ) : (
         <>
-          <div className="flex rounded-lg border border-slate-200 p-1 text-xs font-medium">
+          <div role="group" aria-label="Tipo de acesso" className="flex gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => setAuthMode('signup')}
-              className={`flex-1 rounded-md py-1.5 ${
-                authMode === 'signup' ? 'bg-indigo-600 text-white' : 'text-slate-600'
+              aria-pressed={authMode === 'signup'}
+              className={`min-h-11 flex-1 rounded-lg px-2 ${
+                authMode === 'signup' ? 'bg-blue-700 text-white' : 'text-slate-700 hover:bg-blue-50'
               }`}
             >
               Criar nova conta
@@ -132,8 +134,9 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
             <button
               type="button"
               onClick={() => setAuthMode('signin')}
-              className={`flex-1 rounded-md py-1.5 ${
-                authMode === 'signin' ? 'bg-indigo-600 text-white' : 'text-slate-600'
+              aria-pressed={authMode === 'signin'}
+              className={`min-h-11 flex-1 rounded-lg px-2 ${
+                authMode === 'signin' ? 'bg-blue-700 text-white' : 'text-slate-700 hover:bg-blue-50'
               }`}
             >
               Já tenho conta
@@ -150,7 +153,7 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`mt-1 ${inputClass}`}
             />
           </div>
 
@@ -165,7 +168,7 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`mt-1 ${inputClass}`}
             />
           </div>
         </>
@@ -181,7 +184,7 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
           required
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+          className={`mt-1 font-mono ${inputClass}`}
         />
       </div>
 
@@ -196,7 +199,7 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
           placeholder="000.000.000-00"
           value={cpf}
           onChange={(e) => setCpf(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+          className={`mt-1 font-mono ${inputClass}`}
         />
       </div>
 
@@ -212,7 +215,7 @@ export function AtivarClient({ initialToken, signedInEmail }: AtivarClientProps)
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+        className={`w-full ${buttonPrimary}`}
       >
         {loading ? 'Ativando...' : 'Vincular e Acessar Ponto'}
       </button>

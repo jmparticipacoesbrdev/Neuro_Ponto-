@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass } from '@/components/ui';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf } from '@/lib/formatters';
@@ -297,7 +298,7 @@ export function CadastrosClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-sm font-medium">
+      <div className="ui-tab-list" role="group" aria-label="Seções de cadastros">
         {(
           [
             { key: 'employees', label: `Colaboradores (${directory.employees.length})` },
@@ -313,11 +314,8 @@ export function CadastrosClient({
               setTab(item.key);
               setFeedback(null);
             }}
-            className={`rounded-lg px-3.5 py-2 ${
-              tab === item.key
-                ? 'bg-indigo-600 text-white'
-                : 'bg-white text-slate-700 hover:bg-slate-100'
-            }`}
+            aria-pressed={tab === item.key}
+            className="ui-tab"
           >
             {item.label}
           </button>
@@ -337,7 +335,7 @@ export function CadastrosClient({
       )}
 
       {inviteModal && (
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-sm text-indigo-950">
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-950">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="font-semibold">
@@ -346,7 +344,7 @@ export function CadastrosClient({
               <p className="mt-1 break-all rounded-lg bg-white p-2.5 font-mono text-xs text-slate-800">
                 {inviteModal.link}
               </p>
-              <p className="mt-1 text-xs text-indigo-800">
+              <p className="mt-1 text-xs text-blue-800">
                 O colaborador precisara confirmar o proprio CPF ao ativar. Expira em{' '}
                 {inviteModal.expiresAt}.
               </p>
@@ -354,7 +352,7 @@ export function CadastrosClient({
             <button
               type="button"
               onClick={() => setInviteModal(null)}
-              className="rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-xs font-medium text-indigo-800"
+              className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-medium text-blue-800"
             >
               Fechar
             </button>
@@ -367,18 +365,19 @@ export function CadastrosClient({
         <div className="space-y-6">
           <form
             onSubmit={handleCreateEmployee}
-            className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3"
+            className="grid grid-cols-1 gap-3 ui-surface p-5 sm:grid-cols-3"
           >
-            <h2 className="text-base font-semibold text-slate-900 sm:col-span-3">
-              Pre-cadastrar Colaborador (user_id NULL ate ativacao por convite)
-            </h2>
+            <div className="sm:col-span-3">
+              <h2 className="text-base font-semibold text-slate-900">Cadastrar colaborador</h2>
+              <p className="mt-1 text-sm text-slate-600">O colaborador ativa a conta com um convite do RH.</p>
+            </div>
             <input
               aria-label="Nome completo do colaborador"
               required
               placeholder="Nome completo"
               value={empName}
               onChange={(e) => setEmpName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="CPF do colaborador (11 dígitos)"
@@ -386,15 +385,15 @@ export function CadastrosClient({
               placeholder="CPF (11 digitos)"
               value={empCpf}
               onChange={(e) => setEmpCpf(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              className={`${inputClass} sm:w-auto font-mono`}
             />
             <input
               aria-label="Matrícula eSocial"
-              placeholder="Matrícula eSocial (múltiplos vínculos)"
+              placeholder="Matrícula eSocial"
               maxLength={30}
               value={registration}
               onChange={(e) => setRegistration(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="Data de admissão"
@@ -402,14 +401,14 @@ export function CadastrosClient({
               type="date"
               value={empAdmission}
               onChange={(e) => setEmpAdmission(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <select
               aria-label="Filial do colaborador"
               required
               value={empBranchId}
               onChange={(e) => setEmpBranchId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               {directory.branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -422,7 +421,7 @@ export function CadastrosClient({
               required
               value={empScheduleId}
               onChange={(e) => setEmpScheduleId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               {directory.schedules.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -433,13 +432,13 @@ export function CadastrosClient({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
             >
               Cadastrar Colaborador
             </button>
           </form>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto ui-surface" role="region" aria-label="Colaboradores" tabIndex={0}>
             {/* Busca e filtros rapidos de equipe (Fase 5D) */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
               <div className="flex flex-wrap gap-1.5">
@@ -457,7 +456,7 @@ export function CadastrosClient({
                     onClick={() => setEmpFilter(key)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                       empFilter === key
-                        ? 'bg-indigo-700 text-white'
+                        ? 'bg-blue-700 text-white'
                         : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -471,7 +470,7 @@ export function CadastrosClient({
                 value={empQuery}
                 onChange={(e) => setEmpQuery(e.target.value)}
                 placeholder="Buscar nome ou CPF..."
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+                className={`${inputClass} sm:w-auto`}
               />
             </div>
 
@@ -534,7 +533,7 @@ export function CadastrosClient({
                             type="button"
                             disabled={busy}
                             onClick={() => void handleGenerateInvite(emp.id, emp.fullName)}
-                            className="rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                           >
                             Gerar Link de Convite
                           </button>
@@ -564,7 +563,7 @@ export function CadastrosClient({
         <div className="space-y-6">
           <form
             onSubmit={handleCreateCompany}
-            className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4"
+            className="grid grid-cols-1 gap-3 ui-surface p-5 sm:grid-cols-4"
           >
             <input
               aria-label="Razão social da empresa"
@@ -572,7 +571,7 @@ export function CadastrosClient({
               placeholder="Razao Social"
               value={compLegal}
               onChange={(e) => setCompLegal(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="Nome fantasia da empresa"
@@ -580,7 +579,7 @@ export function CadastrosClient({
               placeholder="Nome Fantasia"
               value={compTrade}
               onChange={(e) => setCompTrade(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="CNPJ da empresa (14 dígitos)"
@@ -588,18 +587,18 @@ export function CadastrosClient({
               placeholder="CNPJ (14 digitos)"
               value={compCnpj}
               onChange={(e) => setCompCnpj(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              className={`${inputClass} sm:w-auto font-mono`}
             />
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
             >
               Nova Empresa (CNPJ)
             </button>
           </form>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto ui-surface" role="region" aria-label="Empresas" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
@@ -631,14 +630,14 @@ export function CadastrosClient({
         <div className="space-y-6">
           <form
             onSubmit={handleCreateBranch}
-            className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3"
+            className="grid grid-cols-1 gap-3 ui-surface p-5 sm:grid-cols-3"
           >
             <select
               aria-label="Empresa da filial"
               required
               value={brCompanyId}
               onChange={(e) => setBrCompanyId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               {directory.companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -652,7 +651,7 @@ export function CadastrosClient({
               placeholder="Nome da Filial"
               value={brName}
               onChange={(e) => setBrName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="Fuso horário IANA da filial"
@@ -660,13 +659,13 @@ export function CadastrosClient({
               placeholder="Timezone IANA"
               value={brTz}
               onChange={(e) => setBrTz(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+              className={`${inputClass} sm:w-auto font-mono`}
             />
             <select
               aria-label="Modo da cerca eletrônica"
               value={brMode}
               onChange={(e) => setBrMode(e.target.value as 'STRICT' | 'AUDIT' | 'NONE')}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               <option value="STRICT">Cerca STRICT (bloqueia)</option>
               <option value="AUDIT">Cerca AUDIT (audita)</option>
@@ -678,7 +677,7 @@ export function CadastrosClient({
               onChange={(e) =>
                 setBrChannels(e.target.value as 'ALL' | 'TOTEM_ONLY' | 'WEB_TOTEM')
               }
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               <option value="ALL">Canais: Web + App + Totem</option>
               <option value="WEB_TOTEM">Canais: Web + Totem</option>
@@ -721,7 +720,7 @@ export function CadastrosClient({
                   placeholder="Latitude (ex: -23.5614)"
                   value={brLat}
                   onChange={(e) => setBrLat(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className={`${inputClass} sm:w-auto font-mono`}
                 />
                 <input
                   aria-label="Longitude da filial"
@@ -731,7 +730,7 @@ export function CadastrosClient({
                   placeholder="Longitude (ex: -46.6558)"
                   value={brLng}
                   onChange={(e) => setBrLng(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className={`${inputClass} sm:w-auto font-mono`}
                 />
                 <input
                   aria-label="Raio da cerca eletrônica em metros"
@@ -741,10 +740,10 @@ export function CadastrosClient({
                   placeholder="Raio em metros"
                   value={brRadius}
                   onChange={(e) => setBrRadius(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                  className={`${inputClass} sm:w-auto font-mono`}
                 />
                 {/* Preview visual SVG da cerca eletronica (100% local, sem afrouxar CSP) */}
-                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs text-slate-800">
+                <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50/50 p-3 text-xs text-slate-800">
                   <div className="flex items-center gap-3">
                     <svg
                       width="56"
@@ -757,7 +756,7 @@ export function CadastrosClient({
                       <circle cx="28" cy="28" r="5" fill="#4338ca" />
                     </svg>
                     <div>
-                      <p className="font-semibold text-indigo-950">
+                      <p className="font-semibold text-blue-950">
                         Preview da Cerca Eletrônica ({brMode})
                       </p>
                       <p className="font-mono text-[11px] text-slate-700">
@@ -770,7 +769,7 @@ export function CadastrosClient({
                       href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(brLat)}&mlon=${encodeURIComponent(brLng)}#map=17/${encodeURIComponent(brLat)}/${encodeURIComponent(brLng)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-semibold text-indigo-800 hover:bg-indigo-100"
+                      className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 font-semibold text-blue-800 hover:bg-blue-100"
                     >
                       Abrir no OpenStreetMap ↗
                     </a>
@@ -781,13 +780,13 @@ export function CadastrosClient({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
             >
               Nova Filial
             </button>
           </form>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto ui-surface" role="region" aria-label="Filiais" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
@@ -829,7 +828,7 @@ export function CadastrosClient({
         <div className="space-y-6">
           <form
             onSubmit={handleCreateSchedule}
-            className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3"
+            className="grid grid-cols-1 gap-3 ui-surface p-5 sm:grid-cols-3"
           >
             <input
               aria-label="Nome da escala"
@@ -837,7 +836,7 @@ export function CadastrosClient({
               placeholder="Nome da Escala"
               value={schName}
               onChange={(e) => setSchName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <select
               aria-label="Tipo de escala"
@@ -848,7 +847,7 @@ export function CadastrosClient({
                 setBreakStart('');
                 setBreakEnd('');
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             >
               <option value="5x2">5x2</option>
               <option value="6x1">6x1</option>
@@ -862,13 +861,13 @@ export function CadastrosClient({
                   type="date"
                   value={schAnchor}
                   onChange={(e) => setSchAnchor(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputClass} sm:w-auto`}
                 />
                 <select
                   aria-label="Modo de intervalo da escala 12x36"
                   value={schBreakMode12x36}
                   onChange={(e) => setSchBreakMode12x36(e.target.value as 'TAKEN' | 'INDEMNIFIED')}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className={`${inputClass} sm:w-auto`}
                 >
                   <option value="TAKEN">Intervalo Gozado (660m + 60m)</option>
                   <option value="INDEMNIFIED">Intervalo Indenizado (720m)</option>
@@ -882,7 +881,7 @@ export function CadastrosClient({
                   placeholder="Minutos previstos/dia (ex: 480)"
                   value={schExpected}
                   onChange={(e) => setSchExpected(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputClass} sm:w-auto`}
                 />
                 <input
                   aria-label="Intervalo em minutos"
@@ -890,7 +889,7 @@ export function CadastrosClient({
                   placeholder="Intervalo em min (ex: 60)"
                   value={schBreak}
                   onChange={(e) => setSchBreak(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputClass} sm:w-auto`}
                 />
               </>
             )}
@@ -906,7 +905,7 @@ export function CadastrosClient({
               required
               value={schEntry}
               onChange={(e) => setSchEntry(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             <input
               aria-label="Horário de saída"
@@ -914,7 +913,7 @@ export function CadastrosClient({
               required
               value={schExit}
               onChange={(e) => setSchExit(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} sm:w-auto`}
             />
             {schType !== 'flexible' && (
               <>
@@ -925,7 +924,7 @@ export function CadastrosClient({
                     value={breakStart}
                     required={!!breakEnd}
                     onChange={(e) => setBreakStart(e.target.value)}
-                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className={`${inputClass} block`}
                   />
                 </label>
                 <label className="text-xs text-slate-600">
@@ -935,7 +934,7 @@ export function CadastrosClient({
                     value={breakEnd}
                     required={!!breakStart}
                     onChange={(e) => setBreakEnd(e.target.value)}
-                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className={`${inputClass} block`}
                   />
                 </label>
               </>
@@ -945,7 +944,7 @@ export function CadastrosClient({
                 aria-label="Descanso semanal remunerado"
                 value={dsr}
                 onChange={(e) => setDsr(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={`${inputClass} sm:w-auto`}
               >
                 <option value="">DSR sem dia fixo</option>
                 <option value="0">DSR aos domingos</option>
@@ -955,13 +954,13 @@ export function CadastrosClient({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
             >
               Nova Escala
             </button>
           </form>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto ui-surface" role="region" aria-label="Jornadas" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>

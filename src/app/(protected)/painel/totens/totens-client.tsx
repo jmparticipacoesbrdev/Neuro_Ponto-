@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, buttonPrimary, PageHeader } from '@/components/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -243,46 +244,41 @@ export function TotensClient({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Totens (Modo Kiosk) & Biometria LGPD
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Gerencie tablets/quiosques de ponto por filial com QR Code dinâmico TOTP (15s/30s),
-            PIN alternativo para colaboradores sem conta e governança de consentimento LGPD.
-          </p>
-        </div>
+        <PageHeader
+          title={<>Totens (Modo Kiosk) & Biometria LGPD</>}
+          subtitle={<>Gerencie tablets/quiosques de ponto por filial com QR Code dinâmico TOTP (15s/30s), PIN alternativo para colaboradores sem conta e governança de consentimento LGPD.</>}
+        />
         <Link
           href="/totem"
           target="_blank"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className={buttonPrimary}
         >
           Abrir Tela do Totem (/totem)
         </Link>
       </div>
 
       {initialDevices.every((d) => !d.active) ? (
-        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5">
-          <h2 className="text-sm font-bold text-indigo-950">
+        <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
+          <h2 className="text-sm font-bold text-blue-950">
             Comece em 3 passos com o Modo Totem
           </h2>
-          <ol className="mt-3 grid gap-3 text-xs text-indigo-950 sm:grid-cols-3">
-            <li className="rounded-xl border border-indigo-200 bg-white p-3">
-              <span className="font-bold text-indigo-700">1. Cadastre o dispositivo</span>
+          <ol className="mt-3 grid gap-3 text-xs text-blue-950 sm:grid-cols-3">
+            <li className="rounded-xl border border-blue-200 bg-white p-3">
+              <span className="font-bold text-blue-700">1. Cadastre o dispositivo</span>
               <p className="mt-1 text-slate-700">
                 Escolha a filial abaixo e gere a chave única de pareamento.
               </p>
             </li>
-            <li className="rounded-xl border border-indigo-200 bg-white p-3">
-              <span className="font-bold text-indigo-700">2. Pareie o tablet em /totem</span>
+            <li className="rounded-xl border border-blue-200 bg-white p-3">
+              <span className="font-bold text-blue-700">2. Pareie o tablet em /totem</span>
               <p className="mt-1 text-slate-700">
                 Abra <code>/totem</code> no tablet da portaria e cole a chave gerada.
               </p>
             </li>
-            <li className="rounded-xl border border-indigo-200 bg-white p-3">
-              <span className="font-bold text-indigo-700">3. Acompanhe em Tempo Real</span>
+            <li className="rounded-xl border border-blue-200 bg-white p-3">
+              <span className="font-bold text-blue-700">3. Acompanhe em Tempo Real</span>
               <p className="mt-1 text-slate-700">
                 Veja cada batida QR TOTP ou CPF+PIN aparecer ao vivo no Painel RH.
               </p>
@@ -334,7 +330,7 @@ export function TotensClient({
         </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="ui-surface p-6">
         <h2 className="text-lg font-semibold text-slate-900">Cadastrar Novo Dispositivo Totem</h2>
         <form onSubmit={handleCreateDevice} className="mt-4 grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
@@ -349,7 +345,7 @@ export function TotensClient({
               placeholder="Ex.: Tablet Portaria Principal"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} mt-1`}
             />
           </div>
 
@@ -362,7 +358,7 @@ export function TotensClient({
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
               required
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} mt-1`}
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -380,7 +376,7 @@ export function TotensClient({
               id="totem-device-step"
               value={totpStepSeconds}
               onChange={(e) => setTotpStepSeconds(Number(e.target.value) as 15 | 30)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className={`${inputClass} mt-1`}
             >
               <option value={30}>A cada 30 segundos</option>
               <option value={15}>A cada 15 segundos (Alta Segurança)</option>
@@ -391,7 +387,7 @@ export function TotensClient({
             <button
               type="submit"
               disabled={busy || branches.length === 0}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
               {busy ? 'Gerando...' : 'Gerar Dispositivo & Chave'}
             </button>
@@ -399,11 +395,11 @@ export function TotensClient({
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="ui-surface p-6">
         <h2 className="text-lg font-semibold text-slate-900">
           Dispositivos Cadastrados ({initialDevices.length})
         </h2>
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto" role="region" aria-label="Dispositivos cadastrados" tabIndex={0}>
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead>
               <tr className="text-left text-xs font-semibold uppercase text-slate-500">
@@ -472,7 +468,7 @@ export function TotensClient({
       <section
         id="bloqueios"
         aria-labelledby="bloqueios-titulo"
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+        className="ui-surface p-6 space-y-4"
       >
         <div>
           <h2 id="bloqueios-titulo" className="text-lg font-semibold text-slate-900">
@@ -531,7 +527,7 @@ export function TotensClient({
                           setUnlockReasons((prev) => ({ ...prev, [key]: e.target.value }))
                         }
                         placeholder="Ex.: identidade conferida pelo RH"
-                        className="mt-1 w-64 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                        className={`${inputClass} sm:w-auto mt-1 w-64`}
                       />
                     </div>
                     <button
@@ -550,7 +546,7 @@ export function TotensClient({
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+      <section className="ui-surface p-6 space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
             Governança Biométrica (LGPD) & PIN de Quiosque
@@ -564,10 +560,10 @@ export function TotensClient({
         {pinTargetId && (
           <form
             onSubmit={handleSetEmployeePin}
-            className="flex flex-wrap items-end gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4"
+            className="flex flex-wrap items-end gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4"
           >
             <div>
-              <label htmlFor="totem-employee-pin" className="block text-xs font-semibold text-indigo-950">
+              <label htmlFor="totem-employee-pin" className="block text-xs font-semibold text-blue-950">
                 Novo PIN de 6 dígitos (numérico)
                 {pinTargetName ? ` — ${pinTargetName}` : ''}
               </label>
@@ -582,13 +578,13 @@ export function TotensClient({
                 value={pinValue}
                 onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
-                className="mt-1 w-40 rounded-md border border-indigo-300 bg-white px-3 py-1.5 font-mono text-sm"
+                className="mt-1 w-40 rounded-md border border-blue-300 bg-white px-3 py-1.5 font-mono text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={busy || pinValue.length !== 6}
-              className="rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-md bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
               Salvar PIN
             </button>
@@ -605,7 +601,7 @@ export function TotensClient({
           </form>
         )}
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Consentimentos de biometria" tabIndex={0}>
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead>
               <tr className="text-left text-xs font-semibold uppercase text-slate-500">

@@ -444,11 +444,11 @@ export function PontoClient({
           <Card className="no-print overflow-hidden">
             <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
               <div className="min-w-0">
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                <h1 className="ui-page-title">
                   {clock ? `${greetingFor(clock.hour)}, ` : 'Olá, '}
                   <span className="text-blue-600">{firstName}</span>
                 </h1>
-                <p className="mt-1 text-slate-500">Registre sua marcação de forma rápida e segura.</p>
+                <p className="ui-page-description">Registre sua marcação de forma rápida e segura.</p>
 
                 <div className="mt-6 flex items-end gap-2">
                   <span className="font-mono text-6xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-7xl">
@@ -511,24 +511,26 @@ export function PontoClient({
                         ? 'Reenviar tentativa'
                         : 'Registrar ponto'}
                   </button>
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                    <label htmlFor="punchType" className="shrink-0">
+                  <div className="grid gap-1.5 text-sm text-slate-600">
+                    <label htmlFor="punchType" className="font-medium">
                       Tipo (opcional)
                     </label>
                     <select
                       id="punchType"
                       value={punchType}
                       onChange={(e) => setPunchType(e.target.value as PunchKind | '')}
-                      className={`${inputClass} !w-auto !py-1.5 text-xs`}
+                      aria-describedby={nextKind && !punchType ? 'next-punch-kind' : undefined}
+                      className={`${inputClass} min-w-0`}
                     >
-                      <option value="">
-                        Automático{nextKind ? ` (próxima: ${STEP_LABELS[nextKind].toLowerCase()})` : ''}
-                      </option>
+                      <option value="">Automático</option>
                       <option value="IN">Entrada</option>
                       <option value="BREAK_OUT">Saída para intervalo</option>
                       <option value="BREAK_IN">Retorno do intervalo</option>
                       <option value="OUT">Saída</option>
                     </select>
+                    {nextKind && !punchType ? (
+                      <p id="next-punch-kind" className="text-xs">Próxima marcação: {STEP_LABELS[nextKind]}</p>
+                    ) : null}
                   </div>
                 </div>
               </div>

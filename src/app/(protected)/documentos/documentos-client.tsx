@@ -126,8 +126,8 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
           <IconFileText size={44} />
         </span>
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Meus documentos</h1>
-          <p className="mt-0.5 text-slate-600">Acesse seus comprovantes e espelhos em um só lugar.</p>
+          <h1 className="ui-page-title">Meus documentos</h1>
+          <p className="ui-page-description">Acesse seus comprovantes e espelhos em um só lugar.</p>
         </div>
       </div>
 
@@ -137,7 +137,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
             key={s.tab}
             type="button"
             onClick={() => change(() => setTab(s.tab))}
-            className="flex items-center gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 text-left shadow-sm transition hover:border-blue-300"
+            className="flex items-center gap-5 ui-surface p-6 text-left transition hover:border-blue-300"
           >
             <span className="text-blue-600">{s.icon}</span>
             <span className="flex-1">
@@ -153,7 +153,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="min-w-0 p-6">
-          <div role="tablist" aria-label="Tipo de documento" className="flex gap-1 border-b border-slate-200">
+          <div role="tablist" aria-label="Tipo de documento" className="ui-tab-list">
             {(
               [
                 ['ALL', 'Todos'],
@@ -167,29 +167,27 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => change(() => setTab(key))}
-                className={`-mb-px border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
-                  tab === key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
+                className="ui-tab"
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             <input
               type="search"
               aria-label="Buscar por nome do documento"
-              placeholder="Buscar por nome do documento"
+              placeholder="Nome do documento…"
               value={query}
               onChange={(e) => change(() => setQuery(e.target.value))}
-              className={`${inputClass} min-w-0 flex-1`}
+              className={inputClass}
             />
             <select
               aria-label="Período"
               value={month}
               onChange={(e) => change(() => setMonth(e.target.value))}
-              className={`${inputClass} !w-auto`}
+              className={inputClass}
             >
               <option value="ALL">Todos os períodos</option>
               {months.map((m) => (
@@ -200,7 +198,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
             </select>
           </div>
 
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Lista de documentos">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>

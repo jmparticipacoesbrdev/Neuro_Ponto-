@@ -273,8 +273,8 @@ export function FeriasClient({
             <IconCalendar size={28} />
           </span>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Minhas férias</h1>
-            <p className="mt-0.5 text-slate-600">Planeje e acompanhe seus períodos.</p>
+            <h1 className="ui-page-title">Minhas férias</h1>
+            <p className="ui-page-description">Planeje e acompanhe seus períodos.</p>
           </div>
         </div>
         <button type="button" onClick={openDialog} className={`${buttonPrimary} !px-6 !py-3 !text-base`}>

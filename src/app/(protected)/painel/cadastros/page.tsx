@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui';
 import { headers } from 'next/headers';
 import { getAdminDirectory } from '@/infrastructure/repositories/admin-repository';
 import { clientIp } from '@/infrastructure/security/client-ip';
@@ -17,14 +18,9 @@ export default async function CadastrosPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-          Administracao Multi-Tenant
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Cadastros — {activeOrg.organizationName}
-        </h1>
-      </div>
+      <PageHeader
+        title={<>Cadastros — {activeOrg.organizationName}</>}
+      />
 
       <CadastrosClient directory={directory} currentIp={currentIp} />
     </div>

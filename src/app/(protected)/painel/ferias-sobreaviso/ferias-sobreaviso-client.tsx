@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass } from '@/components/ui';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone } from '@/lib/formatters';
@@ -149,7 +150,7 @@ export function FeriasSobreavisoClient({
       )}
 
       {/* Fila de Ferias */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="ui-surface p-6">
         <h2 className="text-base font-semibold text-slate-900">Solicitacoes de Ferias</h2>
         {vacations.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">Nenhuma solicitacao de ferias.</p>
@@ -216,7 +217,7 @@ export function FeriasSobreavisoClient({
       </section>
 
       {/* Agendamento de Sobreaviso */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="ui-surface p-6">
         <h2 className="text-base font-semibold text-slate-900">
           Escalas de Sobreaviso (Teto legal 24h · Fora do expediente)
         </h2>
@@ -225,7 +226,7 @@ export function FeriasSobreavisoClient({
             aria-label="Colaborador do sobreaviso"
             value={empId}
             onChange={(e) => setEmpId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className={`${inputClass} sm:w-auto`}
           >
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
@@ -239,7 +240,7 @@ export function FeriasSobreavisoClient({
             required
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className={`${inputClass} sm:w-auto`}
           />
           <input
             aria-label="Fim do sobreaviso"
@@ -247,12 +248,12 @@ export function FeriasSobreavisoClient({
             required
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className={`${inputClass} sm:w-auto`}
           />
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
           >
             Agendar Sobreaviso
           </button>
@@ -262,7 +263,7 @@ export function FeriasSobreavisoClient({
             placeholder="Observacao opcional (ex: Plantao N2)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-4"
+            className={`${inputClass} sm:w-auto sm:col-span-4`}
           />
         </form>
 

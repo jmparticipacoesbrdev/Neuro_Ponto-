@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, PageHeader } from '@/components/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
@@ -107,16 +108,11 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Mural de Avisos & Confirmação de Leitura
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Publique comunicados segmentados por organização, empresa ou filial com registro imutável
-          de ciência dos colaboradores.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={<>Mural de Avisos & Confirmação de Leitura</>}
+        subtitle={<>Publique comunicados segmentados por organização, empresa ou filial com registro imutável de ciência dos colaboradores.</>}
+      />
 
       {errorMsg ? (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -124,7 +120,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="ui-surface p-6">
         <h2 className="text-base font-semibold text-slate-900">Publicar Novo Comunicado</h2>
         <form onSubmit={handlePublish} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -139,7 +135,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex.: Fechamento de ponto — conferir marcações até sexta-feira"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputClass} mt-1`}
               />
             </div>
 
@@ -149,7 +145,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                 id="aviso-prioridade"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as 'INFO' | 'IMPORTANT' | 'URGENT')}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={`${inputClass} mt-1`}
               >
                 <option value="INFO">Informativo</option>
                 <option value="IMPORTANT">Importante</option>
@@ -169,7 +165,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Escreva as orientações para a equipe..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={`${inputClass} mt-1`}
             />
           </div>
 
@@ -180,7 +176,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                 id="aviso-segmentacao"
                 value={scopeType}
                 onChange={(e) => setScopeType(e.target.value as 'ORG' | 'COMPANY' | 'BRANCH')}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={`${inputClass} mt-1`}
               >
                 <option value="ORG">Toda a Organização</option>
                 <option value="COMPANY">Empresa Específica</option>
@@ -195,7 +191,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                   id="aviso-empresa"
                   value={companyId}
                   onChange={(e) => setCompanyId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className={`${inputClass} mt-1`}
                 >
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -211,7 +207,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                   id="aviso-filial"
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className={`${inputClass} mt-1`}
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -233,7 +229,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
                 type="date"
                 value={expiresDate}
                 onChange={(e) => setExpiresDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputClass} mt-1`}
               />
             </div>
           </div>
@@ -251,7 +247,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
               {busy ? 'Publicando...' : 'Publicar Aviso'}
             </button>
@@ -265,7 +261,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
         </h2>
 
         {notices.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="ui-surface p-8 text-center text-sm text-slate-500">
             Nenhum aviso publicado ainda.
           </div>
         ) : (
@@ -277,7 +273,7 @@ export function AvisosClient({ notices, companies, branches }: AvisosClientProps
             return (
               <article
                 key={n.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3"
+                className="ui-surface p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">

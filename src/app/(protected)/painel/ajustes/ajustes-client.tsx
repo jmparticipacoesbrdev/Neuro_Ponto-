@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass } from '@/components/ui';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone } from '@/lib/formatters';
@@ -85,7 +86,7 @@ export function AjustesClient({
       )}
 
       {adjustments.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="ui-surface p-8 text-center text-sm text-slate-500">
           Nenhuma solicitacao encontrada neste filtro.
         </div>
       ) : (
@@ -96,7 +97,7 @@ export function AjustesClient({
             return (
               <div
                 key={item.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="ui-surface p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -169,7 +170,7 @@ export function AjustesClient({
                       value={reviewNote}
                       onChange={(e) => setReviewNote(e.target.value)}
                       placeholder="Motivo da rejeicao (minimo 5 caracteres)..."
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      className={`${inputClass} sm:w-auto flex-1`}
                     />
                     <button
                       type="button"

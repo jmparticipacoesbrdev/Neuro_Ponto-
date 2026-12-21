@@ -1,3 +1,4 @@
+import { inputClass, buttonPrimary, PageHeader } from '@/components/ui';
 import Link from 'next/link';
 import { PAYROLL_COLUMNS, PayrollDataError } from '@/domain/payroll/payroll-export';
 import { getUnifiedExportHistory } from '@/infrastructure/repositories/approvals-repository';
@@ -35,7 +36,7 @@ function previousMonthInSaoPaulo(): string {
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="ui-surface p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
@@ -113,36 +114,23 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-          Relatórios gerenciais · Exportação de folha
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Relatórios — {activeOrg.organizationName}
-        </h1>
-      </div>
+      <PageHeader
+        title={<>Relatórios — {activeOrg.organizationName}</>}
+      />
 
       {/* Sub-abas: Resumo da Folha vs Historico Unificado de Exportacoes */}
-      <nav aria-label="Abas de relatórios" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <nav aria-label="Abas de relatórios" className="ui-tab-list">
         <Link
           href={tabHref('resumo')}
           aria-current={activeTab === 'resumo' ? 'page' : undefined}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${
-            activeTab === 'resumo'
-              ? 'bg-indigo-700 text-white'
-              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-          }`}
+          className="ui-tab"
         >
           Resumo & Folha
         </Link>
         <Link
           href={tabHref('historico')}
           aria-current={activeTab === 'historico' ? 'page' : undefined}
-          className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${
-            activeTab === 'historico'
-              ? 'bg-indigo-700 text-white'
-              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-          }`}
+          className="ui-tab"
         >
           Histórico de Exportações
         </Link>
@@ -151,7 +139,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
       {activeTab === 'historico' ? (
         <section
           aria-labelledby="historico-exportacoes-titulo"
-          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+          className="overflow-hidden ui-surface"
         >
           <div className="border-b border-slate-200 px-5 py-4">
             <h2
@@ -169,7 +157,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
               Nenhuma exportação registrada ainda.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Resumo da folha" tabIndex={0}>
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-600">
                   <tr>
@@ -188,7 +176,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             item.category === 'FISCAL'
-                              ? 'bg-indigo-100 text-indigo-900'
+                              ? 'bg-blue-100 text-blue-900'
                               : 'bg-emerald-100 text-emerald-900'
                           }`}
                         >
@@ -225,7 +213,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
         method="GET"
         className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
       >
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:max-w-64">
           <label htmlFor="relatorio-empresa" className="text-xs font-medium text-slate-600">
             Empresa
           </label>
@@ -233,7 +221,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             id="relatorio-empresa"
             name="companyId"
             defaultValue={companyId ?? ''}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           >
             {options.companies.map((c) => (
               <option key={c.id} value={c.id}>
@@ -242,7 +230,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:max-w-64">
           <label htmlFor="relatorio-filial" className="text-xs font-medium text-slate-600">
             Filial
           </label>
@@ -250,7 +238,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             id="relatorio-filial"
             name="branchId"
             defaultValue={branchId ?? ''}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           >
             <option value="">Todas as filiais</option>
             {options.branches.map((b) => (
@@ -260,7 +248,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:max-w-64">
           <label htmlFor="relatorio-competencia" className="text-xs font-medium text-slate-600">
             Competência
           </label>
@@ -269,10 +257,10 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             name="month"
             type="month"
             defaultValue={month}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           />
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:max-w-64">
           <label htmlFor="relatorio-busca" className="text-xs font-medium text-slate-600">
             Colaborador
           </label>
@@ -282,12 +270,12 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
             type="text"
             defaultValue={searchQuery}
             placeholder="Nome ou CPF..."
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           />
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+          className={buttonPrimary}
         >
           Filtrar
         </button>
@@ -328,7 +316,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
                 <a
                   href={exportQuery('xlsx')}
                   download
-                  className="rounded-lg bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-600"
+                  className="rounded-lg bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-600"
                 >
                   Baixar XLSX
                 </a>
@@ -374,7 +362,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
 
           <section
             aria-labelledby="verbas-titulo"
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+            className="overflow-hidden ui-surface"
           >
             <h2 id="verbas-titulo" className="border-b border-slate-200 px-5 py-4 text-base font-semibold text-slate-900">
               Verbas de folha por colaborador
@@ -385,7 +373,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
               </p>
             ) : (
               <div
-                className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 role="region"
                 aria-labelledby="verbas-titulo"
                 tabIndex={0}
@@ -433,7 +421,7 @@ export default async function RelatoriosPage({ searchParams }: RelatoriosPagePro
 
           <section
             aria-labelledby="ferias-alertas-titulo"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="ui-surface p-5"
           >
             <h2 id="ferias-alertas-titulo" className="text-base font-semibold text-slate-900">
               Alertas de férias (período concessivo)

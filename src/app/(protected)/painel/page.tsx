@@ -1,3 +1,4 @@
+import { PageHeader, buttonPrimary, inputClass } from '@/components/ui';
 import { getPanelLiveStatus } from '@/infrastructure/repositories/live-status-repository';
 import { getPanelDashboard } from '@/infrastructure/repositories/punch-repository';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ interface PainelPageProps {
 
 const FLAG_STYLES: Record<string, string> = {
   INTRAJORNADA_VIOLATION: 'bg-rose-50 text-rose-700 border-rose-200',
-  WORK_ON_REST_DAY: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  WORK_ON_REST_DAY: 'bg-blue-50 text-blue-700 border-blue-200',
   EXCESSIVE_PAIR_DURATION: 'bg-red-100 text-red-800 border-red-300',
   INCOMPLETE_PUNCHES: 'bg-amber-50 text-amber-800 border-amber-200',
   GEOFENCE_OUT_OF_RANGE: 'bg-orange-50 text-orange-800 border-orange-200',
@@ -81,29 +82,24 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            Auditoria & Apuracao CLT
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            Painel Gerencial — {activeOrg.organizationName}
-          </h1>
-        </div>
+        <PageHeader
+          title={<>Painel Gerencial — {activeOrg.organizationName}</>}
+        />
 
-        <form method="GET" className="flex items-center gap-2">
-          <label htmlFor="date" className="text-xs font-medium text-slate-600">
-            Competencia:
+        <form method="GET" className="flex max-w-full flex-wrap items-center gap-2">
+          <label htmlFor="date" className="basis-full text-sm font-medium text-slate-600 sm:basis-auto">
+            Competência
           </label>
           <input
             id="date"
             name="date"
             type="date"
             defaultValue={dashboard.targetDate}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} min-w-0 flex-1 sm:w-auto sm:flex-none`}
           />
           <button
             type="submit"
-            className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+            className={buttonPrimary}
           >
             Filtrar
           </button>
@@ -130,10 +126,10 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
 
       {/* Checklist Comecar a Usar (exibido apenas enquanto organizacao nao concluiu os 4 passos) */}
       {onboardingDone < onboardingSteps.length ? (
-        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm">
+        <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-indigo-950">
+              <h2 className="text-sm font-bold text-blue-950">
                 Começar a Usar ({onboardingDone}/{onboardingSteps.length})
               </h2>
               <p className="text-xs text-slate-700">
@@ -142,7 +138,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
             </div>
             <Link
               href="/painel/cadastros"
-              className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800"
+              className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
             >
               Ir para Cadastros
             </Link>
@@ -154,7 +150,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
                 className={`rounded-xl border px-3 py-2 font-medium ${
                   step.done
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                    : 'border-indigo-200 bg-white text-slate-800'
+                    : 'border-blue-200 bg-white text-slate-800'
                 }`}
               >
                 {step.done ? '✓ ' : '○ '}
@@ -169,7 +165,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
       <LiveStatusClient initialData={liveStatus} />
 
       {/* Apuracao diaria CLT por colaborador */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden ui-surface">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             Apuracao Diaria CLT ({dashboard.targetDate})
@@ -254,7 +250,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
       </section>
 
       {/* Batidas recentes imutaveis */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden ui-surface">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             Ultimas Batidas Registradas (Imutaveis)
@@ -305,7 +301,7 @@ export default async function PainelPage({ searchParams }: PainelPageProps) {
       </section>
 
       {/* Tentativas bloqueadas no modo STRICT */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden ui-surface">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             Auditoria de Tentativas Recusadas (Modo STRICT)

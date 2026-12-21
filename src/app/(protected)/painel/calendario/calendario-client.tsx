@@ -1,5 +1,6 @@
 'use client';
 
+import { inputClass, PageHeader } from '@/components/ui';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
@@ -131,18 +132,10 @@ export function CalendarioClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-            Calendário Visual · Previsto vs. Realizado
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            Calendário Semanal — {organizationName}
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Semana de <strong>{data.weekStart}</strong> a <strong>{data.weekEnd}</strong>. Clique em
-            qualquer dia para abrir o detalhamento cronológico de batidas.
-          </p>
-        </div>
+        <PageHeader
+          title={<>Calendário Semanal — {organizationName}</>}
+          subtitle={<>Semana de <strong>{data.weekStart}</strong> a <strong>{data.weekEnd}</strong>. Selecione um dia para abrir o detalhamento cronológico de batidas.</>}
+        />
 
         <div className="flex items-center gap-2">
           <Link
@@ -153,7 +146,7 @@ export function CalendarioClient({
           </Link>
           <Link
             href={`/painel/calendario?week=${data.todayYmd}`}
-            className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800"
+            className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
           >
             Hoje
           </Link>
@@ -179,7 +172,7 @@ export function CalendarioClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Nome ou CPF..."
-              className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+              className={`${inputClass} sm:w-auto mt-1`}
             />
           </div>
           <div>
@@ -190,7 +183,7 @@ export function CalendarioClient({
               id="cal-filial"
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+              className={`${inputClass} sm:w-auto mt-1`}
             >
               <option value="ALL">Todas as filiais</option>
               {data.branches.map((b) => (
@@ -222,8 +215,8 @@ export function CalendarioClient({
       </div>
 
       {/* Grade semanal */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
+      <section className="overflow-hidden ui-surface">
+        <div className="overflow-x-auto" role="region" aria-label="Jornada semanal da equipe" tabIndex={0}>
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-700">
               <tr>
@@ -235,7 +228,7 @@ export function CalendarioClient({
                     key={col.date}
                     scope="col"
                     className={`px-2 py-3 text-center min-w-[110px] ${
-                      col.date === data.todayYmd ? 'bg-indigo-50/70' : ''
+                      col.date === data.todayYmd ? 'bg-blue-50/70' : ''
                     }`}
                   >
                     <div className="font-bold text-slate-900">{formatDayHeader(col.date)}</div>
@@ -322,7 +315,7 @@ export function CalendarioClient({
           <div className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
-                <p className="text-xs font-semibold uppercase text-indigo-700">
+                <p className="text-xs font-semibold uppercase text-blue-700">
                   Drill-Down Diário · {selected.cell.date}
                 </p>
                 <h2 id="drilldown-titulo" className="mt-0.5 text-lg font-bold text-slate-900">
@@ -400,7 +393,7 @@ export function CalendarioClient({
                       </div>
                       <a
                         href={`/api/pdf/punch/${p.id}`}
-                        className="rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                        className="rounded-md border border-blue-300 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100"
                       >
                         PDF
                       </a>

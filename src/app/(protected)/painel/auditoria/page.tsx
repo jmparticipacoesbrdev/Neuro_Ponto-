@@ -1,3 +1,4 @@
+import { inputClass, buttonPrimary, PageHeader } from '@/components/ui';
 import Link from 'next/link';
 import {
   listSecurityAuditEvents,
@@ -115,14 +116,9 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-          Segurança · Trilha append-only
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Auditoria — {activeOrg.organizationName}
-        </h1>
-      </div>
+      <PageHeader
+        title={<>Auditoria — {activeOrg.organizationName}</>}
+      />
 
       <form
         method="GET"
@@ -136,7 +132,7 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
             id="auditoria-tipo"
             name="type"
             defaultValue={eventType ?? ''}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           >
             <option value="">Todos os eventos</option>
             {AUDIT_EVENT_TYPES.map((t) => (
@@ -155,7 +151,7 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
             name="from"
             type="date"
             defaultValue={from ?? ''}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -167,12 +163,12 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
             name="to"
             type="date"
             defaultValue={to ?? ''}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={`${inputClass} sm:w-auto`}
           />
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+          className={buttonPrimary}
         >
           Filtrar
         </button>
@@ -187,7 +183,7 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
       {page && (
         <section
           aria-labelledby="auditoria-eventos-titulo"
-          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+          className="overflow-hidden ui-surface"
         >
           <h2
             id="auditoria-eventos-titulo"
@@ -199,7 +195,7 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
             <p className="px-5 py-6 text-sm text-slate-600">Nenhum evento para os filtros.</p>
           ) : (
             <div
-              className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               role="region"
               aria-labelledby="auditoria-eventos-titulo"
               tabIndex={0}
@@ -238,14 +234,14 @@ export default async function AuditoriaPage({ searchParams }: AuditoriaPageProps
           )}
           <div className="flex justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm">
             {cursor ? (
-              <Link href="/painel/auditoria" className="font-medium text-indigo-700 hover:underline">
+              <Link href="/painel/auditoria" className="font-medium text-blue-700 hover:underline">
                 Voltar ao início
               </Link>
             ) : (
               <span />
             )}
             {nextHref && (
-              <Link href={nextHref} className="font-medium text-indigo-700 hover:underline">
+              <Link href={nextHref} className="font-medium text-blue-700 hover:underline">
                 Carregar mais
               </Link>
             )}

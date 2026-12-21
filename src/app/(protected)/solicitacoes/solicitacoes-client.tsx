@@ -242,7 +242,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
           ) : null}
 
           <div>
-            <div role="tablist" aria-label="Filtrar por status" className="flex gap-1 border-b border-slate-200">
+            <div role="tablist" aria-label="Filtrar por status" className="ui-tab-list">
               {tabs.map(([key, label]) => (
                 <button
                   key={key}
@@ -250,31 +250,27 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
                   role="tab"
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
-                  className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-                    tab === key
-                      ? 'border-blue-600 text-blue-700'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  className="ui-tab"
                 >
                   {label}
                 </button>
               ))}
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <input
                 type="search"
                 aria-label="Buscar solicitação"
-                placeholder="Buscar por tipo, data ou status..."
+                placeholder="Tipo, data ou status…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className={`${inputClass} min-w-0 flex-1`}
+                className={inputClass}
               />
               <select
                 aria-label="Filtrar por tipo"
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)}
-                className={`${inputClass} !w-auto`}
+                className={inputClass}
               >
                 <option value="ALL">Todos os tipos</option>
                 <option value="ADJUSTMENT">Ajustes de ponto</option>
@@ -285,7 +281,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
           </div>
 
           <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Lista de solicitações">
               <table className="w-full min-w-[680px] text-left text-sm">
                 <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>

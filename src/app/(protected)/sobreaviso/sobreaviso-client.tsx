@@ -196,7 +196,7 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
             <h2 id="historico-titulo" className="p-6 pb-4 text-lg font-bold text-slate-900">
               Escalas de {monthTitle(month).toLowerCase()}
             </h2>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Histórico de sobreavisos">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>

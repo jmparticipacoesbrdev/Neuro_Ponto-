@@ -1,5 +1,6 @@
 'use client';
 
+import { buttonPrimary } from '@/components/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
@@ -58,15 +59,15 @@ export function SelfNoticesClient({ notices }: { notices: SelfNoticeItem[] }) {
   }
 
   return (
-    <section className="no-print rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-3">
+    <section aria-labelledby="avisos-ponto-titulo" className="no-print ui-surface space-y-3 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">
+        <h2 id="avisos-ponto-titulo" className="text-lg font-bold tracking-tight text-slate-900">
           Mural de Avisos ({pending.length > 0 ? `${pending.length} pendente(s)` : 'Em dia'})
         </h2>
       </div>
 
       {errorMsg ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {errorMsg}
         </div>
       ) : null}
@@ -84,14 +85,14 @@ export function SelfNoticesClient({ notices }: { notices: SelfNoticeItem[] }) {
                 >
                   {notice.priority}
                 </span>
-                <h3 className="text-sm font-semibold">{notice.title}</h3>
+                <h3 className="min-w-0 text-sm font-semibold wrap-break-word">{notice.title}</h3>
               </div>
               <span className="text-[11px] opacity-75">
                 {new Date(notice.publishedAt).toLocaleDateString('pt-BR')}
               </span>
             </div>
 
-            <p className="whitespace-pre-wrap text-xs leading-relaxed opacity-90">{notice.body}</p>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed wrap-break-word">{notice.body}</p>
 
             <div className="flex items-center justify-end pt-1">
               {notice.acknowledged ? (
@@ -106,7 +107,7 @@ export function SelfNoticesClient({ notices }: { notices: SelfNoticeItem[] }) {
                   type="button"
                   disabled={busyId === notice.id}
                   onClick={() => void handleAck(notice.id)}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className={buttonPrimary}
                 >
                   {busyId === notice.id ? 'Registrando...' : 'Li e estou ciente'}
                 </button>

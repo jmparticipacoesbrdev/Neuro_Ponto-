@@ -26,8 +26,8 @@ export default async function PontoPage() {
   if (!dashboard.profile) {
     return (
       <Card className="p-6 text-sm text-slate-700">
-        <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador não vinculado</h1>
-        <p className="mt-1">
+        <h1 className="ui-page-title">Perfil de colaborador não vinculado</h1>
+        <p className="ui-page-description">
           Seu usuário possui acesso administrativo ({activeOrg.role}), mas não possui um vínculo ativo
           na tabela de colaboradores para registrar ponto próprio.
         </p>
