@@ -10,7 +10,7 @@ test.describe('Etapa 5A — Central de Aprovações & Histórico de Exportaçõe
     const page = await ctx.newPage();
 
     await page.goto('/painel');
-    await page.getByRole('link', { name: /Aprovações/ }).click();
+    await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: /Aprovações/ }).click();
     await expect(page).toHaveURL(/\/painel\/aprovacoes/);
     await expect(page.getByRole('heading', { name: /Aprovações —/ })).toBeVisible();
 

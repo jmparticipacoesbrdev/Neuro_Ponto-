@@ -1,5 +1,6 @@
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { getSelfTimesheetsDashboard } from '@/infrastructure/repositories/timesheets-repository';
+import { Card } from '@/components/ui';
 import { EspelhoClient } from './espelho-client';
 
 export default async function EspelhoPage() {
@@ -16,9 +17,9 @@ export default async function EspelhoPage() {
 
   if (!dashboard.employeeFound) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
-        Seu usuario nao possui perfil de colaborador vinculado nesta organizacao.
-      </div>
+      <Card className="p-6 text-sm text-slate-700">
+        Seu usuário não possui perfil de colaborador vinculado nesta organização.
+      </Card>
     );
   }
 

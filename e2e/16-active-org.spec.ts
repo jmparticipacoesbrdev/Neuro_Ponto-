@@ -70,22 +70,22 @@ test('primeiro acesso com vários vínculos: tela de escolha e nenhuma gravaçã
 
   await page.getByRole('button', { name: new RegExp(`^Beta ${tag}`) }).click();
   await expect(page.getByRole('heading', { name: 'Selecione a organização' })).toBeHidden();
-  await expect(page.getByLabel('Organizacao ativa')).toHaveValue(orgs.beta);
+  await expect(page.getByLabel('Organização ativa')).toHaveValue(orgs.beta);
 });
 
 test('duas abas: a aba desatualizada não grava na organização trocada na outra', async ({ context, page }) => {
   await login(page, multiEmail);
-  await page.getByLabel('Organizacao ativa').waitFor();
-  if ((await page.getByLabel('Organizacao ativa').inputValue()) !== orgs.alfa) {
-    await page.getByLabel('Organizacao ativa').selectOption(orgs.alfa);
-    await expect(page.getByLabel('Organizacao ativa')).toHaveValue(orgs.alfa);
+  await page.getByLabel('Organização ativa').waitFor();
+  if ((await page.getByLabel('Organização ativa').inputValue()) !== orgs.alfa) {
+    await page.getByLabel('Organização ativa').selectOption(orgs.alfa);
+    await expect(page.getByLabel('Organização ativa')).toHaveValue(orgs.alfa);
   }
   await page.goto('/painel/avisos');
 
   const other = await context.newPage();
   await other.goto('/painel/avisos');
-  await other.getByLabel('Organizacao ativa').selectOption(orgs.beta);
-  await expect(other.getByLabel('Organizacao ativa')).toHaveValue(orgs.beta);
+  await other.getByLabel('Organização ativa').selectOption(orgs.beta);
+  await expect(other.getByLabel('Organização ativa')).toHaveValue(orgs.beta);
 
   const title = `Aba antiga ${tag}`;
   await page.getByLabel('Título').fill(title);
@@ -96,7 +96,7 @@ test('duas abas: a aba desatualizada não grava na organização trocada na outr
 
   // Recarregada, a aba passa a mostrar Beta e grava em Beta.
   await page.reload();
-  await expect(page.getByLabel('Organizacao ativa')).toHaveValue(orgs.beta);
+  await expect(page.getByLabel('Organização ativa')).toHaveValue(orgs.beta);
   await page.getByLabel('Título').fill(title);
   await page.getByLabel('Mensagem').fill('Gravação após recarregar.');
   await page.getByRole('button', { name: 'Publicar Aviso' }).click();
@@ -105,9 +105,9 @@ test('duas abas: a aba desatualizada não grava na organização trocada na outr
 
 test('preferência revogada: aviso, escolha explícita e gravação recusada até escolher', async ({ page }) => {
   await login(page, multiEmail);
-  await page.getByLabel('Organizacao ativa').waitFor();
-  await page.getByLabel('Organizacao ativa').selectOption(orgs.cesta);
-  await expect(page.getByLabel('Organizacao ativa')).toHaveValue(orgs.cesta);
+  await page.getByLabel('Organização ativa').waitFor();
+  await page.getByLabel('Organização ativa').selectOption(orgs.cesta);
+  await expect(page.getByLabel('Organização ativa')).toHaveValue(orgs.cesta);
 
   const suspended = await verifierDb().from('organization_members')
     .update({ active: false }).eq('organization_id', orgs.cesta).eq('user_id', multiUserId);

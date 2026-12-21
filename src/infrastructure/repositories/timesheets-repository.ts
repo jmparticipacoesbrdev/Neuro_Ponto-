@@ -18,6 +18,7 @@ import {
   type WorkSchedule,
   type WorkScheduleConfig,
 } from '@/domain/clt';
+import type { LocationVerification } from '@/domain/clt';
 import type { GeofenceStatus, PunchType } from '@/domain/punch/integrity-hash';
 import { competenceStartUtc, monthlyOnCall } from '@/domain/timesheet/monthly-on-call';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
@@ -227,6 +228,7 @@ export async function buildEmployeeMonthClosure(
       punchedAtUtc: p.punched_at,
       punchType: p.punch_type as PunchType | null,
       geofenceStatus: p.geofence_status as GeofenceStatus,
+      locationVerification: (p.location_verification as LocationVerification | null) ?? null,
       timeZone: zone.zone,
     };
   });
@@ -563,6 +565,7 @@ export async function getSelfTimesheetsDashboard(
   employeeFound: boolean;
   bankBalanceMinutes: number;
   openLots: OpenCreditLot[];
+  entries: TimeBankLedgerEntry[];
   timesheets: SelfTimesheetDTO[];
 }> {
   const supabase = await createSupabaseServerClient();
@@ -580,6 +583,7 @@ export async function getSelfTimesheetsDashboard(
       employeeFound: false,
       bankBalanceMinutes: 0,
       openLots: [],
+      entries: [],
       timesheets: [],
     };
   }
@@ -630,6 +634,7 @@ export async function getSelfTimesheetsDashboard(
     employeeFound: true,
     bankBalanceMinutes,
     openLots,
+    entries,
     timesheets,
   };
 }

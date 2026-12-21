@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { erro } = await searchParams;
   const session = await getSessionContext();
   if (session) {
-    redirect(canAccessPanel(session.activeOrg?.role) ? '/painel' : '/ponto');
+    redirect(canAccessPanel(session.activeOrg?.role) ? '/painel' : '/inicio');
   }
 
   return (

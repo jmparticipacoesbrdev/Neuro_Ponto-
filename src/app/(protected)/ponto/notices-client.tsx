@@ -58,7 +58,7 @@ export function SelfNoticesClient({ notices }: { notices: SelfNoticeItem[] }) {
   }
 
   return (
-    <section className="no-print mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+    <section className="no-print rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-900">
           Mural de Avisos ({pending.length > 0 ? `${pending.length} pendente(s)` : 'Em dia'})

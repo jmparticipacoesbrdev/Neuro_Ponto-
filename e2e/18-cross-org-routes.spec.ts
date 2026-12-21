@@ -70,7 +70,7 @@ async function login(browser: Browser, baseURL: string, email: string) {
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await page.waitForURL(/\/(painel|ponto)$/);
+  await page.waitForURL(/\/(painel|inicio)$/);
   await page.close();
   return context;
 }

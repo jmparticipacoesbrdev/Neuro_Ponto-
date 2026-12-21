@@ -44,7 +44,7 @@ async function loginChoosingOrg(page: Page) {
 test('troca de organização recusada ou sem rede mantém a organização confirmada', async ({ page }) => {
   await loginChoosingOrg(page);
 
-  const selector = page.getByLabel('Organizacao ativa');
+  const selector = page.getByLabel('Organização ativa');
   const confirmed = await selector.inputValue();
   const other = confirmed === orgA ? orgB : orgA;
 
@@ -73,12 +73,13 @@ test('falha no logout mantém a sessão e avisa; sem falha, sai e as rotas prote
   await page.route('**/auth/v1/logout**', (route) =>
     route.fulfill({ status: 500, json: { code: 500, error_code: 'unexpected_failure', msg: 'falha' } }),
   );
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await page.getByRole('button', { name: 'Menu da conta' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toContainText('Não foi possível sair');
   await expect(page).toHaveURL(/\/painel$/);
 
   await page.unroute('**/auth/v1/logout**');
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/painel');
   await expect(page).toHaveURL(/\/login$/);

@@ -12,8 +12,8 @@ test('consentimento, cadastro biometrico e revogacao com eliminacao imediata', a
   const employeeId = await employeeIdByCpf(CPF.joao);
   const db = verifierDb();
 
-  await page.goto('/ponto');
-  await expect(page.getByText('Não autorizado')).toBeVisible();
+  await page.goto('/perfil');
+  await expect(page.getByText('Não autorizado', { exact: true })).toBeVisible();
 
   // Sem consentimento o servidor recusa o template
   const refused = await page.request.post('/api/lgpd/biometrics/enroll', {
@@ -22,12 +22,12 @@ test('consentimento, cadastro biometrico e revogacao com eliminacao imediata', a
   expect(refused.ok()).toBe(false);
 
   // Termo + consentimento expresso
-  await page.getByRole('button', { name: 'Ler e Autorizar Biometria' }).click();
-  const confirm = page.getByRole('button', { name: 'Confirmar Consentimento LGPD' });
+  await page.getByRole('button', { name: 'Ver consentimento' }).click();
+  const confirm = page.getByRole('button', { name: 'Confirmar consentimento' });
   await expect(confirm).toBeDisabled();
   await page.getByRole('checkbox').check();
   await confirm.click();
-  await expect(page.getByText('Consentimento biométrico LGPD registrado com sucesso.')).toBeVisible();
+  await expect(page.getByText('Consentimento biométrico registrado.')).toBeVisible();
   await expect(page.getByText('Autorizado', { exact: true })).toBeVisible();
 
   // Cadastro do template (captura simulada: a UI web nao tem camera)
@@ -47,9 +47,9 @@ test('consentimento, cadastro biometrico e revogacao com eliminacao imediata', a
 
   // Revogacao pelo titular
   await page.reload();
-  await page.getByRole('button', { name: 'Revogar & Excluir Biometria (Art. 18 VI)' }).click();
+  await page.getByRole('button', { name: 'Revogar e excluir biometria' }).click();
   await expect(page.getByText(/Consentimento revogado\. 1 template\(s\) biométrico\(s\) eliminado\(s\)/)).toBeVisible();
-  await expect(page.getByText('Revogado (Template Eliminado)')).toBeVisible();
+  await expect(page.getByText('Revogado', { exact: true })).toBeVisible();
 
   const { count: templatesLeft } = await db
     .from('employee_biometric_templates')

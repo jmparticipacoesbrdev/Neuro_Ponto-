@@ -50,6 +50,19 @@ export function canManageDirectory(role: OrgRole | null | undefined): boolean {
   return Boolean(role && ADMIN_DIRECTORY_ROLES.includes(role));
 }
 
+/** Nome do funcionário vinculado ao usuário na organização ativa (para o cabeçalho). */
+export const getSelfDisplayName = cache(async (organizationId: string, userId: string) => {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from('employees')
+    .select('full_name')
+    .eq('organization_id', organizationId)
+    .eq('user_id', userId)
+    .eq('active', true)
+    .maybeSingle();
+  return data?.full_name ?? null;
+});
+
 // React.cache: deduplica por requisicao RSC (layouts aninhados + pagina chamam esta funcao),
 // evitando varias idas ao GoTrue (auth.getUser) e ao banco no mesmo render.
 export const getSessionContext = cache(loadSessionContext);

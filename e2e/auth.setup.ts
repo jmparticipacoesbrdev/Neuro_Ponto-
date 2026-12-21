@@ -7,7 +7,7 @@ for (const [role, user] of Object.entries(USERS)) {
     await page.getByLabel('E-mail').fill(user.email);
     await page.getByLabel('Senha').fill(PASSWORD);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page).toHaveURL(role === 'hr' ? /\/painel$/ : /\/ponto$/);
+    await expect(page).toHaveURL(role === 'hr' ? /\/painel$/ : /\/inicio$/);
     await page.context().storageState({ path: user.storage });
   });
 }

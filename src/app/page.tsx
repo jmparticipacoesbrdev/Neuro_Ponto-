@@ -14,5 +14,5 @@ export default async function HomePage() {
     redirect('/painel');
   }
 
-  redirect('/ponto');
+  redirect('/inicio');
 }

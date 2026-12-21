@@ -48,21 +48,23 @@ test('Joao baixa o PDF oficial e assina o espelho com CPF', async ({ browser }) 
   const page = await ctx.newPage();
   await page.goto('/espelho');
 
-  await expect(page.getByRole('button', { name: `${month} · Aguardando Assinatura` })).toBeVisible();
+  await expect(page.getByText('Aguardando sua assinatura')).toBeVisible();
   const dl = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Baixar PDF Oficial' }).click();
+  await page.getByRole('link', { name: 'Baixar PDF', exact: true }).click();
   await expectPdf(await dl);
 
   // CPF errado nao assina
+  await page.getByRole('button', { name: 'Assinar espelho' }).click();
   const cpfInput = page.getByLabel('CPF para assinatura eletrônica do espelho');
   await cpfInput.fill(CPF.maria);
-  await page.getByRole('button', { name: 'Assinar Espelho Eletronicamente' }).click();
-  await expect(page.getByText('ASSINADO ELETRONICAMENTE', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Confirmar assinatura' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+  await expect(page.getByText('Espelho assinado', { exact: true })).toHaveCount(0);
 
   await cpfInput.fill(CPF.joao);
-  await page.getByRole('button', { name: 'Assinar Espelho Eletronicamente' }).click();
-  await expect(page.getByText('ASSINADO ELETRONICAMENTE', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: `${month} · Assinado` })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar assinatura' }).click();
+  await expect(page.getByText('Espelho assinado', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Assinar espelho' })).toHaveCount(0);
   await ctx.close();
 });
 

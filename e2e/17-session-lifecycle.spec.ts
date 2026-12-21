@@ -88,7 +88,7 @@ async function writeSession(context: BrowserContext, session: Record<string, unk
 
 test('login sem vínculo: aviso, sem painel e sem gravação', async ({ page }) => {
   await login(page, users.noorg.email);
-  await expect(page).toHaveURL(/\/ponto$/);
+  await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByText('Nenhuma organização ativa vinculada a este usuário.')).toBeVisible();
   await page.goto('/painel');
   await expect(page).toHaveURL(/\/ponto$/);

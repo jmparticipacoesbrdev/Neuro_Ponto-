@@ -3,6 +3,7 @@ import { getPendingApprovalsCount } from '@/infrastructure/repositories/approval
 import {
   canAccessPanel,
   canManageDirectory,
+  getSelfDisplayName,
   getSessionContext,
 } from '@/infrastructure/repositories/session-context';
 import { NavClient } from './nav-client';
@@ -19,14 +20,19 @@ export default async function ProtectedLayout({
   }
 
   const openPanel = canAccessPanel(session.activeOrg?.role);
-  const pendingApprovalsCount =
+  const [pendingApprovalsCount, displayName] = await Promise.all([
     openPanel && session.activeOrg
-      ? await getPendingApprovalsCount(session.activeOrg.organizationId)
-      : 0;
+      ? getPendingApprovalsCount(session.activeOrg.organizationId)
+      : Promise.resolve(0),
+    session.activeOrg
+      ? getSelfDisplayName(session.activeOrg.organizationId, session.userId)
+      : Promise.resolve(null),
+  ]);
 
   return (
     <NavClient
       email={session.email}
+      displayName={displayName}
       memberships={session.memberships}
       activeOrgId={session.activeOrg?.organizationId ?? null}
       canOpenPanel={openPanel}

@@ -19,10 +19,10 @@ test.describe('Batida web com cerca eletronica', () => {
 
     test('cerca STRICT recusa a batida no servidor', async ({ page }) => {
       await page.goto('/ponto');
-      await expect(page.getByText('GPS pronto')).toBeVisible();
-      await page.getByRole('button', { name: 'Registrar Ponto Agora' }).click();
+      await expect(page.getByText(/Localização disponível/)).toBeVisible();
+      await page.getByRole('button', { name: 'Registrar ponto', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
-      await expect(page.getByText('Nenhum registro efetuado hoje.')).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Ver comprovante/ })).toHaveCount(0);
     });
   });
 
@@ -31,12 +31,12 @@ test.describe('Batida web com cerca eletronica', () => {
 
     test('registra batida com NSR e baixa o PDF oficial', async ({ page }) => {
       await page.goto('/ponto');
-      await expect(page.getByText('GPS pronto')).toBeVisible();
+      await expect(page.getByText(/Localização disponível/)).toBeVisible();
 
       const punchResponse = page.waitForResponse(
         (r) => r.url().endsWith('/api/punches') && r.request().method() === 'POST',
       );
-      await page.getByRole('button', { name: 'Registrar Ponto Agora' }).click();
+      await page.getByRole('button', { name: 'Registrar ponto', exact: true }).click();
       const response = await punchResponse;
       expect(response.status()).toBeLessThan(300);
       const { receipt } = (await response.json()) as { receipt: { id: string; nsr: number; geofence_status: string } };
@@ -45,10 +45,10 @@ test.describe('Batida web com cerca eletronica', () => {
 
       const nsrLabel = `NSR #${String(receipt.nsr).padStart(9, '0')}`;
       await expect(page.getByRole('heading', { name: nsrLabel })).toBeVisible();
-      await expect(page.getByText('INSIDE')).toBeVisible();
+      await expect(page.getByText('Dentro da área')).toBeVisible();
 
       const downloadPromise = page.waitForEvent('download');
-      await page.getByRole('link', { name: 'Baixar PDF Oficial' }).click();
+      await page.getByRole('link', { name: 'Baixar PDF oficial' }).click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe(
         `comprovante-ponto-nsr-${String(receipt.nsr).padStart(9, '0')}.pdf`,
@@ -60,8 +60,8 @@ test.describe('Batida web com cerca eletronica', () => {
 
     test('batida repetida em menos de 60s e recusada (debounce)', async ({ page }) => {
       await page.goto('/ponto');
-      await expect(page.getByText('GPS pronto')).toBeVisible();
-      await page.getByRole('button', { name: 'Registrar Ponto Agora' }).click();
+      await expect(page.getByText(/Localização disponível/)).toBeVisible();
+      await page.getByRole('button', { name: 'Registrar ponto', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
     });
   });

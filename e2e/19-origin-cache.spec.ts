@@ -48,7 +48,7 @@ async function login(page: Page, email: string) {
 async function loginInAlfa(page: Page) {
   await login(page, multiEmail);
   const chooser = page.getByRole('heading', { name: 'Selecione a organização' });
-  const select = page.getByLabel('Organizacao ativa');
+  const select = page.getByLabel('Organização ativa');
   await expect(chooser.or(select).first()).toBeVisible();
   if (await chooser.isVisible()) await page.getByRole('button', { name: new RegExp(`^${orgs.alfa.name}`) }).click();
   else if ((await select.inputValue()) !== orgs.alfa.id) await select.selectOption(orgs.alfa.id);
@@ -146,8 +146,8 @@ test('formulário em outra porta da mesma máquina: navegador envia cookies, ser
 test('uso legítimo pela interface: troca de organização e gravação continuam funcionando', async ({ page, context }) => {
   await loginInAlfa(page);
   await page.goto('/painel/avisos');
-  await page.getByLabel('Organizacao ativa').selectOption(orgs.beta.id);
-  await expect(page.getByLabel('Organizacao ativa')).toHaveValue(orgs.beta.id);
+  await page.getByLabel('Organização ativa').selectOption(orgs.beta.id);
+  await expect(page.getByLabel('Organização ativa')).toHaveValue(orgs.beta.id);
   await expect.poll(() => activeOrgCookie(context)).toBe(orgs.beta.id);
 
   const title = `Interface ${tag}`;

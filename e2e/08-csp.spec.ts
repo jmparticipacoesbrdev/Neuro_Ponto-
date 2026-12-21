@@ -81,7 +81,7 @@ test.describe('colaborador', () => {
     const violations = await trackCspViolations(page);
 
     await page.goto('/ponto');
-    await expect(page.getByRole('button', { name: 'Registrar Ponto Agora' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Registrar ponto', exact: true })).toBeEnabled();
     await page.goto('/totem');
     await expect(page.getByLabel('Chave do Dispositivo (X-Totem-Device-Key)')).toBeVisible();
     expect(await violations()).toEqual([]);
@@ -125,7 +125,7 @@ test.describe('coletor de violações (report-to / report-uri)', () => {
       await cdp.send('Network.enableReportingApi', { enable: true });
 
       await page.goto('/ponto');
-      await expect(page.getByRole('button', { name: 'Registrar Ponto Agora' })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Registrar ponto', exact: true })).toBeEnabled();
       await page.evaluate(() => {
         const holder = document.createElement('div');
         holder.innerHTML = '<img src="data:image/gif;base64,R0lGODlh" onerror="window.__xss = true">';

@@ -47,7 +47,7 @@ async function login(browser: Browser, email: string, baseURL = APP) {
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await page.waitForURL(/\/(painel|ponto)$/);
+  await page.waitForURL(/\/(painel|inicio)$/);
   await page.close();
   return context;
 }
@@ -246,7 +246,9 @@ test('fluxo único: novembro por inclusões aprovadas e fechado, dezembro pelo t
     // Novembro fechado não foi alterado pelas batidas de dezembro.
     const page = await emp.newPage();
     await page.goto('/espelho');
-    await expect(page.getByRole('button', { name: '2026-11 · Aguardando Assinatura' })).toBeVisible();
+    const month = page.getByLabel('Mês do espelho');
+    await expect(month.locator('option:checked')).toHaveText('Novembro de 2026');
+    await expect(page.getByText('Aguardando sua assinatura')).toBeVisible();
     await page.close();
   });
 

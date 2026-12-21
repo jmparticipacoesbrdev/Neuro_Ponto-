@@ -1,11 +1,15 @@
 import { getSelfNoticesForEmployee } from '@/infrastructure/repositories/notices-repository';
 import { getSelfEmployeeDashboard } from '@/infrastructure/repositories/punch-repository';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
-import { getSelfTotemLgpdContext } from '@/infrastructure/repositories/totem-repository';
+import { getSelfVacationsAndOnCall } from '@/infrastructure/repositories/vacations-oncall-repository';
+import { ADJUSTMENT_TYPE_LABELS, formatShortDate } from '@/lib/request-labels';
+import { buildUpcomingEvents } from '@/lib/self-events';
+import Link from 'next/link';
+import { Card } from '@/components/ui';
 import { SelfAdjustmentsClient } from './adjustments-client';
 import { SelfNoticesClient } from './notices-client';
-import { PontoClient } from './ponto-client';
-import { TotemLgpdClient } from './totem-lgpd-client';
+import { PontoClient, type RecentRequestView } from './ponto-client';
+import { TotemQrClient } from './totem-qr-client';
 
 export default async function PontoPage() {
   const session = await getSessionContext();
@@ -13,33 +17,56 @@ export default async function PontoPage() {
 
   if (!session || !activeOrg) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-        Nenhuma organização ativa vinculada a este usuário.
-      </div>
+      <Card className="p-6 text-sm text-amber-900">Nenhuma organização ativa vinculada a este usuário.</Card>
     );
   }
 
-  const dashboard = await getSelfEmployeeDashboard(
-    activeOrg.organizationId,
-    session.userId,
-  );
+  const dashboard = await getSelfEmployeeDashboard(activeOrg.organizationId, session.userId);
 
   if (!dashboard.profile) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
+      <Card className="p-6 text-sm text-slate-700">
         <h1 className="text-lg font-semibold text-slate-900">Perfil de colaborador não vinculado</h1>
         <p className="mt-1">
-          Seu usuário possui acesso administrativo ({activeOrg.role}), mas não possui um vínculo
-          ativo na tabela de colaboradores para registrar ponto proprio.
+          Seu usuário possui acesso administrativo ({activeOrg.role}), mas não possui um vínculo ativo
+          na tabela de colaboradores para registrar ponto próprio.
         </p>
-      </div>
+      </Card>
     );
   }
 
-  const [totemLgpd, notices] = await Promise.all([
-    getSelfTotemLgpdContext(activeOrg.organizationId, dashboard.profile.employeeId),
-    getSelfNoticesForEmployee(activeOrg.organizationId, dashboard.profile.employeeId),
+  const profile = dashboard.profile;
+  const [notices, vacOnCall] = await Promise.all([
+    getSelfNoticesForEmployee(activeOrg.organizationId, profile.employeeId),
+    getSelfVacationsAndOnCall(activeOrg.organizationId, session.userId),
   ]);
+
+  const today = dashboard.todayDate;
+  const nowMs = Date.now();
+
+  const upcomingEvents = buildUpcomingEvents(vacOnCall, today, nowMs);
+
+  // Solicitações recentes: ajustes e férias, das mais novas para as mais antigas.
+  const recentRequests: Array<RecentRequestView & { at: string }> = [
+    ...dashboard.adjustments.map((a) => ({
+      id: `adj-${a.id}`,
+      kind: 'ADJUSTMENT' as const,
+      title: ADJUSTMENT_TYPE_LABELS[a.adjustmentType],
+      detail: formatShortDate(a.shiftDate),
+      status: a.status,
+      at: a.requestedAt ?? a.shiftDate,
+    })),
+    ...vacOnCall.vacations.map((v) => ({
+      id: `vac-${v.id}`,
+      kind: 'VACATION' as const,
+      title: 'Férias',
+      detail: `${formatShortDate(v.startDate)} a ${formatShortDate(v.endDate)}`,
+      status: v.status,
+      at: v.requestedAt ?? v.startDate,
+    })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4);
 
   return (
     <div className="space-y-6">
@@ -48,18 +75,23 @@ export default async function PontoPage() {
       <PontoClient
         organizationId={activeOrg.organizationId}
         profile={{
-          employeeId: dashboard.profile.employeeId,
-          fullName: dashboard.profile.fullName,
-          cpf: dashboard.profile.cpf,
-          companyLegalName: dashboard.profile.companyLegalName,
-          companyCnpj: dashboard.profile.companyCnpj,
-          branchName: dashboard.profile.branchName,
-          branchTimezone: dashboard.profile.branchTimezone,
-          effectiveGeofenceMode: dashboard.profile.effectiveGeofenceMode,
-          geofenceRadiusMeters: dashboard.profile.geofenceRadiusMeters,
-          scheduleName: dashboard.profile.scheduleName,
+          employeeId: profile.employeeId,
+          fullName: profile.fullName,
+          cpf: profile.cpf,
+          companyLegalName: profile.companyLegalName,
+          companyCnpj: profile.companyCnpj,
+          branchName: profile.branchName,
+          branchTimezone: profile.branchTimezone,
+          effectiveGeofenceMode: profile.effectiveGeofenceMode,
+          verificationMethods: profile.verificationMethods,
+          geofenceRadiusMeters: profile.geofenceRadiusMeters,
+          scheduleName: profile.scheduleName,
+          entryTime: profile.schedule.entryTime ? profile.schedule.entryTime.slice(0, 5) : null,
+          exitTime: profile.schedule.exitTime ? profile.schedule.exitTime.slice(0, 5) : null,
+          dailyExpectedMinutes: profile.schedule.dailyExpectedMinutes,
+          breakMinutes: profile.schedule.breakMinutes,
         }}
-        todayDate={dashboard.todayDate}
+        todayDate={today}
         initialPunches={dashboard.todayPunches}
         todaySummary={
           dashboard.todayCalculation
@@ -76,27 +108,28 @@ export default async function PontoPage() {
               }
             : null
         }
+        upcomingEvents={upcomingEvents}
+        recentRequests={recentRequests}
       />
 
-      <div className="mx-auto max-w-2xl">
-        <TotemLgpdClient
-          employeeId={totemLgpd.employeeId}
-          consentStatus={totemLgpd.consentStatus}
-          grantedAt={totemLgpd.grantedAt}
-          revokedAt={totemLgpd.revokedAt}
-          termVersion={totemLgpd.termVersion}
-          termText={totemLgpd.termText}
-        />
-      </div>
-
-      <div className="mx-auto max-w-2xl">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <SelfAdjustmentsClient
           organizationId={activeOrg.organizationId}
-          employeeId={dashboard.profile.employeeId}
-          todayDate={dashboard.todayDate}
+          employeeId={profile.employeeId}
+          todayDate={today}
           todayPunches={dashboard.todayPunches}
           adjustments={dashboard.adjustments}
         />
+        <div className="space-y-6">
+          <TotemQrClient />
+          <p className="no-print text-sm text-slate-600">
+            Consentimento de biometria e PIN do quiosque ficam em{' '}
+            <Link href="/perfil" className="font-semibold text-blue-700 hover:underline">
+              Meu perfil
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </div>
   );

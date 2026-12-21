@@ -65,7 +65,10 @@ export function toApprovedDomainAdjustment(row: {
   return null;
 }
 
-export async function listEmployeeAdjustments(employeeId: string): Promise<AdjustmentListItemDTO[]> {
+export async function listEmployeeAdjustments(
+  employeeId: string,
+  limit = 30,
+): Promise<AdjustmentListItemDTO[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from('punch_adjustments')
@@ -77,7 +80,7 @@ export async function listEmployeeAdjustments(employeeId: string): Promise<Adjus
     )
     .eq('employee_id', employeeId)
     .order('requested_at', { ascending: false })
-    .limit(30);
+    .limit(limit);
 
   return (data ?? []).map((row) => {
     const emp = Array.isArray(row.employees) ? row.employees[0]! : row.employees;
