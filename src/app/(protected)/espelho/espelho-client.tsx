@@ -450,7 +450,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
                     </td>
                     <td
                       className={`whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums ${
-                        balance > 0 ? 'text-emerald-600' : balance < 0 ? 'text-rose-600' : 'text-slate-500'
+                        balance > 0 ? 'text-emerald-700' : balance < 0 ? 'text-rose-700' : 'text-slate-500'
                       }`}
                     >
                       {balance === 0 ? '00h00' : signedHours(balance)}

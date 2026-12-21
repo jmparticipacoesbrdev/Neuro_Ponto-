@@ -464,10 +464,10 @@ export function BancoHorasClient({
                           {e.expiresAt ? ` · vence em ${formatShortDate(e.expiresAt)}` : ''}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-emerald-700">
                         {e.minutes > 0 ? signed(e.minutes) : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-rose-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-rose-700">
                         {e.minutes < 0 ? signed(e.minutes) : <span className="text-slate-300">—</span>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-slate-900">
@@ -507,7 +507,7 @@ export function BancoHorasClient({
                                           {d.status === 'ABSENT' ? ' · falta' : ''}
                                         </span>
                                         <span
-                                          className={`font-mono font-semibold ${e.minutes > 0 ? 'text-emerald-600' : 'text-rose-600'}`}
+                                          className={`font-mono font-semibold ${e.minutes > 0 ? 'text-emerald-700' : 'text-rose-700'}`}
                                         >
                                           {e.minutes > 0 ? signed(d.overtimeMinutes) : signed(-d.deficitMinutes)}
                                         </span>
