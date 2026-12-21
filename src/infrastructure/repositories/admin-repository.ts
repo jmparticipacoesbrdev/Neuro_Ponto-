@@ -1,5 +1,10 @@
 import 'server-only';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
+import { PUNCH_VERIFICATION_METHODS, type PunchVerificationMethod } from '@/domain/security/network-proof';
+
+function toMethods(value: readonly string[] | null | undefined): PunchVerificationMethod[] {
+  return PUNCH_VERIFICATION_METHODS.filter((m) => (value ?? []).includes(m));
+}
 
 export interface AdminDirectoryDTO {
   companies: Array<{
@@ -18,6 +23,8 @@ export interface AdminDirectoryDTO {
     longitude: number | null;
     geofenceRadiusMeters: number | null;
     geofenceMode: 'STRICT' | 'AUDIT' | 'NONE';
+    verificationMethods: Array<'GPS' | 'NETWORK' | 'QR'>;
+    networks: Array<{ id: string; cidr: string; label: string | null }>;
     active: boolean;
   }>;
   schedules: Array<{
@@ -44,6 +51,7 @@ export interface AdminDirectoryDTO {
     admissionDate: string;
     terminatedAt: string | null;
     geofenceModeOverride: 'STRICT' | 'AUDIT' | 'NONE' | null;
+    verificationMethodsOverride: Array<'GPS' | 'NETWORK' | 'QR'> | null;
     active: boolean;
   }>;
 }
@@ -51,7 +59,7 @@ export interface AdminDirectoryDTO {
 export async function getAdminDirectory(organizationId: string): Promise<AdminDirectoryDTO> {
   const supabase = await createSupabaseServerClient();
 
-  const [companiesRes, branchesRes, schedulesRes, employeesRes] = await Promise.all([
+  const [companiesRes, branchesRes, schedulesRes, employeesRes, networksRes] = await Promise.all([
     supabase
       .from('companies')
       .select('*')
@@ -72,6 +80,11 @@ export async function getAdminDirectory(organizationId: string): Promise<AdminDi
       .select('*')
       .eq('organization_id', organizationId)
       .order('full_name', { ascending: true }),
+    supabase
+      .from('branch_networks')
+      .select('id, branch_id, cidr, label')
+      .eq('organization_id', organizationId)
+      .order('created_at', { ascending: true }),
   ]);
 
   return {
@@ -91,6 +104,10 @@ export async function getAdminDirectory(organizationId: string): Promise<AdminDi
       longitude: b.longitude,
       geofenceRadiusMeters: b.geofence_radius_meters,
       geofenceMode: b.geofence_mode as 'STRICT' | 'AUDIT' | 'NONE',
+      verificationMethods: toMethods(b.punch_verification_methods),
+      networks: (networksRes.data ?? [])
+        .filter((n) => n.branch_id === b.id)
+        .map((n) => ({ id: n.id, cidr: String(n.cidr), label: n.label })),
       active: b.active,
     })),
     schedules: (schedulesRes.data ?? []).map((s) => ({
@@ -120,6 +137,9 @@ export async function getAdminDirectory(organizationId: string): Promise<AdminDi
       admissionDate: e.admission_date,
       terminatedAt: e.terminated_at,
       geofenceModeOverride: e.geofence_mode_override as 'STRICT' | 'AUDIT' | 'NONE' | null,
+      verificationMethodsOverride: e.punch_verification_methods_override
+        ? toMethods(e.punch_verification_methods_override)
+        : null,
       active: e.active,
     })),
   };

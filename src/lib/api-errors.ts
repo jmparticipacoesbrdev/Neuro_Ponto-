@@ -104,6 +104,10 @@ export const API_ERROR_CATALOG: Readonly<Record<string, PublicError>> = {
     message: 'Localização obrigatória pela política da filial. Ative o GPS para registrar o ponto.',
   },
   OUT_OF_GEOFENCE: { status: 422, message: 'Fora da cerca eletrônica permitida.' },
+  LOCATION_NOT_VERIFIED: {
+    status: 422,
+    message: 'Não foi possível comprovar o local da batida pelos métodos aceitos pela filial.',
+  },
   FUTURE_PUNCH_NOT_ALLOWED: { status: 422, message: 'Não é permitido registrar marcação no futuro.' },
   INVALID_PUNCH_TYPE: { status: 422, message: 'Tipo de marcação inválido.' },
   BRANCH_GEOFENCE_NOT_CONFIGURED: { status: 422, message: 'A cerca eletrônica da filial não está configurada.' },

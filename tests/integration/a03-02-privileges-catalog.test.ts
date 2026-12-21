@@ -37,7 +37,7 @@ const AUTHENTICATED_FUNCTIONS: [string, boolean][] = [
 
 // Privilégios de tabela de authenticated (a RLS decide as linhas; ver docs/matriz-autorizacao.md).
 const AUTHENTICATED_TABLES: Record<string, string> = {
-  biometric_consents: 'SELECT', branches: 'INSERT,SELECT', companies: 'INSERT,SELECT',
+  biometric_consents: 'SELECT', branch_networks: 'DELETE,INSERT,SELECT', branches: 'INSERT,SELECT', companies: 'INSERT,SELECT',
   employee_invitations: 'SELECT', employees: 'INSERT,SELECT', fiscal_export_logs: 'SELECT',
   holidays: 'DELETE,INSERT,SELECT', monthly_timesheets: 'SELECT', notice_acknowledgments: 'SELECT',
   notices: 'SELECT', on_call_shifts: 'INSERT,SELECT', organization_members: 'INSERT,SELECT',
@@ -48,9 +48,9 @@ const AUTHENTICATED_TABLES: Record<string, string> = {
 
 // Privilégios por coluna onde não há o privilégio na tabela inteira.
 const AUTHENTICATED_COLUMNS: Record<string, string> = {
-  'branches|UPDATE': 'active,geofence_mode,geofence_radius_meters,latitude,longitude,name,timezone',
+  'branches|UPDATE': 'active,geofence_mode,geofence_radius_meters,latitude,longitude,name,punch_verification_methods,timezone',
   'companies|UPDATE': 'active,legal_name,time_bank_policy,trade_name',
-  'employees|UPDATE': 'active,branch_id,esocial_registration,full_name,geofence_mode_override,terminated_at,work_schedule_id',
+  'employees|UPDATE': 'active,branch_id,esocial_registration,full_name,geofence_mode_override,punch_verification_methods_override,terminated_at,work_schedule_id',
   'holidays|UPDATE': 'branch_id,holiday_date,name',
   'on_call_shifts|UPDATE': 'status',
   'organization_members|UPDATE': 'active,role',

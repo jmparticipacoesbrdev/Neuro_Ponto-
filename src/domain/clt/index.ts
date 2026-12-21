@@ -43,6 +43,7 @@ export type {
   CalculationFlag,
   DailyCalculationResult,
   DailyStatus,
+  LocationVerification,
   PunchEvent,
   PunchPair,
   ScheduleType,

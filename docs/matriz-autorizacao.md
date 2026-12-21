@@ -31,7 +31,7 @@ Aqui ficam o banco e a API do Supabase. Telas e rotas da aplicação (painel, PD
 | notice_acknowledgments | Todas | Só as próprias | Só as próprias | Nada | Nada |
 | biometric_consents | Todos | Só os próprios | Só os próprios | Nada | Nada |
 | punch_rejected_attempts, totem_devices (colunas públicas) | Todos | Nada | Nada | Nada | Nada |
-| security_audit_events, employee_invitations, rep_fiscal_records, rep_registrations, fiscal_export_logs | owner, admin e hr (o manager não lê) | Nada | Nada | Nada | Nada |
+| security_audit_events, employee_invitations, rep_fiscal_records, rep_registrations, fiscal_export_logs, branch_networks | owner, admin e hr (o manager não lê) | Nada | Nada | Nada | Nada |
 | company_nsr_counters, employee_biometric_templates, employee_totem_pins, kiosk_credential_lockouts, totem_totp_redemptions, kiosk_unlock_events | Recusado (42501) para todos os papéis autenticados | | | | |
 
 Nas linhas de biometric_consents, punch_rejected_attempts, totem_devices e nas tabelas fiscais e de auditoria, o cenário não planta dados para todos os papéis. Por isso, o teste confere só que nenhum papel enxerga além do permitido (nem dados de outra organização). As regras dessas linhas vêm das políticas RLS.
@@ -43,7 +43,7 @@ Quem tem o papel employee só é membro enquanto tiver contrato ativo. O desliga
 | Recurso | owner | admin | hr | manager | Colaboradores |
 |---|---|---|---|---|---|
 | organizations (UPDATE) | Sim | Sim | Não | Não | Não |
-| companies, branches, work_schedules, employees, holidays (UPDATE); holidays (INSERT e DELETE) | Sim | Sim | Sim | Não | Não |
+| companies, branches, work_schedules, employees, holidays (UPDATE); holidays e branch_networks (INSERT e DELETE) | Sim | Sim | Sim | Não | Não |
 | organization_members (UPDATE de papel abaixo do próprio) | Sim | Sim, só para hr, manager e employee | Não | Não | Não |
 | on_call_shifts (INSERT) | Sim | Sim | Sim | Sim | Não |
 | time_punches, notices, punch_adjustments, monthly_timesheets, vacation_requests, security_audit_events, employee_invitations | Não (só por RPC) | Não | Não | Não | Não |

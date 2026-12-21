@@ -1,4 +1,6 @@
+import { headers } from 'next/headers';
 import { getAdminDirectory } from '@/infrastructure/repositories/admin-repository';
+import { clientIp } from '@/infrastructure/security/client-ip';
 import { getSessionContext } from '@/infrastructure/repositories/session-context';
 import { CadastrosClient } from './cadastros-client';
 
@@ -10,6 +12,8 @@ export default async function CadastrosPage() {
   }
 
   const directory = await getAdminDirectory(activeOrg.organizationId);
+  // IP público de quem configura: atalho para cadastrar a rede do escritório.
+  const currentIp = clientIp(await headers());
 
   return (
     <div className="space-y-6">
@@ -22,7 +26,7 @@ export default async function CadastrosPage() {
         </h1>
       </div>
 
-      <CadastrosClient directory={directory} />
+      <CadastrosClient directory={directory} currentIp={currentIp} />
     </div>
   );
 }

@@ -26,6 +26,7 @@ const FLAG_STYLES: Record<string, string> = {
   INCOMPLETE_PUNCHES: 'bg-amber-50 text-amber-800 border-amber-200',
   GEOFENCE_OUT_OF_RANGE: 'bg-orange-50 text-orange-800 border-orange-200',
   GEOFENCE_NO_LOCATION: 'bg-slate-100 text-slate-700 border-slate-300',
+  LOCATION_NOT_VERIFIED: 'bg-orange-50 text-orange-800 border-orange-200',
   HAS_ADJUSTMENTS: 'bg-sky-50 text-sky-700 border-sky-200',
   PUNCH_DURING_VACATION: 'bg-red-100 text-red-900 border-red-400',
   INTERJORNADA_VIOLATION: 'bg-rose-100 text-rose-900 border-rose-300',

@@ -43,16 +43,36 @@ isOneToOne: false
       referencedColumns: ["id","company_id","organization_id"]
     }
                   ]
-                },"branches": {
+                },"branch_networks": {
                   Row: {
-                    "active": boolean,"allowed_punch_channels": (string)[],"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"timezone": string
+                    "branch_id": string,"cidr": unknown,"company_id": string,"created_at": string,"id": string,"label": string | null,"organization_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id": string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name": string,"organization_id": string,"timezone"?: string
+                    "branch_id": string,"cidr": unknown,"company_id": string,"created_at"?: string,"id"?: string,"label"?: string | null,"organization_id": string
                   }
                   Update: {
-                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id"?: string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name"?: string,"organization_id"?: string,"timezone"?: string
+                    "branch_id"?: string,"cidr"?: unknown,"company_id"?: string,"created_at"?: string,"id"?: string,"label"?: string | null,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "branch_networks_branch_fk"
+      columns: ["branch_id","company_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id","company_id","organization_id"]
+    }
+                  ]
+                },"branches": {
+                  Row: {
+                    "active": boolean,"allowed_punch_channels": (string)[],"company_id": string,"created_at": string,"geofence_mode": string,"geofence_radius_meters": number | null,"id": string,"latitude": number | null,"longitude": number | null,"name": string,"organization_id": string,"punch_verification_methods": (string)[],"timezone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id": string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name": string,"organization_id": string,"punch_verification_methods"?: (string)[],"timezone"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"allowed_punch_channels"?: (string)[],"company_id"?: string,"created_at"?: string,"geofence_mode"?: string,"geofence_radius_meters"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"name"?: string,"organization_id"?: string,"punch_verification_methods"?: (string)[],"timezone"?: string
                   }
                   Relationships: [
                     {
@@ -171,14 +191,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"esocial_registration": string | null,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
+                    "active": boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at": string,"esocial_registration": string | null,"full_name": string,"geofence_mode_override": string | null,"id": string,"organization_id": string,"pis_nis": string | null,"punch_verification_methods_override": (string)[] | null,"terminated_at": string | null,"user_id": string | null,"work_schedule_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at"?: string,"esocial_registration"?: string | null,"full_name": string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id": string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id": string
+                    "active"?: boolean,"admission_date": string,"branch_id": string,"company_id": string,"cpf": string,"created_at"?: string,"esocial_registration"?: string | null,"full_name": string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id": string,"pis_nis"?: string | null,"punch_verification_methods_override"?: (string)[] | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id": string
                   }
                   Update: {
-                    "active"?: boolean,"admission_date"?: string,"branch_id"?: string,"company_id"?: string,"cpf"?: string,"created_at"?: string,"esocial_registration"?: string | null,"full_name"?: string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id"?: string,"pis_nis"?: string | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id"?: string
+                    "active"?: boolean,"admission_date"?: string,"branch_id"?: string,"company_id"?: string,"cpf"?: string,"created_at"?: string,"esocial_registration"?: string | null,"full_name"?: string,"geofence_mode_override"?: string | null,"id"?: string,"organization_id"?: string,"pis_nis"?: string | null,"punch_verification_methods_override"?: (string)[] | null,"terminated_at"?: string | null,"user_id"?: string | null,"work_schedule_id"?: string
                   }
                   Relationships: [
                     {
@@ -577,14 +597,14 @@ isOneToOne: false
                   ]
                 },"time_punches": {
                   Row: {
-                    "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string,"totem_device_id": string | null,"verification_method": string
+                    "accuracy_meters": number | null,"branch_id": string,"client_recorded_at": string | null,"company_id": string,"created_at": string,"distance_meters": number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id": string,"idempotency_key": string,"integrity_hash": string,"latitude": number | null,"location_verification": string | null,"longitude": number | null,"nsr": number,"organization_id": string,"punch_type": string | null,"punched_at": string,"source": string,"totem_device_id": string | null,"verification_method": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_meters"?: number | null,"branch_id": string,"client_recorded_at"?: string | null,"company_id": string,"created_at"?: string,"distance_meters"?: number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id"?: string,"idempotency_key": string,"integrity_hash": string,"latitude"?: number | null,"longitude"?: number | null,"nsr": number,"organization_id": string,"punch_type"?: string | null,"punched_at"?: string,"source": string,"totem_device_id"?: string | null,"verification_method"?: string
+                    "accuracy_meters"?: number | null,"branch_id": string,"client_recorded_at"?: string | null,"company_id": string,"created_at"?: string,"distance_meters"?: number | null,"employee_id": string,"geofence_mode_applied": string,"geofence_status": string,"id"?: string,"idempotency_key": string,"integrity_hash": string,"latitude"?: number | null,"location_verification"?: string | null,"longitude"?: number | null,"nsr": number,"organization_id": string,"punch_type"?: string | null,"punched_at"?: string,"source": string,"totem_device_id"?: string | null,"verification_method"?: string
                   }
                   Update: {
-                    "accuracy_meters"?: number | null,"branch_id"?: string,"client_recorded_at"?: string | null,"company_id"?: string,"created_at"?: string,"distance_meters"?: number | null,"employee_id"?: string,"geofence_mode_applied"?: string,"geofence_status"?: string,"id"?: string,"idempotency_key"?: string,"integrity_hash"?: string,"latitude"?: number | null,"longitude"?: number | null,"nsr"?: number,"organization_id"?: string,"punch_type"?: string | null,"punched_at"?: string,"source"?: string,"totem_device_id"?: string | null,"verification_method"?: string
+                    "accuracy_meters"?: number | null,"branch_id"?: string,"client_recorded_at"?: string | null,"company_id"?: string,"created_at"?: string,"distance_meters"?: number | null,"employee_id"?: string,"geofence_mode_applied"?: string,"geofence_status"?: string,"id"?: string,"idempotency_key"?: string,"integrity_hash"?: string,"latitude"?: number | null,"location_verification"?: string | null,"longitude"?: number | null,"nsr"?: number,"organization_id"?: string,"punch_type"?: string | null,"punched_at"?: string,"source"?: string,"totem_device_id"?: string | null,"verification_method"?: string
                   }
                   Relationships: [
                     {
@@ -810,7 +830,7 @@ isOneToOne: false
 { Args: { "p_cpf": string,"p_device_id": string,"p_proof": string }; Returns: Json
                            },
 "register_punch":
-{ Args: { "p_accuracy_meters"?: number,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
+{ Args: { "p_accuracy_meters"?: number,"p_client_ip"?: string,"p_client_recorded_at"?: string,"p_employee_id"?: string,"p_idempotency_key": string,"p_latitude"?: number,"p_longitude"?: number,"p_network_proof"?: string,"p_organization_id"?: string,"p_punch_type"?: string,"p_source": string }; Returns: Json
                            },
 "register_totem_punch":
 { Args: { "p_employee_id": string,"p_idempotency_key": string,"p_proof": string,"p_punch_type"?: string,"p_totem_device_id": string,"p_verification_method": string }; Returns: Json

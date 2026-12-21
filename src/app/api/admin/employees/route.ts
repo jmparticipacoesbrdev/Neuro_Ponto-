@@ -30,6 +30,8 @@ const patchEmployeeSchema = z.object({
   branchId: z.string().uuid().optional(),
   workScheduleId: z.string().uuid().optional(),
   geofenceModeOverride: z.enum(['STRICT', 'AUDIT', 'NONE']).nullable().optional(),
+  // Exceção de métodos de comprovação de local (null = herda da filial).
+  punchVerificationMethodsOverride: z.array(z.enum(['GPS', 'NETWORK', 'QR'])).min(1).max(3).nullable().optional(),
   active: z.boolean().optional(),
   terminatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
@@ -96,6 +98,14 @@ export async function PATCH(request: Request) {
         : {}),
       ...(parsed.data.geofenceModeOverride !== undefined
         ? { geofence_mode_override: parsed.data.geofenceModeOverride }
+        : {}),
+      ...(parsed.data.punchVerificationMethodsOverride !== undefined
+        ? {
+            punch_verification_methods_override:
+              parsed.data.punchVerificationMethodsOverride === null
+                ? null
+                : Array.from(new Set(parsed.data.punchVerificationMethodsOverride)),
+          }
         : {}),
       ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
       ...(parsed.data.terminatedAt !== undefined ? { terminated_at: parsed.data.terminatedAt } : {}),

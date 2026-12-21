@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf } from '@/lib/formatters';
 import { apiFetch } from '@/lib/api-fetch';
+import { VerificacaoClient } from './verificacao-client';
 
 interface DirectoryView {
   companies: Array<{
@@ -22,6 +23,8 @@ interface DirectoryView {
     longitude: number | null;
     geofenceRadiusMeters: number | null;
     geofenceMode: 'STRICT' | 'AUDIT' | 'NONE';
+    verificationMethods: Array<'GPS' | 'NETWORK' | 'QR'>;
+    networks: Array<{ id: string; cidr: string; label: string | null }>;
     active: boolean;
   }>;
   schedules: Array<{
@@ -45,13 +48,20 @@ interface DirectoryView {
     admissionDate: string;
     terminatedAt: string | null;
     geofenceModeOverride: 'STRICT' | 'AUDIT' | 'NONE' | null;
+    verificationMethodsOverride: Array<'GPS' | 'NETWORK' | 'QR'> | null;
     active: boolean;
   }>;
 }
 
 type TabKey = 'employees' | 'companies' | 'branches' | 'schedules';
 
-export function CadastrosClient({ directory }: { directory: DirectoryView }) {
+export function CadastrosClient({
+  directory,
+  currentIp,
+}: {
+  directory: DirectoryView;
+  currentIp: string | null;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>('employees');
   const [busy, setBusy] = useState(false);
@@ -75,6 +85,9 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
   const [brLat, setBrLat] = useState('');
   const [brLng, setBrLng] = useState('');
   const [brRadius, setBrRadius] = useState('150');
+  const [brMethods, setBrMethods] = useState<Array<'GPS' | 'NETWORK' | 'QR'>>(['GPS', 'QR']);
+  // Coordenadas só são exigidas quando o GPS é um dos métodos.
+  const brUsesGps = brMode !== 'NONE' && brMethods.includes('GPS');
 
   const [schName, setSchName] = useState('');
   const [schType, setSchType] = useState<'5x2' | '6x1' | '12x36' | 'flexible'>('5x2');
@@ -136,6 +149,10 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
 
   async function handleCreateBranch(e: FormEvent) {
     e.preventDefault();
+    if (brMode !== 'NONE' && brMethods.length === 0) {
+      setFeedback({ kind: 'err', text: 'Escolha ao menos um método de comprovação de local.' });
+      return;
+    }
     const ok = await callApi(
       '/api/admin/branches',
       'POST',
@@ -144,9 +161,10 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
         name: brName,
         timezone: brTz,
         geofenceMode: brMode,
-        latitude: brMode === 'NONE' ? null : Number(brLat),
-        longitude: brMode === 'NONE' ? null : Number(brLng),
-        geofenceRadiusMeters: brMode === 'NONE' ? null : Number(brRadius),
+        latitude: brUsesGps ? Number(brLat) : null,
+        longitude: brUsesGps ? Number(brLng) : null,
+        geofenceRadiusMeters: brUsesGps ? Number(brRadius) : null,
+        punchVerificationMethods: brMode === 'NONE' ? [] : brMethods,
         allowedPunchChannels:
           brChannels === 'TOTEM_ONLY'
             ? ['TOTEM']
@@ -667,6 +685,33 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               <option value="TOTEM_ONLY">Canais: Somente Totem</option>
             </select>
             {brMode !== 'NONE' && (
+              <fieldset className="sm:col-span-3 flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800">
+                <legend className="px-1 text-xs font-medium text-slate-600">
+                  Comprovação de local (basta um)
+                </legend>
+                {(
+                  [
+                    ['GPS', 'GPS'],
+                    ['NETWORK', 'Rede da empresa'],
+                    ['QR', 'QR Code do totem'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={brMethods.includes(key)}
+                      onChange={() =>
+                        setBrMethods((prev) =>
+                          prev.includes(key) ? prev.filter((m) => m !== key) : [...prev, key],
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {brUsesGps && (
               <>
                 <input
                   aria-label="Latitude da filial"
@@ -770,6 +815,12 @@ export function CadastrosClient({ directory }: { directory: DirectoryView }) {
               </tbody>
             </table>
           </div>
+
+          <VerificacaoClient
+            branches={directory.branches}
+            employees={directory.employees}
+            currentIp={currentIp}
+          />
         </div>
       )}
 

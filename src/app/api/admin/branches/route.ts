@@ -13,6 +13,9 @@ const punchChannelsSchema = z
   .min(1)
   .max(3);
 
+// Métodos que comprovam o local da batida (basta um). Vazio só faz sentido com geofenceMode NONE.
+const verificationMethodsSchema = z.array(z.enum(['GPS', 'NETWORK', 'QR'])).max(3);
+
 const createBranchSchema = z.object({
   companyId: z.string().uuid(),
   name: z.string().trim().min(2),
@@ -22,6 +25,7 @@ const createBranchSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   geofenceRadiusMeters: z.number().int().positive().nullable().optional(),
   allowedPunchChannels: punchChannelsSchema.optional(),
+  punchVerificationMethods: verificationMethodsSchema.optional(),
 });
 
 const patchBranchSchema = z.object({
@@ -33,6 +37,7 @@ const patchBranchSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   geofenceRadiusMeters: z.number().int().positive().nullable().optional(),
   allowedPunchChannels: punchChannelsSchema.optional(),
+  punchVerificationMethods: verificationMethodsSchema.optional(),
   active: z.boolean().optional(),
 });
 
@@ -61,6 +66,9 @@ export async function POST(request: Request) {
       geofence_radius_meters: parsed.data.geofenceRadiusMeters ?? null,
       ...(parsed.data.allowedPunchChannels !== undefined
         ? { allowed_punch_channels: Array.from(new Set(parsed.data.allowedPunchChannels)) }
+        : {}),
+      ...(parsed.data.punchVerificationMethods !== undefined
+        ? { punch_verification_methods: Array.from(new Set(parsed.data.punchVerificationMethods)) }
         : {}),
     })
     .select('*')
@@ -98,6 +106,9 @@ export async function PATCH(request: Request) {
         : {}),
       ...(parsed.data.allowedPunchChannels !== undefined
         ? { allowed_punch_channels: Array.from(new Set(parsed.data.allowedPunchChannels)) }
+        : {}),
+      ...(parsed.data.punchVerificationMethods !== undefined
+        ? { punch_verification_methods: Array.from(new Set(parsed.data.punchVerificationMethods)) }
         : {}),
       ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
     })

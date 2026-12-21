@@ -6,6 +6,7 @@ import {
   type WorkSchedule,
   type WorkScheduleConfig,
 } from '@/domain/clt';
+import type { LocationVerification } from '@/domain/clt';
 import {
   getWeekBounds,
   shiftWeekStart,
@@ -153,7 +154,7 @@ export async function getTeamCalendarWeek(
       supabase
         .from('time_punches')
         .select(
-          'id, employee_id, nsr, punched_at, punch_type, source, verification_method, geofence_status, distance_meters',
+          'id, employee_id, nsr, punched_at, punch_type, source, verification_method, geofence_status, location_verification, distance_meters',
         )
         .eq('organization_id', organizationId)
         .gte('punched_at', windowStart.toISOString())
@@ -203,6 +204,7 @@ export async function getTeamCalendarWeek(
       source: string;
       verification_method: string;
       geofence_status: string;
+      location_verification: string | null;
       distance_meters: number | null;
     }>
   >();
@@ -254,6 +256,7 @@ export async function getTeamCalendarWeek(
       punchedAtUtc: p.punched_at,
       punchType: (p.punch_type as PunchType | null) ?? null,
       geofenceStatus: p.geofence_status as GeofenceStatus,
+      locationVerification: (p.location_verification as LocationVerification | null) ?? null,
     }));
 
     const approvedAdjustments: ApprovedAdjustment[] = empAdjs

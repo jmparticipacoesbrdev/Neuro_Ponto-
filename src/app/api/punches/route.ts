@@ -3,6 +3,13 @@ import { apiErrorResponse } from '@/infrastructure/observability/api-error-respo
 import { domainErrorCode } from '@/lib/api-errors';
 import { z } from 'zod';
 import { activeWrite } from '@/infrastructure/repositories/active-write';
+import { getServerEnv } from '@/infrastructure/config/env';
+import { clientIp } from '@/infrastructure/security/client-ip';
+import {
+  describeMethods,
+  parseMethodsFromDbMessage,
+  signPunchNetworkProof,
+} from '@/domain/security/network-proof';
 
 const registerPunchSchema = z.object({
   idempotencyKey: z.string().uuid(),
@@ -81,6 +88,21 @@ export async function POST(request: Request) {
     }
   }
 
+  // Método NETWORK: o servidor atesta o IP de origem com prova HMAC conferida pelo banco.
+  // Sem usuário, IP identificável ou chave, a batida segue sem o atestado (GPS/QR continuam valendo).
+  let networkArgs: { p_client_ip?: string; p_network_proof?: string } = {};
+  const ip = user ? clientIp(request.headers) : null;
+  if (user && ip) {
+    try {
+      networkArgs = {
+        p_client_ip: ip,
+        p_network_proof: signPunchNetworkProof(user.id, input.idempotencyKey, ip, getServerEnv().closureHmacKey),
+      };
+    } catch {
+      networkArgs = {};
+    }
+  }
+
   const { data, error } = await supabase.rpc('register_punch', {
     p_idempotency_key: input.idempotencyKey,
     p_source: input.source,
@@ -91,6 +113,7 @@ export async function POST(request: Request) {
     p_longitude: input.longitude ?? undefined,
     p_accuracy_meters: input.accuracyMeters ?? undefined,
     p_client_recorded_at: input.clientRecordedAt ?? undefined,
+    ...networkArgs,
   });
 
   if (error) {
@@ -110,8 +133,16 @@ export async function POST(request: Request) {
 
     // A04-01: só números saem da mensagem do banco; o texto é montado aqui.
     const distances = code === 'OUT_OF_GEOFENCE' ? geofenceDistances(error.message) : null;
+    const methods = code === 'LOCATION_NOT_VERIFIED' ? parseMethodsFromDbMessage(error.message) : [];
     return apiErrorResponse(error, '/api/punches', {
       ...(distances ? { OUT_OF_GEOFENCE: { message: `Fora da cerca eletrônica permitida (${distances}).` } } : {}),
+      ...(methods.length > 0
+        ? {
+            LOCATION_NOT_VERIFIED: {
+              message: `Não foi possível comprovar o local da batida. Esta filial aceita: ${describeMethods(methods)}.`,
+            },
+          }
+        : {}),
       EMPLOYEE_INACTIVE: { message: 'Nenhum perfil ativo de colaborador encontrado para este usuário.' },
       UNAUTHORIZED: { message: 'Usuário não autenticado.' },
     });

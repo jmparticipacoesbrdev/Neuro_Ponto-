@@ -573,6 +573,41 @@ describe('CLT calculateDay — Slice 3e: Incomplete punches, excessive pair sani
     expect(result.flags).toContain('GEOFENCE_NO_LOCATION');
   });
 
+  it('não alerta GPS quando o local foi comprovado por outro método (rede da empresa)', () => {
+    const result = calculateDay({
+      shiftDate: '2026-12-15',
+      timeZone: TZ,
+      schedule: schedule5x2,
+      punches: [
+        punch('p1', sp('2026-12-15', '08:00'), { geofenceStatus: 'NO_LOCATION', locationVerification: 'NETWORK' }),
+        punch('p2', sp('2026-12-15', '12:00'), { geofenceStatus: 'OUT_OF_RANGE', locationVerification: 'NETWORK' }),
+        punch('p3', sp('2026-12-15', '13:00'), { geofenceStatus: 'NOT_REQUIRED', locationVerification: 'QR' }),
+        punch('p4', sp('2026-12-15', '17:00'), { geofenceStatus: 'INSIDE', locationVerification: 'GPS' }),
+      ],
+    });
+
+    expect(result.flags).not.toContain('GEOFENCE_OUT_OF_RANGE');
+    expect(result.flags).not.toContain('GEOFENCE_NO_LOCATION');
+    expect(result.flags).not.toContain('LOCATION_NOT_VERIFIED');
+  });
+
+  it('alerta LOCATION_NOT_VERIFIED em batida AUDIT sem comprovação e sem GPS entre os métodos', () => {
+    const result = calculateDay({
+      shiftDate: '2026-12-15',
+      timeZone: TZ,
+      schedule: schedule5x2,
+      punches: [
+        punch('p1', sp('2026-12-15', '08:00'), { geofenceStatus: 'NOT_REQUIRED', locationVerification: 'UNVERIFIED' }),
+        punch('p2', sp('2026-12-15', '12:00'), { geofenceStatus: 'OUT_OF_RANGE', locationVerification: 'UNVERIFIED' }),
+        punch('p3', sp('2026-12-15', '13:00')),
+        punch('p4', sp('2026-12-15', '17:00')),
+      ],
+    });
+
+    expect(result.flags).toContain('LOCATION_NOT_VERIFIED');
+    expect(result.flags).toContain('GEOFENCE_OUT_OF_RANGE');
+  });
+
   it('supports 6x1 schedule with Saturday as workday and Sunday as rest day', () => {
     const schedule6x1: WorkSchedule = {
       scheduleType: '6x1',

@@ -34,11 +34,15 @@ export interface WorkSchedule {
   config: WorkScheduleConfig;
 }
 
+/** Como o local da batida foi comprovado (time_punches.location_verification); ausente em batidas antigas e do totem. */
+export type LocationVerification = 'GPS' | 'NETWORK' | 'QR' | 'NOT_REQUIRED' | 'UNVERIFIED';
+
 export interface PunchEvent {
   id: string;
   punchedAtUtc: string;
   punchType: PunchType | null;
   geofenceStatus: GeofenceStatus;
+  locationVerification?: LocationVerification | null;
   /**
    * Fuso IANA capturado no registro da batida (rep_fiscal_records.zone). Quando
    * presente, prevalece sobre o fuso informado ao cálculo: a hora local histórica não
@@ -104,6 +108,7 @@ export type CalculationFlag =
   | 'EXCESSIVE_PAIR_DURATION'
   | 'GEOFENCE_OUT_OF_RANGE'
   | 'GEOFENCE_NO_LOCATION'
+  | 'LOCATION_NOT_VERIFIED'
   | 'HAS_ADJUSTMENTS'
   | 'PUNCH_DURING_VACATION'
   | 'PUNCH_OUTSIDE_EMPLOYMENT'

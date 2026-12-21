@@ -292,6 +292,8 @@ describe('A03-01 Integration — matriz de papéis por recurso', () => {
     { table: 'rep_registrations', key: byOrg, expected: adminHrOnly(['X'], ['Y']), filter: 'scenario' },
     { table: 'fiscal_export_logs', key: byOrg, expected: adminHrOnly(['X'], ['Y']), filter: 'scenario' },
     { table: 'punch_rejected_attempts', key: byOrg, expected: privilegedOnly(['X'], ['Y']), filter: 'scenario' },
+    // Redes da empresa (método NETWORK): só quem configura a filial lê; o colaborador não.
+    { table: 'branch_networks', key: byOrg, expected: adminHrOnly(['X'], ['Y']), filter: 'scenario' },
     // Colunas de segredo (chave e TOTP) não têm GRANT: a leitura pede só as públicas.
     { table: 'totem_devices', key: byOrg, expected: privilegedOnly(['X'], ['Y']), filter: 'scenario', columns: 'id,organization_id' },
     { table: 'biometric_consents', key: byOrg, expected: { ...privilegedOnly(['X'], ['Y']), empA: ['X'], empB: ['X'], duo: ['X'] }, filter: 'scenario' },

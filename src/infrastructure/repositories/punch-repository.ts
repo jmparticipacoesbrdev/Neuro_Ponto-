@@ -7,6 +7,11 @@ import {
   type WorkSchedule,
   type WorkScheduleConfig,
 } from '@/domain/clt';
+import type { LocationVerification } from '@/domain/clt';
+import {
+  effectiveVerificationMethods,
+  type PunchVerificationMethod,
+} from '@/domain/security/network-proof';
 import type { GeofenceStatus, PunchType } from '@/domain/punch/integrity-hash';
 import { createSupabaseServerClient } from '@/infrastructure/supabase/server';
 import {
@@ -36,6 +41,7 @@ export interface PunchReceiptDTO {
   geofence_status: GeofenceStatus;
   distance_meters: number | null;
   integrity_hash: string;
+  location_verification?: LocationVerification | null;
   idempotent_replay?: boolean;
 }
 
@@ -50,6 +56,8 @@ export interface EmployeeSelfProfileDTO {
   branchName: string;
   branchTimezone: string;
   effectiveGeofenceMode: 'STRICT' | 'AUDIT' | 'NONE';
+  /** Métodos aceitos para comprovar o local (vazio quando o modo é NONE). */
+  verificationMethods: PunchVerificationMethod[];
   geofenceRadiusMeters: number | null;
   scheduleName: string;
   schedule: WorkSchedule;
@@ -131,6 +139,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
       full_name,
       cpf,
       geofence_mode_override,
+      punch_verification_methods_override,
       companies!inner (
         id,
         legal_name,
@@ -141,7 +150,8 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
         name,
         timezone,
         geofence_mode,
-        geofence_radius_meters
+        geofence_radius_meters,
+        punch_verification_methods
       ),
       work_schedules!inner (
         name,
@@ -190,6 +200,11 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     branchTimezone: branch.timezone,
     effectiveGeofenceMode: (empRow.geofence_mode_override ??
       branch.geofence_mode) as 'STRICT' | 'AUDIT' | 'NONE',
+    verificationMethods: effectiveVerificationMethods(
+      (empRow.geofence_mode_override ?? branch.geofence_mode) as 'STRICT' | 'AUDIT' | 'NONE',
+      branch.punch_verification_methods,
+      empRow.punch_verification_methods_override,
+    ),
     geofenceRadiusMeters: branch.geofence_radius_meters,
     scheduleName: schedRow.name,
     schedule,
@@ -243,6 +258,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     geofence_status: p.geofence_status as GeofenceStatus,
     distance_meters: p.distance_meters,
     integrity_hash: p.integrity_hash.trim(),
+    location_verification: (p.location_verification as LocationVerification | null) ?? null,
   }));
 
   const cltEvents: PunchEvent[] = rawPunches.map((p) => ({
@@ -250,6 +266,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     punchedAtUtc: p.punched_at,
     punchType: p.punch_type as PunchType | null,
     geofenceStatus: p.geofence_status as GeofenceStatus,
+    locationVerification: (p.location_verification as LocationVerification | null) ?? null,
     timeZone: zoneOf(p.id),
   }));
 
@@ -358,6 +375,7 @@ export async function getPanelDashboard(organizationId: string, selectedDate?: s
       punchedAtUtc: p.punched_at,
       punchType: p.punch_type as PunchType | null,
       geofenceStatus: p.geofence_status as GeofenceStatus,
+      locationVerification: (p.location_verification as LocationVerification | null) ?? null,
       timeZone: windowZones.get(p.id)?.zone,
     });
     punchesByEmp.set(p.employee_id, list);

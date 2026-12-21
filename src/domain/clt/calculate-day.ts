@@ -90,10 +90,15 @@ export function calculateDay(input: CalculateDayInput): DailyCalculationResult {
   }
 
   for (const p of pairing.shiftPunches) {
+    const verification = p.event.locationVerification;
+    // Local comprovado por algum método aceito (ex.: rede da empresa sem GPS): sem alerta.
+    if (verification && verification !== 'UNVERIFIED') continue;
     if (p.event.geofenceStatus === 'OUT_OF_RANGE') {
       addFlag('GEOFENCE_OUT_OF_RANGE');
     } else if (p.event.geofenceStatus === 'NO_LOCATION') {
       addFlag('GEOFENCE_NO_LOCATION');
+    } else if (verification === 'UNVERIFIED') {
+      addFlag('LOCATION_NOT_VERIFIED');
     }
   }
 
