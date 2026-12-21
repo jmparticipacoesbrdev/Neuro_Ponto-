@@ -73,6 +73,7 @@ describe('buildPayrollLines — consolidação de verbas de folha', () => {
             standbyEquivalentPayMinutes: 160,
             activatedWorkedMinutes: 120,
             excusedMinutes: 240,
+            intrajornadaDeficitMinutes: 30,
           }),
         }),
       ],
@@ -100,8 +101,18 @@ describe('buildPayrollLines — consolidação de verbas de folha', () => {
         ABONO_MIN: 240,
         FERIAS_DIAS: 0,
         ABONO_PEC_DIAS: 0,
+        INTRA_INDEN: 30,
       },
     });
+  });
+
+  it('INTRA_INDEN é 0 quando o espelho não tem déficit de intrajornada e não altera HE50', () => {
+    const [line] = buildPayrollLines(
+      [sheet({ totals: totals({ payrollOvertime50Minutes: 30 }) })],
+      [],
+    );
+    expect(line!.verbas.INTRA_INDEN).toBe(0);
+    expect(line!.verbas.HE50).toBe(30);
   });
 
   it('não paga em dobro o vencimento do banco: HE50 de folha exclui o expiredPayout já embutido', () => {

@@ -22,7 +22,8 @@ export type PayrollVerbaCode =
   | 'ACION'
   | 'ABONO_MIN'
   | 'FERIAS_DIAS'
-  | 'ABONO_PEC_DIAS';
+  | 'ABONO_PEC_DIAS'
+  | 'INTRA_INDEN';
 
 export interface PayrollColumn {
   code: PayrollVerbaCode;
@@ -46,6 +47,8 @@ export const PAYROLL_COLUMNS: readonly PayrollColumn[] = [
   { code: 'ABONO_MIN', label: 'Ausências abonadas', unit: 'minutes' },
   { code: 'FERIAS_DIAS', label: 'Dias de férias na competência', unit: 'days' },
   { code: 'ABONO_PEC_DIAS', label: 'Abono pecuniário de férias (dias)', unit: 'days' },
+  // Acrescentada ao final para não deslocar as colunas já consumidas pela folha.
+  { code: 'INTRA_INDEN', label: 'Intervalo intrajornada suprimido — indenização 50% (Art. 71 §4º)', unit: 'minutes' },
 ];
 
 export type PayrollTimesheetStatus = 'CLOSED' | 'SIGNED';
@@ -207,6 +210,9 @@ function buildLine(sheet: PayrollSheetSource, vacations: readonly PayrollVacatio
       ABONO_MIN: opt('excusedMinutes'),
       FERIAS_DIAS: vacationDays,
       ABONO_PEC_DIAS: abonoPecuniarioDays,
+      // Minutos de intervalo suprimido (base do pagamento de 50%). Natureza indenizatória,
+      // distinta da HE: o trabalho acima do limite diário continua em HE50/HE100.
+      INTRA_INDEN: opt('intrajornadaDeficitMinutes'),
     },
     metrics: {
       expectedMinutes: req('expectedMinutes'),
