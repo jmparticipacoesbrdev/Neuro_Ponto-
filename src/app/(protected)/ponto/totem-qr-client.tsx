@@ -76,7 +76,7 @@ export function TotemQrClient() {
   }
 
   return (
-    <Card className="no-print p-6" aria-labelledby="totem-qr-titulo">
+    <Card className="no-print p-4 lg:p-6" aria-labelledby="totem-qr-titulo">
       <CardHeader
         icon={<IconQr />}
         title="Registrar pelo QR Code do totem"

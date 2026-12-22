@@ -86,6 +86,44 @@ test.describe('Acessibilidade — colaborador', () => {
   }
 });
 
+// Abaixo de 1024 px as telas do colaborador têm outro layout (cartões e barra de abas).
+test.describe('Acessibilidade — colaborador no celular', () => {
+  test.use({ storageState: USERS.joao.storage, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const [path, title] of [
+    ['/inicio', 'Início'],
+    ['/ponto', 'Registrar ponto'],
+    ['/espelho', 'Folha de ponto'],
+    ['/banco-horas', 'Banco de horas'],
+    ['/solicitacoes', 'Solicitações'],
+    ['/ferias', 'Minhas férias'],
+    ['/sobreaviso', 'Meu sobreaviso'],
+    ['/documentos', 'Meus documentos'],
+    ['/perfil', 'Perfil e configurações'],
+  ] as const) {
+    test(`sem violações WCAG 2.1 AA nem rolagem lateral em ${path}`, async ({ page }) => {
+      await expectNoA11yViolations(page, path, async (p) => {
+        await expect(p.getByRole('heading', { level: 1 })).toHaveText(title);
+      });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('o botão Mais abre o menu, sem violações, e leva às outras telas', async ({ page }) => {
+    await expectNoA11yViolations(page, '/inicio', async (p) => {
+      await p.getByRole('button', { name: 'Mais', exact: true }).click();
+      await expect(p.getByRole('dialog', { name: 'Menu de navegação' })).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Sair' })).toBeVisible();
+    });
+    await page.getByRole('link', { name: 'Documentos' }).click();
+    await expect(page).toHaveURL(/\/documentos$/);
+    await expect(page.getByRole('dialog', { name: 'Menu de navegação' })).toBeHidden();
+  });
+});
+
 test.describe('Acessibilidade — painel do RH', () => {
   test.use({ storageState: USERS.hr.storage });
 

@@ -171,9 +171,37 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
     { href: '/ferias#planejar', title: 'Solicitar férias', text: 'Escolha as datas no calendário.', icon: <IconPalm /> },
   ];
 
+  const renderDetail = (r: RequestRow) => (
+    <div className="space-y-1.5 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+      {r.extra ? <p className="text-slate-700">{r.extra}</p> : null}
+      {r.reason ? (
+        <p className="text-slate-600">
+          <span className="font-semibold text-slate-800">Justificativa:</span> {r.reason}
+        </p>
+      ) : null}
+      {r.reviewNote ? (
+        <p className="text-slate-600">
+          <span className="font-semibold text-slate-800">Parecer do RH:</span> {r.reviewNote}
+        </p>
+      ) : null}
+      {r.status === 'PENDING' ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleCancel(r)}
+          className="mt-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
+        >
+          Cancelar solicitação
+        </button>
+      ) : null}
+    </div>
+  );
+  const emptyText = rows.length === 0 ? 'Você ainda não fez nenhuma solicitação.' : 'Nada encontrado com esses filtros.';
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <PageHeader
+        titleInAppBar
         icon={<IconCheckSquare size={28} />}
         title="Minhas solicitações"
         subtitle="Acompanhe seus pedidos em um só lugar."
@@ -181,16 +209,16 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
           <button
             type="button"
             onClick={() => openForm({ type: 'INCLUDE_PUNCH', title: 'Nova solicitação' })}
-            className={buttonPrimary}
+            className={`${buttonPrimary} max-lg:min-h-13 max-lg:w-full max-lg:text-base`}
           >
             <IconPlus size={18} /> Nova solicitação
           </button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
+          <div className="grid grid-cols-4 gap-4 max-lg:hidden">
             <StatCard icon={<IconClock />} label="Em análise" value={count('PENDING')} tone="blue" />
             <StatCard icon={<IconCheckCircle />} label="Aprovadas" value={count('APPROVED')} tone="green" />
             <StatCard icon={<IconAlert />} label="Recusadas" value={count('REJECTED')} tone="rose" />
@@ -212,7 +240,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
 
           {preset ? (
             <div ref={formRef} className="scroll-mt-28">
-              <Card className="p-6" aria-labelledby="form-titulo">
+              <Card className="p-4 lg:p-6" aria-labelledby="form-titulo">
                 <CardHeader icon={<IconPlus />} title={preset.title} titleId="form-titulo" />
                 <div className="mt-4">
                   <AdjustmentRequestForm
@@ -243,7 +271,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
           ) : null}
 
           <div>
-            <div role="tablist" aria-label="Filtrar por status" className="ui-tab-list">
+            <div role="tablist" aria-label="Filtrar por status" className="ui-tab-list ui-chips">
               {tabs.map(([key, label]) => (
                 <button
                   key={key}
@@ -258,7 +286,9 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
               ))}
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div
+              className={`mt-3 grid gap-3 lg:mt-4 lg:grid-cols-[minmax(0,1fr)_auto] ${rows.length === 0 ? 'max-lg:hidden' : ''}`}
+            >
               <input
                 type="search"
                 aria-label="Buscar solicitação"
@@ -281,7 +311,55 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
             </div>
           </div>
 
-          <Card className="overflow-hidden">
+          <ul aria-label="Lista de solicitações" className="space-y-3 lg:hidden">
+            {visible.length === 0 ? (
+              <li className="ui-surface px-4 py-8 text-center text-sm text-slate-600">{emptyText}</li>
+            ) : null}
+            {visible.map((r) => {
+              const key = `${r.source}-${r.id}`;
+              const isOpen = expanded === key;
+              return (
+                <li key={key} className="ui-surface p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-slate-700">
+                      {KIND_ICONS[r.kind]}
+                    </span>
+                    <div className="min-w-0 flex-1 wrap-break-word">
+                      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                        <p className="font-bold text-slate-900">{KIND_LABELS[r.kind]}</p>
+                        <Pill tone={REQUEST_STATUS_TONES[r.status]}>{REQUEST_STATUS_LABELS[r.status]}</Pill>
+                      </div>
+                      <p className="text-sm text-slate-600">
+                        {formatShortDate(r.referenceStart)}
+                        {r.referenceEnd ? ` a ${formatShortDate(r.referenceEnd)}` : ''}
+                      </p>
+                      {r.reason && !isOpen ? <p className="mt-0.5 line-clamp-2 text-sm text-slate-700">{r.reason}</p> : null}
+                    </div>
+                  </div>
+                  {isOpen ? (
+                    <div className="mt-3">
+                      <p className="mb-2 text-xs text-slate-600">
+                        Enviada em {sentFmt.format(new Date(r.requestedAt)).replace(',', ' às')}
+                      </p>
+                      {renderDetail(r)}
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(isOpen ? null : key)}
+                    aria-expanded={isOpen}
+                    aria-label={`${isOpen ? 'Ocultar' : 'Ver'} detalhes: ${KIND_LABELS[r.kind]}, ${formatShortDate(r.referenceStart)}`}
+                    className="-mb-2 ml-auto flex min-h-11 items-center gap-1 text-sm font-semibold text-blue-700"
+                  >
+                    {isOpen ? 'Ocultar detalhes' : 'Ver detalhes'}
+                    <IconChevronRight size={18} className={`transition ${isOpen ? '-rotate-90' : ''}`} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <Card className="hidden overflow-hidden lg:block">
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Lista de solicitações">
               <table className="w-full min-w-[680px] text-left text-sm">
                 <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -297,7 +375,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
                   {visible.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
-                        {rows.length === 0 ? 'Você ainda não fez nenhuma solicitação.' : 'Nada encontrado com esses filtros.'}
+                        {emptyText}
                       </td>
                     </tr>
                   ) : null}
@@ -340,29 +418,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
                         {isOpen ? (
                           <tr className="bg-blue-50/40">
                             <td colSpan={5} className="px-6 pb-4 pt-1">
-                              <div className="space-y-1.5 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
-                                {r.extra ? <p className="text-slate-700">{r.extra}</p> : null}
-                                {r.reason ? (
-                                  <p className="text-slate-600">
-                                    <span className="font-semibold text-slate-800">Justificativa:</span> {r.reason}
-                                  </p>
-                                ) : null}
-                                {r.reviewNote ? (
-                                  <p className="text-slate-600">
-                                    <span className="font-semibold text-slate-800">Parecer do RH:</span> {r.reviewNote}
-                                  </p>
-                                ) : null}
-                                {r.status === 'PENDING' ? (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void handleCancel(r)}
-                                    className="mt-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
-                                  >
-                                    Cancelar solicitação
-                                  </button>
-                                ) : null}
-                              </div>
+                              {renderDetail(r)}
                             </td>
                           </tr>
                         ) : null}
@@ -375,7 +431,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
           </Card>
         </div>
 
-        <Card className="h-fit p-6" aria-labelledby="rapido-titulo">
+        <Card className="h-fit p-4 lg:p-6" aria-labelledby="rapido-titulo">
           <h2 id="rapido-titulo" className="text-lg font-bold text-slate-900">
             Acesso rápido
           </h2>

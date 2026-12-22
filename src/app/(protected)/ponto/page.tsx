@@ -69,8 +69,13 @@ export default async function PontoPage() {
     .slice(0, 4);
 
   return (
-    <div className="space-y-6">
-      <SelfNoticesClient notices={notices} />
+    <div className="flex flex-col gap-4 lg:gap-6">
+      {notices.length > 0 ? (
+        // No celular o relógio vem primeiro, a não ser que haja aviso esperando confirmação.
+        <div className={notices.some((n) => n.requiresAck && !n.acknowledged) ? '' : 'max-lg:order-last'}>
+          <SelfNoticesClient notices={notices} />
+        </div>
+      ) : null}
 
       <PontoClient
         organizationId={activeOrg.organizationId}
@@ -112,7 +117,7 @@ export default async function PontoPage() {
         recentRequests={recentRequests}
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">
         <SelfAdjustmentsClient
           organizationId={activeOrg.organizationId}
           employeeId={profile.employeeId}

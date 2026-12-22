@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isNativeApp, useNativeApp } from '@/components/use-native-app';
 import { useRouter } from 'next/navigation';
 import {
   formatCnpj,
@@ -22,9 +23,14 @@ import {
   IconBriefcase,
   IconCalendar,
   IconCheck,
+  IconCheckCircle,
+  IconChevronRight,
   IconClock,
+  IconCoffee,
   IconDownload,
+  IconEnter,
   IconFileText,
+  IconFingerprint,
   IconMapPin,
   IconPalm,
   IconPrinter,
@@ -182,6 +188,48 @@ function greetingFor(hour: number): string {
   return 'Boa noite';
 }
 
+/** Etiqueta no computador; caixa larga, com a segunda linha, no celular. */
+function LocationStatus({
+  tone,
+  icon,
+  text,
+  children,
+}: {
+  tone: 'green' | 'amber' | 'blue' | 'slate';
+  icon: React.ReactNode;
+  text: string;
+  children?: React.ReactNode;
+}) {
+  const tones = {
+    green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    amber: 'bg-amber-50 text-amber-800 ring-amber-200',
+    blue: 'bg-blue-50 text-blue-700 ring-blue-200',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-200',
+  } as const;
+  return (
+    <div
+      className={`flex items-center gap-2.5 rounded-2xl px-3 py-3.5 text-sm font-semibold ring-1 ring-inset max-lg:w-full lg:gap-1 lg:rounded-full lg:px-2.5 lg:py-1 lg:text-xs ${tones[tone]}`}
+    >
+      <span className="max-lg:[&>svg]:size-7">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="max-lg:text-[0.9375rem] max-lg:text-slate-900">{text}</span>
+        {children ? <span className="block text-sm font-normal text-slate-600 lg:hidden">{children}</span> : null}
+      </span>
+      {tone === 'green' ? <IconCheckCircle size={24} className="shrink-0 lg:hidden" /> : null}
+    </div>
+  );
+}
+
+function ExpectedTime({ value }: { value: string | undefined }) {
+  return value ? (
+    <span className="tabular-nums text-slate-900">
+      {value} <span className="text-xs text-slate-600">prevista</span>
+    </span>
+  ) : (
+    <span className="text-sm text-slate-600">sem hora fixa</span>
+  );
+}
+
 export function PontoClient({
   organizationId,
   profile,
@@ -199,6 +247,7 @@ export function PontoClient({
   const [geoState, setGeoState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [geoError, setGeoError] = useState<string | null>(null);
 
+  const nativeApp = useNativeApp();
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -310,7 +359,7 @@ export function PontoClient({
         signal: controller.signal,
         body: JSON.stringify({
           idempotencyKey,
-          source: 'WEB',
+          source: isNativeApp() ? 'MOBILE' : 'WEB',
           punchType: punchType || null,
           organizationId,
           employeeId: profile.employeeId,
@@ -431,55 +480,81 @@ export function PontoClient({
     return { tone: 'blue' as const, icon: <IconQr size={16} />, text: 'Registre pelo QR Code do totem' };
   })();
 
+  // Só há horário previsto para a entrada e a saída da escala; o retorno é calculado
+  // depois que o intervalo começa.
+  const breakOut = ordered[1];
+  const expectedAt: Partial<Record<PunchKind, string>> = {
+    ...(profile.entryTime ? { IN: profile.entryTime } : {}),
+    ...(profile.exitTime ? { OUT: profile.exitTime } : {}),
+    ...(breakOut && stepKinds.length === 4
+      ? {
+          BREAK_IN: hhmm(
+            new Date(Date.parse(breakOut.punched_at) + profile.breakMinutes * 60000).toISOString(),
+            profile.branchTimezone,
+          ),
+        }
+      : {}),
+  };
+  const upcomingSteps = stepKinds.slice(ordered.length + 1);
+
+  function showReceipt(punch: PunchReceiptView) {
+    setSelectedReceipt(punch);
+    requestAnimationFrame(() =>
+      document.getElementById('comprovante-titulo')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
+  }
+
   const firstName = firstNameOf(profile.fullName);
   const journeyLabel =
     profile.entryTime && profile.exitTime ? `${profile.entryTime} às ${profile.exitTime}` : 'Horário flexível';
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="space-y-4 lg:space-y-6">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         {/* Coluna principal */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           <Card className="no-print overflow-hidden">
-            <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+            <div className="grid grid-cols-1 gap-4 p-4 lg:gap-8 lg:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
               <div className="min-w-0">
-                <h1 className="ui-page-title">
+                <h1 className="ui-page-title max-lg:hidden">
                   {clock ? `${greetingFor(clock.hour)}, ` : 'Olá, '}
                   <span className="text-blue-600">{firstName}</span>
                 </h1>
-                <p className="ui-page-description">Registre sua marcação de forma rápida e segura.</p>
+                <p className="ui-page-description max-lg:hidden">Registre sua marcação de forma rápida e segura.</p>
 
-                <div className="mt-6 flex items-end gap-2">
-                  <span className="font-mono text-6xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-7xl">
+                <IconClock size={40} className="mx-auto mt-1 text-blue-700 lg:hidden" />
+                <div className="mt-2 flex items-end max-lg:justify-center max-lg:text-[clamp(2.75rem,15vw,4rem)] max-lg:leading-none max-lg:font-extrabold max-lg:tracking-tight lg:mt-6 lg:gap-2">
+                  <span className="text-slate-900 tabular-nums lg:font-mono lg:text-7xl lg:font-extrabold lg:tracking-tight">
                     {clock?.hm ?? '--:--'}
                   </span>
-                  <span className="mb-2 font-mono text-2xl font-bold text-slate-500 tabular-nums">
+                  <span className="tabular-nums max-lg:text-slate-900 lg:mb-2 lg:font-mono lg:text-2xl lg:font-bold lg:text-slate-500">
+                    <span className="lg:hidden">:</span>
                     {clock?.ss ?? '--'}
                   </span>
                 </div>
-                <p className="mt-1 text-sm font-medium capitalize text-slate-500">
+                <p className="mt-1 text-sm font-medium text-slate-600 first-letter:uppercase max-lg:mt-2 max-lg:text-center">
                   {clock?.dateLabel ?? todayDate}
                 </p>
 
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Pill tone={locationChip.tone} icon={locationChip.icon}>
-                    {locationChip.text}
-                  </Pill>
+                <div className="mt-5 flex flex-wrap items-center gap-2 max-lg:justify-center">
+                  <LocationStatus tone={locationChip.tone} icon={locationChip.icon} text={locationChip.text}>
+                    {usesGps && geoState === 'ready' ? 'A área da filial é conferida ao registrar.' : null}
+                  </LocationStatus>
                   {usesGps && geoState !== 'loading' ? (
                     <button
                       type="button"
                       onClick={() => void captureLocation()}
-                      className="text-xs font-semibold text-blue-700 hover:underline"
+                      className="text-xs font-semibold text-blue-700 hover:underline max-lg:min-h-8"
                     >
                       Atualizar localização
                     </button>
                   ) : null}
                 </div>
-                {geoError ? <p className="mt-1.5 text-xs text-amber-700">{geoError}</p> : null}
+                {geoError ? <p className="mt-1.5 text-xs max-lg:text-center text-amber-700">{geoError}</p> : null}
               </div>
 
               <div className="flex flex-col justify-between gap-5">
-                <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4">
+                <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 max-lg:hidden">
                   <IconTile>
                     <IconBriefcase />
                   </IconTile>
@@ -501,9 +576,9 @@ export function PontoClient({
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleRegisterPunch()}
-                    className="flex w-full items-center justify-center gap-3 rounded-2xl bg-blue-600 px-6 py-5 text-lg font-bold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+                    className="flex w-full items-center justify-center gap-3 rounded-2xl bg-blue-700 px-6 py-4 text-lg font-bold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-800 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
                   >
-                    <IconClock size={24} />
+                    <IconFingerprint size={30} />
                     {submitting
                       ? 'Registrando...'
                       : retryPending
@@ -570,8 +645,68 @@ export function PontoClient({
             ) : null}
           </Card>
 
-          {/* Linha do tempo */}
-          <Card className="no-print p-6 sm:p-8" aria-labelledby="timeline-titulo">
+          {/* Linha do tempo (celular): na vertical, só o que já foi feito e o próximo registro */}
+          <Card className="no-print p-4 lg:hidden" aria-labelledby="m-timeline-titulo">
+            <h2 id="m-timeline-titulo" className="flex items-center gap-3 text-lg font-bold text-slate-900">
+              <IconClock size={24} className="text-blue-700" /> Linha do tempo de hoje
+            </h2>
+            <ol className="mt-2">
+              {ordered.map((punch, idx) => {
+                const label = stepKinds[idx] ? STEP_LABELS[stepKinds[idx]] : 'Marcação adicional';
+                return (
+                  <li key={punch.id} className="relative pl-9">
+                    <span aria-hidden="true" className="absolute left-1.5 top-5 size-3.5 rounded-full bg-blue-700" />
+                    {idx < ordered.length - 1 || idx + 1 < stepKinds.length ? (
+                      <span aria-hidden="true" className="absolute -bottom-5 left-3 top-8 w-0.5 bg-blue-700" />
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => showReceipt(punch)}
+                      aria-label={`Ver comprovante: ${label} às ${hhmm(punch.punched_at, punch.branch_timezone)}`}
+                      className="flex min-h-13 w-full items-center gap-2 border-b border-slate-100 text-left"
+                    >
+                      <span className="flex-1 font-semibold text-slate-900">{label}</span>
+                      <span className="tabular-nums text-slate-900">{hhmm(punch.punched_at, punch.branch_timezone)}</span>
+                      <IconChevronRight size={18} className="text-slate-500" />
+                    </button>
+                  </li>
+                );
+              })}
+              {ordered.length < stepKinds.length ? (
+                <li className="relative flex min-h-14 items-center gap-2 pl-9">
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-1.5 top-5 size-3.5 rounded-full border-2 border-slate-400 bg-white"
+                  />
+                  <span className="flex-1">
+                    <span className="block font-semibold text-slate-900">Próximo registro</span>
+                    <span className="block text-sm text-slate-600">{STEP_LABELS[stepKinds[ordered.length]!]}</span>
+                  </span>
+                  <ExpectedTime value={expectedAt[stepKinds[ordered.length]!]} />
+                </li>
+              ) : null}
+            </ol>
+          </Card>
+
+          {upcomingSteps.length > 0 ? (
+            <Card className="no-print p-4 lg:hidden" aria-labelledby="m-previstos-titulo">
+              <h2 id="m-previstos-titulo" className="flex items-center gap-3 text-lg font-bold text-slate-900">
+                <IconCalendar size={24} className="text-blue-700" /> Próximos horários previstos
+              </h2>
+              <ul className="mt-2 divide-y divide-slate-100">
+                {upcomingSteps.map((kind) => (
+                  <li key={kind} className="flex items-center gap-3 py-2.5">
+                    <IconTile>{kind === 'OUT' ? <IconEnter /> : <IconCoffee />}</IconTile>
+                    <span className="flex-1 font-medium text-slate-900">{STEP_LABELS[kind]}</span>
+                    <ExpectedTime value={expectedAt[kind]} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {/* Linha do tempo (computador) */}
+          <Card className="no-print hidden p-8 lg:block" aria-labelledby="timeline-titulo">
             <CardHeader
               icon={<IconTimer />}
               title="Linha do tempo de marcações"
@@ -603,7 +738,7 @@ export function PontoClient({
                     <button
                       type="button"
                       disabled={!punch}
-                      onClick={() => punch && setSelectedReceipt(punch)}
+                      onClick={() => punch && showReceipt(punch)}
                       aria-label={punch ? `Ver comprovante: ${STEP_LABELS[kind]}` : STEP_LABELS[kind]}
                       className={`relative z-10 inline-flex h-12 w-12 items-center justify-center rounded-full border-2 transition ${
                         punch
@@ -634,7 +769,7 @@ export function PontoClient({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setSelectedReceipt(p)}
+                    onClick={() => showReceipt(p)}
                     className="font-mono font-semibold text-blue-700 hover:underline"
                   >
                     {hhmm(p.punched_at, p.branch_timezone)}
@@ -655,7 +790,7 @@ export function PontoClient({
             ) : null}
           </Card>
 
-          <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
             <StatCard
               icon={<IconClock />}
               label="Horas trabalhadas"
@@ -673,6 +808,7 @@ export function PontoClient({
               icon={<IconScale />}
               label="Saldo do dia"
               value={`${balanceMin > 0 ? '+' : ''}${formatMinutesAsHours(balanceMin)}`}
+              className="max-lg:col-span-2"
               hint={isOpen || ordered.length === 0 ? 'Parcial' : 'Trabalhadas − previstas'}
               tone={balanceMin >= 0 ? 'green' : 'rose'}
               valueTone={balanceMin > 0 ? 'positive' : balanceMin < 0 ? 'negative' : 'default'}
@@ -681,7 +817,7 @@ export function PontoClient({
         </div>
 
         {/* Coluna lateral */}
-        <div className="no-print space-y-6">
+        <div className="no-print space-y-6 max-lg:hidden">
           <Card className="p-6" aria-labelledby="eventos-titulo">
             <CardHeader icon={<IconCalendar />} title="Próximos eventos" titleId="eventos-titulo" />
             {upcomingEvents.length === 0 ? (
@@ -733,7 +869,7 @@ export function PontoClient({
 
       {/* Comprovante Portaria 671/2021 imprimível / PDF */}
       {selectedReceipt && (
-        <Card className="print-only-card p-6 sm:p-8" aria-labelledby="comprovante-titulo">
+        <Card className="print-only-card p-4 sm:p-8" aria-labelledby="comprovante-titulo">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
@@ -743,20 +879,23 @@ export function PontoClient({
                 NSR #{formatNsr(selectedReceipt.nsr)}
               </h2>
             </div>
-            <div className="no-print flex items-center gap-2">
+            <div className="no-print flex flex-wrap items-center gap-2">
               <a
                 href={`/api/pdf/punch/${selectedReceipt.id}`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
               >
                 <IconDownload size={16} /> Baixar PDF oficial
               </a>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <IconPrinter size={16} /> Imprimir
-              </button>
+              {/* O WebView do app não imprime; lá, use o PDF. */}
+              {nativeApp ? null : (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <IconPrinter size={16} /> Imprimir
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedReceipt(null)}

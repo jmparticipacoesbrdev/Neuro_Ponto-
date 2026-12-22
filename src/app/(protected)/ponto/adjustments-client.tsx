@@ -83,7 +83,7 @@ export function SelfAdjustmentsClient({
   }
 
   return (
-    <Card as="section" className="no-print p-6" aria-labelledby="ajustes-titulo">
+    <Card as="section" className="no-print p-4 lg:p-6" aria-labelledby="ajustes-titulo">
       <span ref={anchorRef} id={ADJUSTMENT_ANCHOR} className="block scroll-mt-28" />
       <CardHeader
         icon={<IconPencil />}

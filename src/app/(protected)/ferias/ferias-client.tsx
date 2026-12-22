@@ -25,7 +25,7 @@ import {
   IconPlus,
   IconTimer,
 } from '@/components/icons';
-import { Card, StatCard, buttonPrimary, buttonSecondary, inputClass, Pill } from '@/components/ui';
+import { Card, IconTile, StatCard, buttonPrimary, buttonSecondary, inputClass, Pill } from '@/components/ui';
 
 interface CycleView {
   acquisitionStart: string;
@@ -264,10 +264,25 @@ export function FeriasClient({
     return { date, hours: `${time(s.startsAt)} às ${time(s.endsAt)}` };
   };
 
+  const statusPill = (v: VacationView) => (
+    <Pill
+      tone={REQUEST_STATUS_TONES[v.status]}
+      icon={
+        v.status === 'PENDING' ? (
+          <IconClock size={14} />
+        ) : v.status === 'APPROVED' ? (
+          <IconCheck size={14} />
+        ) : undefined
+      }
+    >
+      {REQUEST_STATUS_LABELS[v.status]}
+    </Pill>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       {/* Cabeçalho */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="hidden flex-wrap items-center justify-between gap-4 lg:flex">
         <div className="flex items-center gap-4">
           <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
             <IconCalendar size={28} />
@@ -295,7 +310,40 @@ export function FeriasClient({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* Resumo e pedido (celular) */}
+      <Card as="div" className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 lg:hidden">
+        <div className="flex flex-1 items-center gap-3">
+          <IconTile size="lg">
+            <IconPalm size={28} />
+          </IconTile>
+          <div>
+            <p className="text-sm text-slate-600">Saldo de férias</p>
+            <p className="whitespace-nowrap text-2xl font-extrabold text-blue-800">
+              {focus ? `${focus.remaining} dias` : '—'}
+            </p>
+          </div>
+        </div>
+        {focus ? (
+          <div className="border-slate-200 text-sm text-slate-900 min-[22.5rem]:border-l min-[22.5rem]:pl-4">
+            <p className="text-xs text-slate-600">Período aquisitivo</p>
+            <p>{formatShortDate(focus.cycle.acquisitionStart)} a</p>
+            <p>{formatShortDate(focus.cycle.acquisitionEnd)}</p>
+          </div>
+        ) : null}
+        {focus ? (
+          <p className="w-full text-xs text-slate-600">
+            {focus.complete
+              ? `Gozar até ${formatShortDate(focus.cycle.concessionLimit)}`
+              : `Em aquisição até ${formatShortDate(focus.cycle.acquisitionEnd)}`}
+            {pendingCount > 0 ? ` · ${pendingCount} pedido(s) em análise` : ''}
+          </p>
+        ) : null}
+      </Card>
+      <button type="button" onClick={openDialog} className={`${buttonPrimary} min-h-13 w-full !text-base lg:hidden`}>
+        <IconCalendar size={22} /> Solicitar férias
+      </button>
+
+      <div className="hidden grid-cols-3 gap-4 lg:grid">
         <StatCard
           icon={<IconPalm />}
           label="Saldo disponível"
@@ -324,10 +372,10 @@ export function FeriasClient({
         <StatCard icon={<IconFileText />} label="Solicitações em andamento" value={pendingCount} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {/* Calendário */}
-        <Card className="h-fit p-6" aria-labelledby="planejar-titulo">
-          <div className="flex items-start gap-3">
+        <Card id="planejar" className="h-fit scroll-mt-20 p-3 lg:p-6" aria-labelledby="planejar-titulo">
+          <div className="flex items-start gap-3 max-lg:sr-only">
             <IconCalendar className="mt-0.5 text-slate-800" />
             <div>
               <h2 id="planejar-titulo" className="text-lg font-bold text-slate-900">
@@ -339,7 +387,7 @@ export function FeriasClient({
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+          <div className="lg:mt-5 lg:rounded-2xl lg:border lg:border-slate-200 lg:p-4">
             <div className="flex items-center justify-between">
               <button
                 type="button"
@@ -465,9 +513,9 @@ export function FeriasClient({
           ) : null}
         </Card>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {/* Minhas solicitações */}
-          <Card className="p-6" aria-labelledby="pedidos-titulo">
+          <Card className="p-4 lg:p-6" aria-labelledby="pedidos-titulo">
             <div className="flex items-start gap-3">
               <IconFileText className="mt-0.5 text-slate-800" />
               <div>
@@ -489,7 +537,7 @@ export function FeriasClient({
                         type="button"
                         onClick={() => setExpanded(isOpen ? null : v.id)}
                         aria-expanded={isOpen}
-                        className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-slate-50"
+                        className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50 lg:gap-4 lg:px-4"
                       >
                         <IconCalendar className="shrink-0 text-slate-600" />
                         <span className="min-w-0 flex-1">
@@ -504,26 +552,16 @@ export function FeriasClient({
                               ? `Solicitado em ${new Intl.DateTimeFormat('pt-BR').format(new Date(v.requestedAt))}`
                               : null}
                           </span>
+                          <span className="mt-1.5 block lg:hidden">{statusPill(v)}</span>
                         </span>
-                        <Pill
-                          tone={REQUEST_STATUS_TONES[v.status]}
-                          icon={
-                            v.status === 'PENDING' ? (
-                              <IconClock size={14} />
-                            ) : v.status === 'APPROVED' ? (
-                              <IconCheck size={14} />
-                            ) : undefined
-                          }
-                        >
-                          {REQUEST_STATUS_LABELS[v.status]}
-                        </Pill>
+                        <span className="max-lg:hidden">{statusPill(v)}</span>
                         <IconChevronRight
                           size={18}
                           className={`shrink-0 text-slate-500 transition ${isOpen ? 'rotate-90' : ''}`}
                         />
                       </button>
                       {isOpen ? (
-                        <div className="space-y-1 bg-slate-50 px-4 py-3 pl-14 text-sm text-slate-600">
+                        <div className="space-y-1 bg-slate-50 px-4 py-3 text-sm lg:pl-14 text-slate-600">
                           <p>
                             Período aquisitivo {formatShortDate(v.acquisitionStart)} a {formatShortDate(v.acquisitionEnd)} ·
                             direito de {v.entitledDays} dias
@@ -555,7 +593,7 @@ export function FeriasClient({
           </Card>
 
           {/* Como solicitar */}
-          <Card className="p-6" aria-labelledby="como-titulo">
+          <Card className="p-4 lg:p-6" aria-labelledby="como-titulo">
             <div className="flex items-start gap-3">
               <IconInfo className="mt-0.5 text-slate-800" />
               <div>
@@ -591,7 +629,7 @@ export function FeriasClient({
           </Card>
 
           {/* Próximas escalas de sobreaviso */}
-          <Card className="p-6" aria-labelledby="sobreaviso-titulo">
+          <Card className="p-4 lg:p-6" aria-labelledby="sobreaviso-titulo">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <IconTimer className="mt-0.5 text-slate-800" />
@@ -645,7 +683,7 @@ export function FeriasClient({
             role="dialog"
             aria-modal="true"
             aria-labelledby="dialogo-titulo"
-            className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 id="dialogo-titulo" className="text-xl font-bold text-slate-900">
               Solicitar férias

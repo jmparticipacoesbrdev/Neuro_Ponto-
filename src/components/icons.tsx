@@ -159,6 +159,25 @@ export const IconPrinter = (p: IconProps) => (
   <Svg {...p}><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6Z" /></Svg>
 );
 
+export const IconFingerprint = (p: IconProps) => (
+  <Svg {...p}><path d="M4.5 9.5a8 8 0 0 1 14.6-1.6M20.3 12c.1 2-.1 4-.6 6" /><path d="M7 19.5c.8-2 1.2-4 1.2-7a3.8 3.8 0 0 1 7.6 0c0 3.2-.4 5.9-1.3 8.5" /><path d="M12 12.5c0 3.5-.5 6.3-1.6 9M4 16c.5-1.3.7-2.5.7-4M10 5.4a7 7 0 0 1 2-.3c2.5 0 4.7 1.2 5.9 3.2" /></Svg>
+);
+export const IconGrid = (p: IconProps) => (
+  <Svg {...p}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="2.2" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="2.2" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="2.2" /><rect x="14" y="14" width="6.5" height="6.5" rx="2.2" /></Svg>
+);
+export const IconArrowLeft = (p: IconProps) => (
+  <Svg {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>
+);
+export const IconEnter = (p: IconProps) => (
+  <Svg {...p}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4" /></Svg>
+);
+export const IconCoffee = (p: IconProps) => (
+  <Svg {...p}><path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM16 10h1.5a2.5 2.5 0 0 1 0 5H16M9 3v2.5M12.5 3v2.5" /></Svg>
+);
+export const IconEye = (p: IconProps) => (
+  <Svg {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></Svg>
+);
+
 /** Marca do Neuro Ponto (cérebro estilizado). */
 export const IconBrandBrain = (p: IconProps) => (
   <Svg strokeWidth={1.9} {...p}>

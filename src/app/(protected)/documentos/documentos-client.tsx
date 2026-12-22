@@ -11,11 +11,12 @@ import {
   IconChevronRight,
   IconClock,
   IconDownload,
+  IconEye,
   IconFileText,
   IconInfo,
   IconReceipt,
 } from '@/components/icons';
-import { Card, Pill, inputClass, type PillTone } from '@/components/ui';
+import { Card, Pill, buttonOutlineBlue, buttonPrimary, inputClass, type PillTone } from '@/components/ui';
 
 interface DocumentosClientProps {
   timeZone: string;
@@ -57,7 +58,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
     const sheets: DocRow[] = timesheets.map((t) => ({
       key: `ts-${t.id}`,
       kind: 'TIMESHEET',
-      name: `Espelho de ponto — ${monthLabel(t.referenceMonth)}`,
+      name: `Folha de ponto — ${monthLabel(t.referenceMonth)}`,
       period: `${formatShortDate(t.periodStart)} a ${formatShortDate(t.periodEnd)}`,
       month: t.referenceMonth,
       sortKey: `${t.periodEnd}T23:59:59Z`,
@@ -115,13 +116,13 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
   })();
 
   const summary: Array<{ tab: Tab; title: string; count: number; icon: React.ReactNode }> = [
-    { tab: 'TIMESHEET', title: 'Espelhos de ponto', count: timesheets.length, icon: <IconCalendar size={30} /> },
+    { tab: 'TIMESHEET', title: 'Folhas de ponto', count: timesheets.length, icon: <IconCalendar size={30} /> },
     { tab: 'RECEIPT', title: 'Comprovantes de registro', count: punchesTotal, icon: <IconReceipt size={30} /> },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
+    <div className="space-y-4 lg:space-y-6">
+      <div className="hidden items-center gap-4 lg:flex">
         <span className="text-blue-600">
           <IconFileText size={44} />
         </span>
@@ -131,7 +132,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="hidden grid-cols-2 gap-4 lg:grid">
         {summary.map((s) => (
           <button
             key={s.tab}
@@ -151,13 +152,13 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <Card className="min-w-0 p-6">
-          <div role="tablist" aria-label="Tipo de documento" className="ui-tab-list">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <Card className="min-w-0 max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:p-6">
+          <div role="tablist" aria-label="Tipo de documento" className="ui-tab-list ui-chips">
             {(
               [
                 ['ALL', 'Todos'],
-                ['TIMESHEET', 'Espelhos'],
+                ['TIMESHEET', 'Folhas de ponto'],
                 ['RECEIPT', 'Comprovantes'],
               ] as const
             ).map(([key, label]) => (
@@ -174,7 +175,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
             ))}
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="mt-3 grid gap-3 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_auto]">
             <input
               type="search"
               aria-label="Buscar por nome do documento"
@@ -198,7 +199,46 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
             </select>
           </div>
 
-          <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Lista de documentos">
+          <ul aria-label="Lista de documentos" className="mt-4 space-y-3 lg:hidden">
+            {shown.length === 0 ? (
+              <li className="ui-surface px-4 py-8 text-center text-sm text-slate-600">Nenhum documento encontrado.</li>
+            ) : null}
+            {shown.map((r) => (
+              <li key={r.key} className="ui-surface p-4">
+                <div className="flex items-start gap-3">
+                  <span className="shrink-0 text-blue-700">
+                    {r.kind === 'TIMESHEET' ? <IconFileText size={24} /> : <IconReceipt size={24} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-900">{r.name}</p>
+                    <p className="mt-0.5 text-sm text-slate-600">{r.period}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Pill tone={r.status.tone} icon={r.status.icon}>
+                    {r.status.label}
+                  </Pill>
+                  <span className="ml-auto flex gap-2">
+                    {r.viewHref ? (
+                      <Link href={r.viewHref} aria-label={`Ver ${r.name}`} className={`${buttonOutlineBlue} !px-3`}>
+                        <IconEye size={18} /> Ver
+                      </Link>
+                    ) : null}
+                    <a href={r.downloadHref} aria-label={`Baixar ${r.name}`} className={`${buttonPrimary} !px-3`}>
+                      <IconDownload size={18} /> Baixar
+                    </a>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div
+            className="mt-5 hidden overflow-x-auto lg:block"
+            tabIndex={0}
+            role="region"
+            aria-label="Lista de documentos"
+          >
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
@@ -229,7 +269,7 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                        {r.kind === 'TIMESHEET' ? 'Espelho de ponto' : 'Comprovante'}
+                        {r.kind === 'TIMESHEET' ? 'Folha de ponto' : 'Comprovante'}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-700">{r.period}</td>
@@ -314,17 +354,17 @@ export function DocumentosClient({ timeZone, timesheets, punches, punchesTotal }
           </div>
         </Card>
 
-        <Card className="h-fit p-6">
+        <Card className="h-fit p-4 lg:p-6">
           <span className="text-blue-600">
             <IconInfo size={30} />
           </span>
           <h2 className="mt-3 text-lg font-bold text-slate-900">Sobre seus documentos</h2>
           <ul className="mt-3 space-y-3 text-sm leading-relaxed text-slate-600">
             <li>
-              <strong className="text-slate-800">Espelho de ponto:</strong> gerado quando o RH fecha o mês. Confira e
+              <strong className="text-slate-800">Folha de ponto:</strong> gerada quando o RH fecha o mês. Confira e
               assine em{' '}
               <Link href="/espelho" className="font-semibold text-blue-700 hover:underline">
-                Espelho de ponto
+                Folha de ponto
               </Link>
               .
             </li>

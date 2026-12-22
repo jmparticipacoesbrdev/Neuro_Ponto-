@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import { formatMinutesAsHours } from '@/lib/formatters';
 import { MONTHS_LONG, WEEKDAYS_SHORT, formatShortDate, weekdayOf } from '@/lib/request-labels';
 import {
@@ -86,11 +86,18 @@ function sortEntries(entries: EntryView[]): EntryView[] {
 // Gráfico de evolução: uma série (saldo ao fim de cada mês), linha 2px, marcadores 8px,
 // área até o zero, grade recessiva, dica ao passar o mouse e tabela para leitores de tela.
 // ---------------------------------------------------------------------------
-function BalanceChart({ points }: { points: Array<{ month: string; balance: number; closed: boolean }> }) {
+function BalanceChart({
+  points,
+  narrow = false,
+}: {
+  points: Array<{ month: string; balance: number; closed: boolean }>;
+  narrow?: boolean;
+}) {
+  const areaId = useId();
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640;
+  const W = narrow ? 340 : 640;
   const H = 240;
-  const pad = { l: 52, r: 20, t: 24, b: 32 };
+  const pad = narrow ? { l: 40, r: 14, t: 24, b: 32 } : { l: 52, r: 20, t: 24, b: 32 };
   const values = points.map((p) => p.balance / 60);
   const rawMin = Math.min(0, ...values);
   const rawMax = Math.max(0, ...values);
@@ -110,7 +117,7 @@ function BalanceChart({ points }: { points: Array<{ month: string; balance: numb
   const last = points.length - 1;
   const active = hover ?? last;
   const ap = points[active]!;
-  const tipW = 132;
+  const tipW = 156;
   const tipX = Math.min(Math.max(x(active) - tipW / 2, pad.l), W - pad.r - tipW);
   const tipY = Math.max(y(ap.balance / 60) - 54, 2);
 
@@ -124,7 +131,7 @@ function BalanceChart({ points }: { points: Array<{ month: string; balance: numb
         onMouseLeave={() => setHover(null)}
       >
         <defs>
-          <linearGradient id="saldo-area" x1="0" x2="0" y1="0" y2="1">
+          <linearGradient id={areaId} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#2563eb" stopOpacity="0.04" />
           </linearGradient>
@@ -146,7 +153,7 @@ function BalanceChart({ points }: { points: Array<{ month: string; balance: numb
             </text>
           </g>
         ))}
-        <path d={area} fill="url(#saldo-area)" />
+        <path d={area} fill={`url(#${areaId})`} />
         <path d={line} fill="none" stroke="#2563eb" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {hover !== null ? (
           <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="#94a3b8" strokeWidth={1} />
@@ -172,6 +179,7 @@ function BalanceChart({ points }: { points: Array<{ month: string; balance: numb
               height={innerH}
               fill="transparent"
               onMouseEnter={() => setHover(i)}
+              onClick={() => setHover(i)}
             />
           </g>
         ))}
@@ -263,23 +271,75 @@ export function BancoHorasClient({
   const policyText =
     policy === 'BANK_6M' ? '6 meses' : policy === 'BANK_12M' ? '12 meses' : null;
 
+  // Dias que formaram o lançamento; igual na tabela e na lista do celular.
+  const renderDetail = (e: EntryView) => {
+    const detail = monthByRef.get(e.referenceMonth);
+    const days = detail?.days.filter((d) => (e.minutes > 0 ? d.overtimeMinutes > 0 : d.deficitMinutes > 0)) ?? [];
+    return (
+      <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+        {e.note ? <p className="text-sm text-slate-600">{e.note}</p> : null}
+        {detail && (e.entryType === 'CREDIT' || e.entryType === 'DEBIT') ? (
+          <>
+            <p className="mt-2 text-sm font-semibold text-slate-800">
+              {e.minutes > 0 ? 'Dias com horas extras no mês' : 'Dias com horas a menos no mês'}
+            </p>
+            {days.length === 0 ? (
+              <p className="text-sm text-slate-500">Nenhum dia no espelho.</p>
+            ) : (
+              <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {days.map((d) => (
+                  <li key={d.shiftDate} className="flex justify-between gap-3 text-slate-600">
+                    <span>
+                      {formatShortDate(d.shiftDate)}{' '}
+                      <span className="text-slate-500">{WEEKDAYS_SHORT[weekdayOf(d.shiftDate)]}</span>
+                      {d.status === 'ABSENT' ? ' · falta' : ''}
+                    </span>
+                    <span
+                      className={`font-mono font-semibold ${e.minutes > 0 ? 'text-emerald-700' : 'text-rose-700'}`}
+                    >
+                      {e.minutes > 0 ? signed(d.overtimeMinutes) : signed(-d.deficitMinutes)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {e.minutes > 0 && detail.totals.payrollOvertime100Minutes > 0 ? (
+              <p className="mt-3 text-xs text-slate-500">
+                Destes dias, {formatMinutesAsHours(detail.totals.payrollOvertime100Minutes)} de
+                horas extras a 100% (domingos e feriados) foram pagas na folha e não entraram no
+                banco.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    );
+  };
+  const emptyText =
+    entries.length === 0
+      ? 'Nenhuma movimentação ainda. O banco é atualizado quando o RH fecha o mês.'
+      : 'Nenhuma movimentação com esses filtros.';
+  const dateOf = (e: EntryView) =>
+    e.createdAt ? new Intl.DateTimeFormat('pt-BR', { timeZone }).format(new Date(e.createdAt)) : '—';
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4 lg:gap-6">
       <PageHeader
+        titleInAppBar
         icon={<IconLayers size={28} />}
         title="Banco de horas"
         subtitle="Acompanhe seus créditos, débitos e movimentações."
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card as="div" className="flex items-start gap-4 p-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        <Card as="div" className="flex items-start gap-4 p-5 max-lg:col-span-2 max-lg:items-center">
           <IconTile tone={balanceMinutes >= 0 ? 'green' : 'rose'}>
             <IconScale />
           </IconTile>
           <div>
             <p className="text-sm font-medium text-slate-600">Saldo atual</p>
             <p
-              className={`mt-1 text-3xl font-extrabold tracking-tight tabular-nums ${
+              className={`mt-1 text-4xl font-extrabold tracking-tight tabular-nums lg:text-3xl ${
                 balanceMinutes > 0 ? 'text-emerald-600' : balanceMinutes < 0 ? 'text-rose-600' : 'text-slate-900'
               }`}
             >
@@ -292,30 +352,34 @@ export function BancoHorasClient({
             </p>
           </div>
         </Card>
-        <Card as="div" className="flex items-start gap-4 p-5">
-          <IconTile tone="green">
-            <span aria-hidden="true" className="text-xl font-bold">↑</span>
-          </IconTile>
+        <Card as="div" className="flex items-start gap-3 p-3 lg:gap-4 lg:p-5">
+          <span className="contents max-[22.5rem]:hidden">
+            <IconTile tone="green">
+              <span aria-hidden="true" className="text-xl font-bold">↑</span>
+            </IconTile>
+          </span>
           <div>
-            <p className="text-sm font-medium text-slate-600">Créditos no período</p>
-            <p className="mt-1 text-3xl font-extrabold tracking-tight text-emerald-600 tabular-nums">{signed(credits)}</p>
+            <p className="text-sm font-medium text-slate-600">Créditos<span className="max-lg:hidden"> no período</span></p>
+            <p className="mt-1 text-xl font-extrabold tracking-tight text-emerald-700 lg:text-3xl lg:text-emerald-600 tabular-nums">{signed(credits)}</p>
             <p className="mt-0.5 text-xs text-slate-500">{periodMonth === 'ALL' ? 'Todos os meses' : monthName(periodMonth)}</p>
           </div>
         </Card>
-        <Card as="div" className="flex items-start gap-4 p-5">
-          <IconTile tone="rose">
-            <span aria-hidden="true" className="text-xl font-bold">↓</span>
-          </IconTile>
+        <Card as="div" className="flex items-start gap-3 p-3 lg:gap-4 lg:p-5">
+          <span className="contents max-[22.5rem]:hidden">
+            <IconTile tone="rose">
+              <span aria-hidden="true" className="text-xl font-bold">↓</span>
+            </IconTile>
+          </span>
           <div>
-            <p className="text-sm font-medium text-slate-600">Débitos no período</p>
-            <p className="mt-1 text-3xl font-extrabold tracking-tight text-rose-600 tabular-nums">{signed(debits)}</p>
+            <p className="text-sm font-medium text-slate-600">Débitos<span className="max-lg:hidden"> no período</span></p>
+            <p className="mt-1 text-xl font-extrabold tracking-tight text-rose-700 lg:text-3xl lg:text-rose-600 tabular-nums">{signed(debits)}</p>
             <p className="mt-0.5 text-xs text-slate-500">{periodMonth === 'ALL' ? 'Todos os meses' : monthName(periodMonth)}</p>
           </div>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Card className="p-6" aria-labelledby="evolucao-titulo">
+      <div className="grid grid-cols-1 gap-6 max-lg:contents xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Card className="p-4 lg:p-6" aria-labelledby="evolucao-titulo">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="evolucao-titulo" className="text-lg font-bold text-slate-900">
               Evolução do saldo
@@ -333,14 +397,20 @@ export function BancoHorasClient({
             </label>
           </div>
           <div className="mt-4">
-            <BalanceChart points={chartPoints} />
+            {/* No celular o gráfico tem outra proporção, para as letras não encolherem. */}
+            <div className="lg:hidden">
+              <BalanceChart points={chartPoints} narrow />
+            </div>
+            <div className="hidden lg:block">
+              <BalanceChart points={chartPoints} />
+            </div>
           </div>
           <p className="mt-2 text-xs text-slate-500">
             Saldo ao fim de cada mês. Marcador tracejado: mês ainda não fechado pelo RH (repete o último saldo).
           </p>
         </Card>
 
-        <Card className="flex flex-col p-6" aria-labelledby="como-titulo">
+        <Card className="flex flex-col p-4 max-lg:order-last lg:p-6" aria-labelledby="como-titulo">
           <CardHeader icon={<IconInfo />} title="Como o saldo é formado?" titleId="como-titulo" />
           <div className="mt-4 space-y-3 text-sm leading-relaxed text-slate-600">
             <p>
@@ -381,17 +451,17 @@ export function BancoHorasClient({
       </div>
 
       <Card className="overflow-hidden" aria-labelledby="mov-titulo">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 lg:p-6 lg:pb-4">
           <h2 id="mov-titulo" className="text-lg font-bold text-slate-900">
             Movimentações
           </h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center gap-3 max-lg:grid max-lg:w-full max-lg:grid-cols-2">
+            <label className="flex items-center gap-2 text-sm text-slate-600 max-lg:flex-col max-lg:items-start max-lg:gap-1">
               Período:
               <select
                 value={periodMonth}
                 onChange={(e) => setPeriodMonth(e.target.value)}
-                className={`${inputClass} !w-auto !py-1.5`}
+                className={`${inputClass} !py-1.5 max-lg:!px-2 lg:!w-auto`}
               >
                 <option value="ALL">Todos</option>
                 {entryMonths.map((m) => (
@@ -401,12 +471,12 @@ export function BancoHorasClient({
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+            <label className="flex items-center gap-2 text-sm text-slate-600 max-lg:flex-col max-lg:items-start max-lg:gap-1">
               Tipo:
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as 'ALL' | 'CREDIT' | 'DEBIT')}
-                className={`${inputClass} !w-auto !py-1.5`}
+                className={`${inputClass} !py-1.5 max-lg:!px-2 lg:!w-auto`}
               >
                 <option value="ALL">Todos</option>
                 <option value="CREDIT">Créditos</option>
@@ -419,12 +489,44 @@ export function BancoHorasClient({
               placeholder="Buscar por descrição"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className={`${inputClass} !w-56 !py-1.5`}
+              className={`${inputClass} !py-1.5 max-lg:col-span-2 lg:!w-56`}
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Movimentações do banco de horas">
+        <ul className="divide-y divide-slate-100 border-t border-slate-100 lg:hidden">
+          {visible.length === 0 ? <li className="px-4 py-8 text-center text-sm text-slate-600">{emptyText}</li> : null}
+          {visible.map((e) => {
+            const isOpen = expanded === e.id;
+            return (
+              <li key={e.id} className={isOpen ? 'bg-blue-50/40' : ''}>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(isOpen ? null : e.id)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left"
+                >
+                  <IconCalendar className="shrink-0 text-slate-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-slate-900">{dateOf(e)}</span>
+                    <span className="block text-sm text-slate-700">{ENTRY_LABELS[e.entryType]}</span>
+                    <span className="block text-xs text-slate-600">
+                      {monthName(e.referenceMonth)} · saldo {signed(e.balanceAfter)}
+                      {e.expiresAt ? ` · vence em ${formatShortDate(e.expiresAt)}` : ''}
+                    </span>
+                  </span>
+                  <span className={`text-lg font-bold tabular-nums ${e.minutes < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                    {signed(e.minutes)}
+                  </span>
+                  <IconChevronDown size={16} className={`shrink-0 text-slate-500 transition ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen ? <div className="px-4 pb-4">{renderDetail(e)}</div> : null}
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="hidden overflow-x-auto lg:block" tabIndex={0} role="region" aria-label="Movimentações do banco de horas">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
@@ -440,24 +542,17 @@ export function BancoHorasClient({
               {visible.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
-                    {entries.length === 0
-                      ? 'Nenhuma movimentação ainda. O banco é atualizado quando o RH fecha o mês.'
-                      : 'Nenhuma movimentação com esses filtros.'}
+                    {emptyText}
                   </td>
                 </tr>
               ) : null}
               {visible.map((e) => {
                 const isOpen = expanded === e.id;
-                const detail = monthByRef.get(e.referenceMonth);
-                const days =
-                  detail?.days.filter((d) => (e.minutes > 0 ? d.overtimeMinutes > 0 : d.deficitMinutes > 0)) ?? [];
                 return (
                   <Fragment key={e.id}>
                     <tr className={isOpen ? 'bg-blue-50/40' : 'hover:bg-slate-50/60'}>
                       <td className="whitespace-nowrap px-6 py-3.5 text-slate-700">
-                        {e.createdAt
-                          ? new Intl.DateTimeFormat('pt-BR', { timeZone }).format(new Date(e.createdAt))
-                          : '—'}
+                        {dateOf(e)}
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="font-medium text-slate-900">{ENTRY_LABELS[e.entryType]}</p>
@@ -490,43 +585,7 @@ export function BancoHorasClient({
                     {isOpen ? (
                       <tr className="bg-blue-50/40">
                         <td colSpan={6} className="px-6 pb-5 pt-1">
-                          <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-                            {e.note ? <p className="text-sm text-slate-600">{e.note}</p> : null}
-                            {detail && (e.entryType === 'CREDIT' || e.entryType === 'DEBIT') ? (
-                              <>
-                                <p className="mt-2 text-sm font-semibold text-slate-800">
-                                  {e.minutes > 0 ? 'Dias com horas extras no mês' : 'Dias com horas a menos no mês'}
-                                </p>
-                                {days.length === 0 ? (
-                                  <p className="text-sm text-slate-500">Nenhum dia no espelho.</p>
-                                ) : (
-                                  <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                                    {days.map((d) => (
-                                      <li key={d.shiftDate} className="flex justify-between gap-3 text-slate-600">
-                                        <span>
-                                          {formatShortDate(d.shiftDate)}{' '}
-                                          <span className="text-slate-500">{WEEKDAYS_SHORT[weekdayOf(d.shiftDate)]}</span>
-                                          {d.status === 'ABSENT' ? ' · falta' : ''}
-                                        </span>
-                                        <span
-                                          className={`font-mono font-semibold ${e.minutes > 0 ? 'text-emerald-700' : 'text-rose-700'}`}
-                                        >
-                                          {e.minutes > 0 ? signed(d.overtimeMinutes) : signed(-d.deficitMinutes)}
-                                        </span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                                {e.minutes > 0 && detail.totals.payrollOvertime100Minutes > 0 ? (
-                                  <p className="mt-3 text-xs text-slate-500">
-                                    Destes dias, {formatMinutesAsHours(detail.totals.payrollOvertime100Minutes)} de
-                                    horas extras a 100% (domingos e feriados) foram pagas na folha e não entraram no
-                                    banco.
-                                  </p>
-                                ) : null}
-                              </>
-                            ) : null}
-                          </div>
+                          {renderDetail(e)}
                         </td>
                       </tr>
                     ) : null}

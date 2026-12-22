@@ -112,7 +112,7 @@ export function BiometricConsentCard({
         : { tone: 'rose' as const, label: 'Não autorizado', icon: <span aria-hidden="true">✕</span> };
 
   return (
-    <Card className="p-6" aria-labelledby="biometria-titulo">
+    <Card className="p-4 lg:p-6" aria-labelledby="biometria-titulo">
       <div className="flex items-start gap-4">
         <span className="text-blue-600">
           <IconShield size={28} />
@@ -225,7 +225,7 @@ export function KioskPinCard() {
   }
 
   return (
-    <Card className="p-6" aria-labelledby="pin-titulo">
+    <Card className="p-4 lg:p-6" aria-labelledby="pin-titulo">
       <div className="flex items-start gap-4">
         <span className="text-blue-600">
           <IconLock size={28} />
@@ -276,7 +276,7 @@ export function KioskPinCard() {
           <span className="inline-flex h-11 items-center rounded-xl bg-slate-100 px-4 text-sm text-slate-600">
             Por segurança, o PIN nunca é exibido.
           </span>
-          <button type="button" onClick={() => setEditing(true)} className={`${buttonOutlineBlue} sm:ml-auto`}>
+          <button type="button" onClick={() => setEditing(true)} className={`${buttonOutlineBlue} max-lg:w-full lg:ml-auto`}>
             <IconPencil size={18} /> Definir ou alterar PIN
           </button>
         </div>

@@ -1,14 +1,16 @@
 'use client';
 
+import { useNativeApp } from '@/components/use-native-app';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatCnpj, formatCpf, formatDateTimeInTimeZone, formatMinutesAsHours } from '@/lib/formatters';
 import { apiFetch } from '@/lib/api-fetch';
-import { FLAG_LABELS, MONTHS_LONG, WEEKDAYS_SHORT, minuteToClock, weekdayOf } from '@/lib/request-labels';
+import { FLAG_LABELS, MONTHS_LONG, WEEKDAYS_SHORT, formatDayMonth, minuteToClock, weekdayOf } from '@/lib/request-labels';
 import {
   IconAlert,
   IconCalendar,
   IconCheckCircle,
+  IconChevronDown,
   IconClock,
   IconDownload,
   IconFileText,
@@ -18,7 +20,7 @@ import {
   IconScale,
   IconZap,
 } from '@/components/icons';
-import { Card, PageHeader, Pill, StatCard, buttonPrimary, buttonSecondary, inputClass, type PillTone } from '@/components/ui';
+import { Card, PageHeader, Pill, StatCard, buttonOutlineBlue, buttonPrimary, buttonSecondary, inputClass, type PillTone } from '@/components/ui';
 
 interface CreditLotView {
   referenceMonth: string;
@@ -118,6 +120,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
   const [selectedId, setSelectedId] = useState<string>(timesheets[0]?.id ?? '');
   const [filter, setFilter] = useState<'ALL' | 'PENDING'>('ALL');
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const nativeApp = useNativeApp();
   const [signOpen, setSignOpen] = useState(false);
   const [cpfConfirm, setCpfConfirm] = useState('');
   const [signing, setSigning] = useState(false);
@@ -167,15 +170,16 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
   const header = (
     <PageHeader
       icon={<IconFileText size={28} />}
-      title="Espelho de ponto"
+      title="Folha de ponto"
       subtitle="Confira suas marcações, horas e saldo de cada mês fechado."
+      titleInAppBar
       actions={
         selected ? (
           <>
             <label htmlFor="mes-espelho" className="sr-only">
               Mês do espelho
             </label>
-            <div className="relative">
+            <div className="relative max-lg:w-full">
               <IconCalendar size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <select
                 id="mes-espelho"
@@ -186,7 +190,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
                   setExpandedDay(null);
                   setSignOpen(false);
                 }}
-                className={`${inputClass} !w-auto !pl-10 font-semibold`}
+                className={`${inputClass} !pl-10 font-semibold lg:!w-auto`}
               >
                 {timesheets.map((ts) => (
                   <option key={ts.id} value={ts.id}>
@@ -195,11 +199,11 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
                 ))}
               </select>
             </div>
-            <a href={`/api/pdf/timesheet/${selected.id}`} className={buttonSecondary}>
+            <a href={`/api/pdf/timesheet/${selected.id}`} className={`${buttonSecondary} max-lg:hidden`}>
               <IconDownload size={18} /> Baixar PDF
             </a>
             {selected.status === 'CLOSED' ? (
-              <button type="button" onClick={openSign} className={buttonPrimary}>
+              <button type="button" onClick={openSign} className={`${buttonPrimary} max-lg:hidden`}>
                 <IconPencil size={18} /> Assinar espelho
               </button>
             ) : null}
@@ -240,12 +244,12 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
   const closingBank = Number(totals.closingBankBalanceMinutes ?? 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <div className="no-print">{header}</div>
 
       {/* Situação da assinatura */}
       {selected.status === 'CLOSED' ? (
-        <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+        <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 lg:px-5">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 text-amber-600">
               <IconAlert />
@@ -258,7 +262,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
               </p>
             </div>
           </div>
-          <button type="button" onClick={openSign} className={buttonPrimary}>
+          <button type="button" onClick={openSign} className={`${buttonPrimary} max-lg:hidden`}>
             Assinar agora
           </button>
         </div>
@@ -278,11 +282,12 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
         </div>
       )}
 
-      <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="no-print grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
         <StatCard icon={<IconClock />} label="Horas trabalhadas" value={formatMinutesAsHours(worked)} hint="No mês" />
         <StatCard
           icon={<IconCalendar />}
           label="Horas previstas"
+          className="max-lg:order-3"
           value={formatMinutesAsHours(expected)}
           hint="Pela escala"
           tone="slate"
@@ -290,6 +295,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
         <StatCard
           icon={<IconZap />}
           label="Horas extras"
+          className="max-lg:order-4"
           value={formatMinutesAsHours(overtime)}
           hint={`50%: ${formatMinutesAsHours(Number(totals.overtime50Minutes ?? 0))} · 100%: ${formatMinutesAsHours(Number(totals.overtime100Minutes ?? 0))}`}
           tone="amber"
@@ -297,6 +303,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
         <StatCard
           icon={<IconScale />}
           label="Banco de horas"
+          className="max-lg:order-2"
           value={signedHours(bankBalanceMinutes)}
           hint={`Saldo atual · no fechamento: ${signedHours(closingBank)}`}
           tone={bankBalanceMinutes >= 0 ? 'green' : 'rose'}
@@ -315,7 +322,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
       ) : null}
 
       <Card className="print-only-card overflow-hidden" aria-labelledby="tabela-titulo">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-4 lg:px-6 lg:py-5">
           <div>
             <h2 id="tabela-titulo" className="text-lg font-bold text-slate-900">
               {monthLabel(selected.referenceMonth)}
@@ -329,7 +336,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
             </p>
           </div>
           <div className="no-print flex items-center gap-2">
-            <div role="tablist" aria-label="Filtrar dias" className="ui-tab-list">
+            <div role="tablist" aria-label="Filtrar dias" className="ui-tab-list ui-chips">
               {(
                 [
                   ['ALL', 'Todas as marcações'],
@@ -348,19 +355,42 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              aria-label="Imprimir espelho"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-            >
-              <IconPrinter size={18} />
-            </button>
+            {/* O WebView do app não imprime; lá, use o PDF. */}
+            {nativeApp ? null : (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                aria-label="Imprimir espelho"
+                className="max-lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+              >
+                <IconPrinter size={18} />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Dias do espelho">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        {/* Celular: um cartão por dia. A impressão usa sempre a tabela. */}
+        <ul aria-label="Registros diários" className="divide-y divide-slate-100 lg:hidden print:hidden">
+          {visibleDays.length === 0 ? (
+            <li className="px-4 py-8 text-center text-sm text-slate-600">Nenhum dia com pendência neste mês.</li>
+          ) : null}
+          {visibleDays.map((d) => (
+            <DayCard
+              key={d.shiftDate}
+              day={d}
+              open={expandedDay === d.shiftDate}
+              onToggle={() => setExpandedDay(expandedDay === d.shiftDate ? null : d.shiftDate)}
+            />
+          ))}
+        </ul>
+
+        <div
+          className="hidden overflow-x-auto lg:block print:block"
+          tabIndex={0}
+          role="region"
+          aria-label="Dias do espelho"
+        >
+          <table className="w-full min-w-[760px] text-left text-sm print:min-w-0">
             <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
                 <th scope="col" className="px-6 py-3">Data</th>
@@ -478,7 +508,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
         </div>
 
         {/* Integridade e assinatura */}
-        <div id="assinatura" className="scroll-mt-28 space-y-3 border-t border-slate-100 p-6 text-xs">
+        <div id="assinatura" className="scroll-mt-28 space-y-3 border-t border-slate-100 p-4 text-xs lg:p-6">
           <div>
             <span className="font-semibold text-slate-600">Hash do espelho (SHA-256)</span>
             <p className="mt-1 break-all rounded-xl bg-slate-50 p-3 font-mono text-slate-800">{selected.timesheetHash}</p>
@@ -493,7 +523,7 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
               <p className="mt-1 break-all font-mono text-[11px]">Hash da assinatura (SHA-256): {selected.signatureHash}</p>
             </div>
           ) : signOpen ? (
-            <form onSubmit={handleSign} className="no-print rounded-2xl border border-blue-200 bg-blue-50/60 p-5">
+            <form onSubmit={handleSign} className="no-print rounded-2xl border border-blue-200 bg-blue-50/60 p-4 lg:p-5">
               <p className="text-sm font-semibold text-slate-900">
                 Assinar o espelho de {monthLabel(selected.referenceMonth).toLowerCase()}
               </p>
@@ -529,6 +559,90 @@ export function EspelhoClient({ bankBalanceMinutes, openLots, timesheets }: Espe
           ) : null}
         </div>
       </Card>
+
+      <div className={`no-print grid gap-3 lg:hidden ${selected.status === 'CLOSED' ? 'grid-cols-2' : ''}`}>
+        {selected.status === 'CLOSED' ? (
+          <button type="button" onClick={openSign} className={`${buttonPrimary} min-h-13`}>
+            <IconPencil /> Assinar
+          </button>
+        ) : null}
+        <a href={`/api/pdf/timesheet/${selected.id}`} className={`${buttonOutlineBlue} min-h-13`}>
+          <IconDownload /> Baixar PDF
+        </a>
+      </div>
     </div>
+  );
+}
+
+/** Dia da folha no celular: data, marcações e horas; toque para ver previsto, saldo e alertas. */
+function DayCard({ day: d, open, onToggle }: { day: TimesheetDayView; open: boolean; onToggle: () => void }) {
+  const kind = dayKindOf(d);
+  const pairs = d.pairs ?? [];
+  const unpaired = d.unpairedPunchIds?.length ?? 0;
+  const balance = d.overtimeMinutes - d.deficitMinutes;
+  const [dayNumber, month] = formatDayMonth(d.shiftDate).split(' ');
+  const first = pairs[0];
+  const last = pairs[pairs.length - 1];
+  // Uma linha por intervalo entre dois períodos trabalhados.
+  const breaks = pairs.slice(1).map((p, i) => `${minuteToClock(pairs[i]!.exitMinute)} – ${minuteToClock(p.entryMinute)}`);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`flex w-full items-center gap-3 px-3 py-3 text-left ${open ? 'bg-blue-50/50' : ''}`}
+      >
+        <span className="flex w-13 shrink-0 flex-col items-center rounded-xl bg-blue-50 py-1.5 leading-tight text-slate-900">
+          <span className="text-xs capitalize">{WEEKDAYS_SHORT[weekdayOf(d.shiftDate)]}</span>
+          <span className="text-xl font-extrabold tabular-nums">{dayNumber}</span>
+          <span className="text-xs">{month}</span>
+        </span>
+        <span className="min-w-0 flex-1 text-sm text-slate-700">
+          {first && last ? (
+            <>
+              <span className="block">
+                <strong className="font-semibold text-slate-900">Entrada:</strong> {minuteToClock(first.entryMinute)}
+              </span>
+              {breaks.length > 0 ? (
+                <span className="block">
+                  <strong className="font-semibold text-slate-900">Intervalo:</strong> {breaks.join(', ')}
+                </span>
+              ) : null}
+              <span className="block">
+                <strong className="font-semibold text-slate-900">Saída:</strong> {minuteToClock(last.exitMinute)}
+              </span>
+            </>
+          ) : unpaired === 0 ? (
+            <span className="block text-slate-600">{d.status === 'ABSENT' ? 'Falta' : 'Sem marcações'}</span>
+          ) : null}
+          {unpaired > 0 ? (
+            <span className="block font-semibold text-amber-800">{unpaired} marcação(ões) sem par</span>
+          ) : null}
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          <Pill tone={DAY_KIND[kind].tone} icon={kind === 'OK' ? <IconCheckCircle size={14} /> : undefined}>
+            {d.workedClockMinutes > 0 ? formatMinutesAsHours(d.workedClockMinutes) : DAY_KIND[kind].label}
+          </Pill>
+          <IconChevronDown size={16} className={`text-slate-500 transition ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {open ? (
+        <div className="space-y-1 bg-blue-50/50 px-4 pb-3 text-sm text-slate-700">
+          <p>
+            Situação: <strong className="text-slate-900">{DAY_KIND[kind].label}</strong> · saldo{' '}
+            <strong className={balance > 0 ? 'text-emerald-700' : balance < 0 ? 'text-rose-700' : 'text-slate-900'}>
+              {balance === 0 ? '00h00' : signedHours(balance)}
+            </strong>
+          </p>
+          <p>
+            Previsto {formatMinutesAsHours(d.expectedMinutes)} · noturno {formatMinutesAsHours(d.nightClockMinutes)} (+
+            {d.nightReductionMinutes} min)
+            {d.excusedMinutes ? ` · abonado ${formatMinutesAsHours(d.excusedMinutes)}` : ''}
+          </p>
+          {d.flags.length > 0 ? <p>{d.flags.map((f) => FLAG_LABELS[f] ?? f).join(' · ')}</p> : null}
+        </div>
+      ) : null}
+    </li>
   );
 }

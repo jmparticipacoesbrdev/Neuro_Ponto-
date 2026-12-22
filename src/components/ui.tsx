@@ -81,22 +81,29 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  titleInAppBar = false,
 }: {
   icon?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /** No celular o título já aparece no cabeçalho azul (nav-client); aqui sobram só as ações. */
+  titleInAppBar?: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+    <header
+      className={`flex flex-wrap items-end justify-between gap-4 ${titleInAppBar && !actions ? 'max-lg:hidden' : ''}`}
+    >
+      <div
+        className={`flex min-w-0 items-start gap-3 sm:items-center sm:gap-4 ${titleInAppBar ? 'max-lg:hidden' : ''}`}
+      >
         {icon ? <IconTile>{icon}</IconTile> : null}
         <div className="min-w-0">
           <h1 className="ui-page-title">{title}</h1>
           {subtitle ? <p className="ui-page-description">{subtitle}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className={`flex flex-wrap items-center gap-2 ${titleInAppBar ? 'max-lg:w-full' : ''}`}>{actions}</div> : null}
     </header>
   );
 }
@@ -108,6 +115,7 @@ export function StatCard({
   hint,
   tone = 'blue',
   valueTone = 'default',
+  className = '',
 }: {
   icon: ReactNode;
   label: string;
@@ -115,14 +123,27 @@ export function StatCard({
   hint?: ReactNode;
   tone?: 'blue' | 'green' | 'amber' | 'rose' | 'slate';
   valueTone?: 'default' | 'positive' | 'negative';
+  className?: string;
 }) {
+  const iconTones = {
+    blue: 'text-blue-600',
+    green: 'text-emerald-600',
+    amber: 'text-amber-600',
+    rose: 'text-rose-600',
+    slate: 'text-slate-600',
+  } as const;
   const valueClass =
     valueTone === 'positive' ? 'text-emerald-600' : valueTone === 'negative' ? 'text-rose-600' : 'text-slate-900';
   return (
-    <Card as="div" className="flex items-start gap-4 p-5">
-      <IconTile tone={tone}>{icon}</IconTile>
+    <Card as="div" className={`flex items-start gap-4 p-4 lg:p-5 ${className}`}>
+      <span className="contents max-lg:hidden">
+        <IconTile tone={tone}>{icon}</IconTile>
+      </span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-600">{label}</p>
+        <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-slate-600 lg:text-sm">
+          <span className={`shrink-0 lg:hidden ${iconTones[tone]}`}>{icon}</span>
+          {label}
+        </p>
         <p className={`mt-1 text-2xl font-extrabold tracking-tight tabular-nums ${valueClass}`}>{value}</p>
         {hint ? <p className="mt-0.5 text-xs text-slate-500">{hint}</p> : null}
       </div>

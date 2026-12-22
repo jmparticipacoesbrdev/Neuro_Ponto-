@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { formatMinutesAsHours } from '@/lib/formatters';
-import { MONTHS_LONG } from '@/lib/request-labels';
+import { MONTHS_LONG, WEEKDAYS_SHORT, formatDayMonth, weekdayOf } from '@/lib/request-labels';
 import {
   IconCalendar,
   IconCheck,
@@ -84,14 +84,45 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
   const next = upcoming[0] ?? null;
   const history = [...shifts].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
 
+  // "sex, 24 jan 2025", no fuso da filial.
+  const longDate = (iso: string) => {
+    const [d, m, y] = dateFmt.format(new Date(iso)).split('/');
+    const civil = `${y}-${m}-${d}`;
+    const weekday = WEEKDAYS_SHORT[weekdayOf(civil)] ?? '';
+    return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${formatDayMonth(civil)} ${y}`;
+  };
+  const renderDetail = (s: ShiftView) => {
+    const st = stateOf(s, nowIso);
+    const future = st === 'SCHEDULED';
+    return (
+      <dl className="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-slate-500">Duração da escala</dt>
+          <dd className="font-semibold text-slate-900">{formatMinutesAsHours(duration(s))}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Espera paga (1/3)</dt>
+          <dd className="font-semibold text-slate-900">
+            {future || st === 'CANCELLED' ? '—' : formatMinutesAsHours(Math.round(s.standbyMinutes / 3))}
+          </dd>
+        </div>
+        <div className="col-span-2">
+          <dt className="text-xs text-slate-500">Observação</dt>
+          <dd className="text-slate-700">{s.note || '—'}</dd>
+        </div>
+      </dl>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <PageHeader
+        titleInAppBar
         icon={<IconTimer size={28} />}
         title="Meu sobreaviso"
         subtitle="Consulte suas escalas e acompanhe os acionamentos."
         actions={
-          <div className="relative">
+          <div className="relative max-lg:w-full">
             <IconCalendar
               size={18}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
@@ -100,7 +131,7 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
               aria-label="Mês"
               value={month}
               onChange={(e) => router.push(`${pathname}?mes=${e.target.value}`)}
-              className={`${inputClass} !w-auto !pl-10 font-semibold`}
+              className={`${inputClass} !pl-10 font-semibold lg:!w-auto`}
             >
               {months.map((m) => (
                 <option key={m} value={m}>
@@ -112,9 +143,9 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
             <StatCard
               icon={<IconClock />}
               label="Horas em espera"
@@ -131,30 +162,31 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
             <StatCard
               icon={<IconCalendar />}
               label="Próximas escalas"
+              className="max-lg:hidden"
               value={upcoming.length}
               hint={upcoming.length > 0 ? 'A partir de hoje' : 'Nenhuma agendada'}
               tone="green"
             />
           </div>
 
-          <Card className="p-6" aria-labelledby="proxima-titulo">
+          <Card className="p-4 lg:p-6" aria-labelledby="proxima-titulo">
             <h2 id="proxima-titulo" className="text-lg font-bold text-slate-900">
               Próxima escala
             </h2>
             {next ? (
               <>
-                <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-4">
+                <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-4 max-lg:rounded-2xl max-lg:bg-blue-50 max-lg:p-4 lg:mt-4">
                   <div className="flex items-center gap-3">
-                    <IconCalendar className="text-slate-500" />
+                    <IconCalendar className="text-slate-600" />
                     <div>
-                      <p className="text-xs text-slate-500">Data</p>
+                      <p className="text-xs text-slate-600">Data</p>
                       <p className="font-bold text-slate-900">{dateFmt.format(new Date(next.startsAt))}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <IconClock className="text-slate-500" />
+                    <IconClock className="text-slate-600" />
                     <div>
-                      <p className="text-xs text-slate-500">Horário</p>
+                      <p className="text-xs text-slate-600">Horário</p>
                       <p className="font-bold text-slate-900">{hours(next)}</p>
                     </div>
                   </div>
@@ -165,7 +197,7 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
                     type="button"
                     onClick={() => setNextOpen((v) => !v)}
                     aria-expanded={nextOpen}
-                    className={`${buttonPrimary} sm:ml-auto`}
+                    className={`${buttonPrimary} max-lg:w-full lg:ml-auto`}
                   >
                     {nextOpen ? 'Ocultar detalhes' : 'Ver detalhes'}
                   </button>
@@ -193,10 +225,45 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
           </Card>
 
           <Card className="overflow-hidden" aria-labelledby="historico-titulo">
-            <h2 id="historico-titulo" className="p-6 pb-4 text-lg font-bold text-slate-900">
+            <h2 id="historico-titulo" className="p-4 lg:p-6 lg:pb-4 text-lg font-bold text-slate-900">
               Escalas de {monthTitle(month).toLowerCase()}
             </h2>
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Histórico de sobreavisos">
+            <ul className="divide-y divide-slate-100 border-t border-slate-100 lg:hidden">
+              {history.length === 0 ? (
+                <li className="px-4 py-8 text-center text-sm text-slate-600">Nenhuma escala neste mês.</li>
+              ) : null}
+              {history.map((s) => {
+                const st = stateOf(s, nowIso);
+                const isOpen = expanded === s.id;
+                return (
+                  <li key={s.id} className={isOpen ? 'bg-blue-50/40' : ''}>
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(isOpen ? null : s.id)}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left"
+                    >
+                      <IconCalendar className="shrink-0 text-slate-600" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold text-slate-900">{longDate(s.startsAt)}</span>
+                        <span className="block text-sm text-slate-600">
+                          Das {hours(s)} · {formatMinutesAsHours(duration(s))}
+                        </span>
+                      </span>
+                      <Pill tone={STATE[st].tone}>{STATE[st].label}</Pill>
+                      <IconChevronDown size={18} className={`shrink-0 text-slate-500 transition ${isOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isOpen ? <div className="px-4 pb-4">{renderDetail(s)}</div> : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <div
+              className="hidden overflow-x-auto lg:block"
+              tabIndex={0}
+              role="region"
+              aria-label="Histórico de sobreavisos"
+            >
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
@@ -256,22 +323,7 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
                         {isOpen ? (
                           <tr className="bg-blue-50/40">
                             <td colSpan={6} className="px-6 pb-4 pt-1">
-                              <dl className="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200 sm:grid-cols-4">
-                                <div>
-                                  <dt className="text-xs text-slate-500">Duração da escala</dt>
-                                  <dd className="font-semibold text-slate-900">{formatMinutesAsHours(duration(s))}</dd>
-                                </div>
-                                <div>
-                                  <dt className="text-xs text-slate-500">Espera paga (1/3)</dt>
-                                  <dd className="font-semibold text-slate-900">
-                                    {future || st === 'CANCELLED' ? '—' : formatMinutesAsHours(Math.round(s.standbyMinutes / 3))}
-                                  </dd>
-                                </div>
-                                <div className="col-span-2">
-                                  <dt className="text-xs text-slate-500">Observação</dt>
-                                  <dd className="text-slate-700">{s.note || '—'}</dd>
-                                </div>
-                              </dl>
+                              {renderDetail(s)}
                             </td>
                           </tr>
                         ) : null}
@@ -284,8 +336,8 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
           </Card>
         </div>
 
-        <div className="space-y-6">
-          <Card className="p-6" aria-labelledby="como-funciona">
+        <div className="space-y-4 lg:space-y-6">
+          <Card className="p-4 lg:p-6" aria-labelledby="como-funciona">
             <CardHeader icon={<IconInfo />} title="Como funciona" titleId="como-funciona" />
             <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-600">
               <li>
@@ -301,7 +353,7 @@ export function SobreavisoClient({ timeZone, month, months, shifts, upcoming, su
           </Card>
 
           {summary ? (
-            <Card className="p-6" aria-labelledby="descanso-titulo">
+            <Card className="p-4 lg:p-6" aria-labelledby="descanso-titulo">
               <CardHeader icon={<IconScale />} title="Descanso entre jornadas" titleId="descanso-titulo" />
               <p
                 className={`mt-3 text-sm font-semibold ${

@@ -26,7 +26,7 @@ export default async function AjustesPage({ searchParams }: AjustesPageProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader
-          title={<>Fila de Ajustes e Abonos</>}
+          title="Ajustes de ponto"
           subtitle={<>Portaria MTE 671 · Trilha Imutavel</>}
         />
 

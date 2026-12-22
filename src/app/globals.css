@@ -19,6 +19,14 @@ html:has(.app-shell) {
   scroll-padding-top: 5rem;
 }
 
+/* Celular: barra de abas fixa embaixo; o foco nunca para atrás dela. */
+@media (width < 64rem) {
+  html:has(.app-shell) {
+    scroll-padding-top: 1rem;
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
 html:has(.mobile-navigation[open]) {
   overflow: hidden;
 }
@@ -28,6 +36,24 @@ body {
   color: var(--foreground);
   font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* No app a página vai até a borda da tela: esta faixa fica atrás do relógio do aparelho.
+   No navegador a medida é zero. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: env(safe-area-inset-top);
+  background: #1d4ed8;
+}
+
+body:not(:has(.app-shell)) {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @layer components {
@@ -49,6 +75,21 @@ body {
 
   .ui-tab:is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
     @apply border-blue-200 bg-blue-50 text-blue-800;
+  }
+
+  /* No celular os filtros viram pílulas, sem a linha de baixo. */
+  @media (width < 64rem) {
+    .ui-chips {
+      @apply gap-1.5 border-b-0 pb-0;
+    }
+
+    .ui-chips .ui-tab {
+      @apply rounded-full border-slate-300 bg-white px-3 text-[0.8125rem];
+    }
+
+    .ui-chips .ui-tab[aria-selected="true"] {
+      @apply border-blue-700 bg-blue-700 text-white;
+    }
   }
 }
 
@@ -106,6 +147,10 @@ button, [role="button"], a, select {
 }
 
 @media print {
+  body::before {
+    display: none;
+  }
+
   .no-print {
     display: none !important;
   }
