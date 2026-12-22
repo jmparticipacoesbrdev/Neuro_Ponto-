@@ -177,6 +177,24 @@ export const IconCoffee = (p: IconProps) => (
 export const IconEye = (p: IconProps) => (
   <Svg {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></Svg>
 );
+export const IconDatabase = (p: IconProps) => (
+  <Svg {...p}><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 10c0 1.7 3.6 3 8 3s8-1.3 8-3M4 14c0 1.7 3.6 3 8 3s8-1.3 8-3" /></Svg>
+);
+export const IconClipboardCheck = (p: IconProps) => (
+  <Svg {...p}><rect x="4.5" y="4" width="15" height="17.5" rx="2.5" /><path d="M9 6.5h6V4a1.5 1.5 0 0 0-1.5-1.5h-3A1.5 1.5 0 0 0 9 4ZM9 14l2.2 2.2 3.8-4.4" /></Svg>
+);
+export const IconCalendarUmbrella = (p: IconProps) => (
+  <Svg {...p}><path d="M10 20H5a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 5 5h11a2.5 2.5 0 0 1 2.5 2.5V9M14.5 3v4M6.5 3v4M2.5 10h9" /><path d="M11.5 17.2a5.2 5.2 0 0 1 10-2.7ZM16.5 15.9l1.5 4.6a1.3 1.3 0 0 1-2.5.8" /></Svg>
+);
+export const IconSiren = (p: IconProps) => (
+  <Svg {...p}><path d="M7 20v-6a5 5 0 0 1 10 0v6M5 20.5h14M12 3v2.5M5.2 5.7l1.7 1.7M18.8 5.7l-1.7 1.7M2 12.5h2M20 12.5h2" /></Svg>
+);
+export const IconPresentation = (p: IconProps) => (
+  <Svg {...p}><path d="M2.5 4h19M4 4v11a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 15V4M12 2.5V4M8.5 16.5 6.5 21M15.5 16.5l2 4.5M8.5 13v-2M12 13V9.5M15.5 13V7.5" /></Svg>
+);
+export const IconVolume = (p: IconProps) => (
+  <Svg {...p}><path d="M11.5 5 7 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l4.5 4ZM15 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" /></Svg>
+);
 
 /** Marca do Neuro Ponto (cérebro estilizado). */
 export const IconBrandBrain = (p: IconProps) => (

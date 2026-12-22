@@ -676,14 +676,14 @@ export function FeriasClient({
             type="button"
             aria-label="Fechar"
             onClick={() => setDialogOpen(false)}
-            className="absolute inset-0 bg-slate-950/40"
+            className="fade-in absolute inset-0 bg-slate-950/40"
           />
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="dialogo-titulo"
-            className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6"
+            className="pop-in relative max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 id="dialogo-titulo" className="text-xl font-bold text-slate-900">
               Solicitar férias

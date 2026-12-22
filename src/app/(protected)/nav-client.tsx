@@ -5,36 +5,36 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createSupabaseBrowserClient } from '@/infrastructure/supabase/client';
 import { apiFetch, setConfirmedOrg } from '@/lib/api-fetch';
+import { useScreenTransition } from '@/components/use-screen-transition';
 import {
   IconArrowLeft,
   IconBell,
   IconBrandBrain,
   IconBuilding,
   IconCalendarDays,
-  IconChart,
+  IconCalendarUmbrella,
   IconCheckCircle,
-  IconCheckSquare,
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconClipboardCheck,
   IconClock,
+  IconDatabase,
   IconFileText,
-  IconFolder,
   IconGrid,
   IconHome,
-  IconLayers,
   IconList,
   IconLock,
   IconLogOut,
-  IconMegaphone,
-  IconPalm,
   IconPencil,
   IconPlane,
+  IconPresentation,
   IconReceipt,
   IconShield,
+  IconSiren,
   IconTablet,
-  IconTimer,
   IconUser,
+  IconVolume,
 } from '@/components/icons';
 
 interface MembershipItem {
@@ -108,10 +108,15 @@ function shortName(name: string): string {
 }
 
 function tabClass(active: boolean): string {
-  return `flex min-h-16 w-full flex-col items-center justify-center gap-1 text-xs ${
+  return `flex min-h-16 w-full flex-col items-center justify-center gap-1 text-xs transition-[color,scale] duration-200 active:scale-95 ${
     active ? 'font-bold text-blue-700' : 'font-medium text-slate-600'
   }`;
 }
+
+// Cartões do menu "Mais", dois por linha.
+const MENU_TILE =
+  'flex min-h-12 items-center gap-3 rounded-2xl bg-white px-3.5 py-1 text-left leading-tight font-bold text-slate-900 shadow-sm transition-[scale] duration-200 active:scale-[0.97] max-[360px]:gap-2 max-[360px]:px-2.5 max-[360px]:text-sm';
+const MENU_TILE_ICON = 'shrink-0 text-blue-700 [&>svg]:size-7 max-[360px]:[&>svg]:size-6';
 
 function BrandLogo({ compact }: { compact: boolean }) {
   return (
@@ -141,6 +146,10 @@ export function NavClient({
 }: NavClientProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const contentRef = useRef<HTMLElement>(null);
+  const { pendingPath } = useScreenTransition(contentRef);
+  // O menu e as abas marcam o destino já no toque, sem esperar o servidor.
+  const highlightedPath = pendingPath ?? pathname;
   // A02-04: as gravações desta aba declaram a organização que o servidor confirmou ao renderizar.
   setConfirmedOrg(activeOrgId);
   const [collapsed, setCollapsed] = useState(false);
@@ -161,6 +170,11 @@ export function NavClient({
     desktop.addEventListener('change', closeOnDesktop);
     return () => desktop.removeEventListener('change', closeOnDesktop);
   }, []);
+
+  // O botão voltar do celular também fecha o menu, que cobre a tela toda.
+  useEffect(() => {
+    navigationRef.current?.close();
+  }, [pathname]);
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -233,17 +247,17 @@ export function NavClient({
     { href: '/inicio', label: 'Início', icon: <IconHome /> },
     { href: '/ponto', label: 'Registrar ponto', icon: <IconClock /> },
     { href: '/espelho', label: 'Folha de ponto', icon: <IconFileText /> },
-    { href: '/banco-horas', label: 'Banco de horas', icon: <IconLayers /> },
-    { href: '/solicitacoes', label: 'Solicitações', icon: <IconCheckSquare /> },
-    { href: '/ferias', label: 'Férias', icon: <IconPalm /> },
-    { href: '/sobreaviso', label: 'Sobreaviso', icon: <IconTimer /> },
-    { href: '/documentos', label: 'Documentos', icon: <IconFolder /> },
+    { href: '/banco-horas', label: 'Banco de horas', icon: <IconDatabase /> },
+    { href: '/solicitacoes', label: 'Solicitações', icon: <IconClipboardCheck /> },
+    { href: '/ferias', label: 'Férias', icon: <IconCalendarUmbrella /> },
+    { href: '/sobreaviso', label: 'Sobreaviso', icon: <IconSiren /> },
+    { href: '/documentos', label: 'Documentos', icon: <IconFileText /> },
   ];
 
   const analyzeItems: NavItem[] = [
     ...(canOpenPanel
       ? [
-          { href: '/painel', label: 'Painel RH', icon: <IconChart />, exact: true },
+          { href: '/painel', label: 'Painel RH', icon: <IconPresentation />, exact: true },
           { href: '/painel/calendario', label: 'Calendário', icon: <IconCalendarDays /> },
         ]
       : []),
@@ -266,7 +280,7 @@ export function NavClient({
           },
           { href: '/painel/ajustes', label: 'Ajustes de ponto', icon: <IconPencil /> },
           { href: '/painel/ferias-sobreaviso', label: 'Férias e sobreaviso', icon: <IconPlane /> },
-          { href: '/painel/avisos', label: 'Avisos', icon: <IconMegaphone /> },
+          { href: '/painel/avisos', label: 'Avisos', icon: <IconVolume /> },
         ]
       : []),
     ...(canOpenDirectory
@@ -280,7 +294,7 @@ export function NavClient({
   ];
 
   const isActive = (item: NavItem) =>
-    pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
+    highlightedPath === item.href || (!item.exact && highlightedPath.startsWith(`${item.href}/`));
 
   const activeMembership = memberships.find((m) => m.organizationId === activeOrgId) ?? null;
   const nameForHeader = displayName?.trim() || email;
@@ -306,7 +320,7 @@ export function NavClient({
               key={item.href}
               href={item.href}
               title={compact ? item.label : undefined}
-              aria-current={active ? 'page' : undefined}
+              aria-current={active && !pendingPath ? 'page' : undefined}
               onClick={() => navigationRef.current?.close()}
               className={`group flex min-h-11 items-center gap-3 rounded-xl py-2 text-sm font-medium transition-colors ${
                 compact ? 'justify-center' : 'px-3'
@@ -339,7 +353,7 @@ export function NavClient({
   };
 
   const screen = MOBILE_SCREENS[pathname] ?? null;
-  const activeTab = screen?.tab ?? 'mais';
+  const activeTab = MOBILE_SCREENS[highlightedPath]?.tab ?? 'mais';
   const bellCount = canOpenPanel ? pendingApprovalsCount : selfPendingCount;
   const bellLabel = canOpenPanel
     ? pendingApprovalsCount > 0
@@ -349,49 +363,117 @@ export function NavClient({
       ? `${selfPendingCount} pendência(s) sua(s)`
       : 'Suas pendências: nenhuma';
 
+  const brandLink = (
+    <Link
+      href="/"
+      aria-label="Neuro Ponto — início"
+      onClick={() => navigationRef.current?.close()}
+      className="flex min-h-11 items-center gap-2.5 lg:hidden"
+    >
+      <IconBrandBrain size={32} />
+      <span className="text-xl tracking-tight">
+        Neuro <strong className="font-extrabold">Ponto</strong>
+      </span>
+    </Link>
+  );
+
+  const bellLink = activeOrgId ? (
+    <Link
+      href={canOpenPanel ? '/painel/aprovacoes' : '/inicio#pendencias'}
+      aria-label={bellLabel}
+      onClick={() => navigationRef.current?.close()}
+      className={`relative inline-flex size-11 items-center justify-center rounded-xl text-white hover:bg-white/10 lg:text-slate-600 lg:hover:bg-slate-50 lg:hover:text-slate-900 ${
+        canOpenPanel ? '' : 'lg:hidden'
+      }`}
+    >
+      <IconBell size={24} />
+      {bellCount > 0 ? (
+        <span className="absolute right-1 top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-blue-700 lg:ring-white">
+          {bellCount > 99 ? '99+' : bellCount}
+        </span>
+      ) : null}
+    </Link>
+  ) : null;
+
+  const renderTile = (item: NavItem) => {
+    const active = isActive(item);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active && !pendingPath ? 'page' : undefined}
+        onClick={() => navigationRef.current?.close()}
+        className={`${MENU_TILE} ${active ? 'ring-2 ring-inset ring-blue-600' : ''}`}
+      >
+        <span className={MENU_TILE_ICON}>{item.icon}</span>
+        <span className="min-w-0 flex-1">{item.label}</span>
+        {(item.badge ?? 0) > 0 ? (
+          <span
+            aria-label={`${item.badge} pendência(s)`}
+            className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white"
+          >
+            {item.badge}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
+  const renderTiles = (title: string, items: NavItem[]) =>
+    items.length === 0 ? null : (
+      <section aria-label={title}>
+        <h2 className="px-2 pb-1.5 text-lg leading-6 font-bold text-slate-900">{title}</h2>
+        <div className="grid grid-cols-2 gap-2">{items.map(renderTile)}</div>
+      </section>
+    );
+
   const mobileMenu = (
-    <div className="flex max-h-[88dvh] flex-col rounded-t-3xl bg-white shadow-2xl">
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+    <div className="flex h-full flex-col bg-blue-100">
+      <div className="bg-blue-700 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-9 text-white sm:px-8">
+        <div className="flex items-center justify-between gap-3">
+          {brandLink}
+          {bellLink}
+        </div>
+      </div>
+      <div className="relative -mt-7 flex items-center gap-3 rounded-3xl bg-white px-4 py-3 shadow-sm sm:px-8">
         <span
           aria-hidden="true"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white"
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-700 text-base font-bold text-white"
         >
           {initialsOf(nameForHeader)}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold text-slate-900">{displayName ? shortName(displayName) : email}</p>
-          <p className="truncate text-xs text-slate-600">
+          <p className="truncate text-sm text-slate-600">
             {[roleLabel, activeMembership?.organizationName].filter(Boolean).join(' · ') || email}
           </p>
         </div>
         <button
           type="button"
           onClick={() => navigationRef.current?.close()}
-          className="min-h-11 rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+          className="min-h-11 rounded-lg px-2 font-bold text-blue-700 hover:bg-blue-50"
         >
           Fechar
         </button>
       </div>
-      <nav aria-label="Navegação principal" className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-2">
-        {renderGroup(
-          'Meu ponto',
-          personalItems.filter((item) => !MOBILE_TABS.some((t) => t.href === item.href)),
-          false,
-        )}
-        {renderGroup('Análise', analyzeItems, false)}
-        {renderGroup('Gestão', manageItems, false)}
-      </nav>
-      <div className="space-y-1 border-t border-slate-100 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        {renderGroup(null, [{ href: '/perfil', label: 'Meu perfil', icon: <IconUser /> }], false)}
-        <button
-          type="button"
-          disabled={signingOut}
-          onClick={handleSignOut}
-          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-        >
-          <IconLogOut />
-          {signingOut ? 'Saindo…' : 'Sair'}
-        </button>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-8">
+        <nav aria-label="Navegação principal" className="space-y-4">
+          {renderTiles(
+            'Meu ponto',
+            personalItems.filter((item) => !MOBILE_TABS.some((t) => t.href === item.href)),
+          )}
+          {renderTiles('Análise', analyzeItems)}
+          {renderTiles('Gestão', manageItems)}
+        </nav>
+        <div className="grid grid-cols-2 gap-2">
+          {renderTile({ href: '/perfil', label: 'Meu perfil', icon: <IconUser /> })}
+          <button type="button" disabled={signingOut} onClick={handleSignOut} className={`${MENU_TILE} disabled:opacity-50`}>
+            <span className={MENU_TILE_ICON}>
+              <IconLogOut />
+            </span>
+            <span className="min-w-0 flex-1">{signingOut ? 'Saindo…' : 'Sair'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -431,6 +513,8 @@ export function NavClient({
       <a href="#conteudo-principal" className="no-print sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">
         Ir para o conteúdo
       </a>
+      {pendingPath ? <div className="screen-progress no-print" aria-hidden="true" /> : null}
+
       {/* Menu lateral (desktop) */}
       <aside
         className={`no-print hidden shrink-0 lg:block ${
@@ -440,7 +524,7 @@ export function NavClient({
         <div className="sticky top-0 h-dvh">{sidebarContent(collapsed)}</div>
       </aside>
 
-      {/* Botão "Mais" (celular): sobe da borda de baixo */}
+      {/* Botão "Mais" (celular): cobre a tela, subindo da borda de baixo */}
       <dialog
         id="mobile-navigation"
         ref={navigationRef}
@@ -449,20 +533,15 @@ export function NavClient({
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="mobile-navigation no-print fixed inset-0 m-0 mt-auto h-fit max-h-none w-full max-w-none bg-transparent backdrop:bg-slate-950/45 lg:hidden"
+        className="mobile-navigation no-print fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent backdrop:bg-slate-950/45 lg:hidden"
       >
         {mobileMenu}
       </dialog>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Um só cabeçalho: azul com o título da tela no celular, barra branca no computador. */}
         <header className="no-print z-30 flex flex-wrap items-center justify-between gap-x-3 bg-blue-700 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-4 text-white sm:px-8 lg:sticky lg:top-0 lg:h-16 lg:flex-nowrap lg:border-b lg:border-slate-200 lg:bg-white lg:py-0 lg:text-slate-900">
-          <Link href="/" aria-label="Neuro Ponto — início" className="flex min-h-11 items-center gap-2.5 lg:hidden">
-            <IconBrandBrain size={32} />
-            <span className="text-xl tracking-tight">
-              Neuro <strong className="font-extrabold">Ponto</strong>
-            </span>
-          </Link>
+          {brandLink}
           <div
             className={`min-w-0 items-center gap-3 lg:order-none lg:flex lg:w-auto ${
               memberships.length > 1 ? 'order-last mt-3 flex w-full' : 'hidden'
@@ -496,22 +575,7 @@ export function NavClient({
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-            {activeOrgId ? (
-              <Link
-                href={canOpenPanel ? '/painel/aprovacoes' : '/inicio#pendencias'}
-                aria-label={bellLabel}
-                className={`relative inline-flex size-11 items-center justify-center rounded-xl text-white hover:bg-white/10 lg:text-slate-600 lg:hover:bg-slate-50 lg:hover:text-slate-900 ${
-                  canOpenPanel ? '' : 'lg:hidden'
-                }`}
-              >
-                <IconBell size={24} />
-                {bellCount > 0 ? (
-                  <span className="absolute right-1 top-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-blue-700 lg:ring-white">
-                    {bellCount > 99 ? '99+' : bellCount}
-                  </span>
-                ) : null}
-              </Link>
-            ) : null}
+            {bellLink}
 
             <div className="relative max-lg:hidden" ref={userMenuRef}>
               <button
@@ -539,7 +603,7 @@ export function NavClient({
 
               {userMenuOpen ? (
                 <div
-                  className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-2 shadow-xl shadow-slate-900/10"
+                  className="pop-in absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white py-2 shadow-xl shadow-slate-900/10"
                 >
                   <div className="border-b border-slate-100 px-4 pb-3 pt-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{nameForHeader}</p>
@@ -595,7 +659,13 @@ export function NavClient({
           </div>
         ) : null}
 
-        <main id="conteudo-principal" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8">
+        <main
+          id="conteudo-principal"
+          ref={contentRef}
+          tabIndex={-1}
+          aria-busy={pendingPath ? true : undefined}
+          className="screen-content mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:py-8"
+        >
           {children}
         </main>
 

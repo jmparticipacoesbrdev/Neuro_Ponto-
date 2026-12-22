@@ -124,6 +124,22 @@ test.describe('Acessibilidade — colaborador no celular', () => {
   });
 });
 
+test.describe('Acessibilidade — RH no celular', () => {
+  test.use({ storageState: USERS.hr.storage, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('o menu Mais cobre a tela, sem violações, e leva ao painel', async ({ page }) => {
+    const menu = page.getByRole('dialog', { name: 'Menu de navegação' });
+    await expectNoA11yViolations(page, '/painel', async (p) => {
+      await p.getByRole('button', { name: 'Mais', exact: true }).click();
+      await expect(menu.getByRole('heading', { level: 2 })).toHaveText(['Meu ponto', 'Análise', 'Gestão']);
+      await expect(menu.getByRole('button', { name: 'Sair' })).toBeVisible();
+    });
+    await menu.getByRole('link', { name: 'Cadastros' }).click();
+    await expect(page).toHaveURL(/\/painel\/cadastros$/);
+    await expect(menu).toBeHidden();
+  });
+});
+
 test.describe('Acessibilidade — painel do RH', () => {
   test.use({ storageState: USERS.hr.storage });
 
