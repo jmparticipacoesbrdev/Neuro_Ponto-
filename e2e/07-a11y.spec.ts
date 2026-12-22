@@ -23,7 +23,7 @@ async function expectNoA11yViolations(page: Page, path: string, prepare?: (page:
 }
 
 test.describe('Acessibilidade — telas públicas', () => {
-  for (const path of ['/login', '/totem']) {
+  for (const path of ['/login', '/recuperar-senha', '/redefinir-senha', '/redefinir-senha?token_hash=x', '/ativar', '/totem']) {
     test(`sem violações WCAG 2.1 AA em ${path}`, async ({ page }) => {
       await expectNoA11yViolations(page, path);
     });

@@ -195,6 +195,19 @@ export const IconPresentation = (p: IconProps) => (
 export const IconVolume = (p: IconProps) => (
   <Svg {...p}><path d="M11.5 5 7 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3l4.5 4ZM15 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" /></Svg>
 );
+export const IconEyeOff = (p: IconProps) => (
+  <Svg {...p}><path d="M10 5.7a9.3 9.3 0 0 1 2-.2c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.5M6.5 7.2A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 5-1.5M10 10a2.8 2.8 0 0 0 4 4M3.5 3.5l17 17" /></Svg>
+);
+export const IconMail = (p: IconProps) => (
+  <Svg {...p}><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></Svg>
+);
+export const IconMailCheck = (p: IconProps) => (
+  <Svg {...p}><path d="M12 17.5H4.5A2 2 0 0 1 2.5 15.5v-9a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4M3 6l8 5.7L19 6" /><circle cx="18" cy="17" r="4.5" fill="currentColor" /><path d="m16.2 17 1.3 1.3 2.3-2.5" stroke="#fff" strokeWidth={1.3} /></Svg>
+);
+
+export const IconPadlock = (p: IconProps) => (
+  <Svg {...p}><rect x="3" y="9.5" width="18" height="12.5" rx="3" /><path d="M6.5 9.5V7a5.5 5.5 0 0 1 11 0v2.5M12 15.5v2.3" /><circle cx="12" cy="14.8" r="1.3" fill="currentColor" /></Svg>
+);
 
 /** Marca do Neuro Ponto (cérebro estilizado). */
 export const IconBrandBrain = (p: IconProps) => (

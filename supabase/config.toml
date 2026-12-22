@@ -47,3 +47,7 @@ enable_signup = true
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
+
+[auth.email.template.recovery]
+subject = "Redefinir sua senha do Neuro Ponto"
+content_path = "./supabase/templates/recovery.html"

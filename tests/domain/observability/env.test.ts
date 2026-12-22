@@ -21,6 +21,16 @@ describe('evaluateServerEnv — validação fail-fast do ambiente', () => {
     expect(result.serviceRoleKeyPresent).toBe(false);
   });
 
+  it('SUPPORT_URL é opcional e só aceita https: ou mailto:', () => {
+    expect(evaluateServerEnv(base).env?.supportUrl).toBeNull();
+    for (const url of ['https://wa.me/5567999990000', 'mailto:suporte@example.com']) {
+      expect(evaluateServerEnv({ ...base, SUPPORT_URL: url }).env?.supportUrl).toBe(url);
+    }
+    for (const url of ['javascript:alert(1)', 'http://example.com', 'mailto:', '67 99999-0000']) {
+      expect(evaluateServerEnv({ ...base, SUPPORT_URL: url }).issues.map((i) => i.variable)).toEqual(['SUPPORT_URL']);
+    }
+  });
+
   it('lista só os NOMES das variáveis inválidas, nunca os valores', () => {
     const result = evaluateServerEnv({
       ...base,

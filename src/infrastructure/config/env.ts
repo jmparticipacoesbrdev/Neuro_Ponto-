@@ -24,6 +24,8 @@ export interface ServerEnv {
   trustedProxyCount: number;
   /** A04-03: origens aceitas nas gravações em /api/* (vazio em dev = origem da própria requisição). */
   appOrigins: string[];
+  /** Contato de "Fale com o suporte" nas telas de acesso (https: ou mailto:). */
+  supportUrl: string | null;
   fiscal: { afd: boolean; aej: boolean };
 }
 
@@ -104,6 +106,16 @@ function appOriginsProblem(raw: string | undefined, nodeEnv: string): { origins:
   return { origins, problem: null };
 }
 
+function isSupportUrl(value: string): boolean {
+  return /^https:\/\/[^\s/]+/.test(value) || /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+/** Contato do suporte para as telas públicas; sem ele, a tela orienta a falar com o RH. */
+export function getSupportUrl(): string | null {
+  const url = process.env.SUPPORT_URL?.trim();
+  return url && isSupportUrl(url) ? url : null;
+}
+
 function fiscalProblem(name: string, value: string): string | null {
   if (name.endsWith('_PEM') || name.endsWith('_DOCUMENT') || name.endsWith('_PASSWORD_FILE')) {
     return value.startsWith('/') ? null : 'deve ser um caminho absoluto';
@@ -153,6 +165,11 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
   const appOrigins = appOriginsProblem(value('APP_ORIGINS'), nodeEnv);
   if (appOrigins.problem) issues.push({ variable: 'APP_ORIGINS', problem: appOrigins.problem });
 
+  const supportUrl = value('SUPPORT_URL') ?? null;
+  if (supportUrl && !isSupportUrl(supportUrl)) {
+    issues.push({ variable: 'SUPPORT_URL', problem: 'deve ser um endereço https: ou mailto:' });
+  }
+
   const fiscal = { afd: false, aej: false };
   for (const [group, names] of Object.entries(FISCAL_GROUPS) as [keyof typeof fiscal, readonly string[]][]) {
     if (!names.some((n) => value(n))) continue;
@@ -194,6 +211,7 @@ export function evaluateServerEnv(raw: RawEnv): EnvEvaluation {
             logLevel: parsed.data.LOG_LEVEL,
             trustedProxyCount: parsed.data.TRUSTED_PROXY_COUNT,
             appOrigins: appOrigins.origins,
+            supportUrl,
             fiscal,
           }
         : null,
@@ -234,6 +252,7 @@ export function getServerEnv(): CoreServerEnv {
     LOG_LEVEL: process.env.LOG_LEVEL,
     TRUSTED_PROXY_COUNT: process.env.TRUSTED_PROXY_COUNT,
     APP_ORIGINS: process.env.APP_ORIGINS,
+    SUPPORT_URL: process.env.SUPPORT_URL,
     NODE_ENV: process.env.NODE_ENV,
   };
   const fingerprint = Object.values(raw).join('\u0000');

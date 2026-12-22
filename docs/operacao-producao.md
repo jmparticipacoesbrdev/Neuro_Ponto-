@@ -309,6 +309,16 @@ A ativação de colaborador (`/ativar`) funciona com a confirmação de e-mail l
 - **Modelo de e-mail próprio:** se o modelo usar `{{ .TokenHash }}`, aponte o link para `https://<domínio>/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/ativar`. A rota aceita somente `type` igual a `signup` ou `email`, e só redireciona para `/ativar` ou `/ponto`.
 - **Link inválido ou expirado:** a pessoa vai para `/login` com uma mensagem genérica. O RH pode emitir um novo convite.
 
+### Recuperação de senha
+
+A pessoa pede em `/recuperar-senha`, recebe o e-mail e cria a nova senha em `/redefinir-senha`. O código do link só é usado ao salvar e vale uma vez; ao salvar, a conta sai de todos os aparelhos.
+
+- **Envio de e-mail (obrigatório):** configure um SMTP próprio em *Authentication → Emails → SMTP Settings*. O serviço de envio padrão do Supabase é só para teste e não atende os colaboradores.
+- **Modelo do e-mail (obrigatório):** em *Authentication → Emails → Templates → Reset Password*, cole o conteúdo de `supabase/templates/recovery.html`. O modelo padrão do Supabase não funciona com estas telas, porque o link precisa abrir `/redefinir-senha?token_hash=...`. O endereço do link vem do *Site URL*.
+- **Tamanho da senha:** a tela informa o mínimo de 6 caracteres. Se mudar o mínimo no Supabase, mude também em `src/app/redefinir-senha/redefinir-senha-client.tsx` e em `src/app/ativar/ativar-client.tsx`.
+- **"Fale com o suporte":** defina `SUPPORT_URL` (`https://` ou `mailto:`). Vazia, a tela orienta a falar com o RH.
+- **Local:** o modelo entra em vigor ao reiniciar o Supabase, e os e-mails ficam na caixa de teste em `http://127.0.0.1:54424`.
+
 ## 9. Sessão: quando o acesso deixa de valer
 
 O app consulta o Supabase Auth (`getUser`) em toda requisição, e a migration `20261217001100` instala `public.check_request_session` como `pgrst.db_pre_request`. Com isso, a API REST/RPC também recusa, com 401 `SESSION_REVOKED`, um access token cuja sessão foi encerrada, mesmo antes de o JWT expirar.

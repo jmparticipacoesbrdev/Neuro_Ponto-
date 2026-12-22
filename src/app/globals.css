@@ -133,6 +133,56 @@ button, [role="button"], a, select {
   outline-offset: 2px;
 }
 
+/* Telas de acesso: o mesmo fundo da abertura do app (mobile/resources/splash.html). */
+.auth-screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: calc(1.5rem + env(safe-area-inset-top)) 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  color: #fff;
+}
+
+body:has(.auth-screen) {
+  padding: 0;
+  background: #001a5e;
+}
+
+body:has(.auth-screen)::before {
+  display: none;
+}
+
+.auth-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  --u: min(1vw, 0.5625vh);
+  background:
+    radial-gradient(95% 40% at 106% 40%, #0a62f0, #0a62f000),
+    radial-gradient(75% 28% at -6% 81%, #0050dc, #0050dc00),
+    radial-gradient(120% 26% at 45% 64%, #0339bbcc, #0339bb00),
+    linear-gradient(165deg, #011048, #001a5e 24%, #00309c 52%, #00237f 76%, #011e62);
+}
+
+.auth-backdrop svg {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.auth-net { stroke: #1f6fe8; stroke-width: 3; }
+.auth-net path { opacity: 0.4; }
+.auth-net circle { fill: #1e8bff; stroke: #1e8bff55; stroke-width: 10; }
+.auth-net-top { left: 0; top: 0; width: calc(47 * var(--u)); }
+.auth-net-bottom { right: 0; bottom: 0; width: calc(56 * var(--u)); }
+.auth-dial { stroke: #1a6cf0; opacity: 0.6; }
+.auth-dial-top { width: calc(48 * var(--u)); right: calc(-24 * var(--u)); top: calc(-11 * var(--u)); }
+.auth-dial-bottom { width: calc(36 * var(--u)); left: calc(-18 * var(--u)); bottom: calc(-8 * var(--u)); }
+
 /* Troca de tela (use-screen-transition): a tela atual esmaece se o servidor demorar, e uma
    barra fina mostra que o toque foi recebido. As demoras evitam piscar nas trocas rápidas. */
 .screen-content {
@@ -229,6 +279,13 @@ button, [role="button"], a, select {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Mesmo com 0.01ms, o Chromium às vezes para no primeiro quadro ao carregar a página, e o
+     conteúdo ficaria invisível. */
+  .fade-in,
+  .pop-in {
+    animation: none !important;
   }
 }
 
