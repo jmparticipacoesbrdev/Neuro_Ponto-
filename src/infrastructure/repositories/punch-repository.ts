@@ -7,6 +7,7 @@ import {
   type WorkSchedule,
   type WorkScheduleConfig,
 } from '@/domain/clt';
+import { previousDate, resolveCurrentShift } from '@/domain/clt/current-shift';
 import type { LocationVerification } from '@/domain/clt';
 import {
   effectiveVerificationMethods,
@@ -125,6 +126,8 @@ function parseSchedule(row: {
 export async function getSelfEmployeeDashboard(organizationId: string, userId: string): Promise<{
   profile: EmployeeSelfProfileDTO | null;
   todayDate: string;
+  /** Data do turno em andamento; difere de todayDate num turno iniciado ontem. */
+  shiftDate: string;
   todayPunches: PunchReceiptDTO[];
   todayCalculation: DailyCalculationResult | null;
   adjustments: AdjustmentListItemDTO[];
@@ -175,6 +178,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     return {
       profile: null,
       todayDate: getLocalDateString(new Date(), 'America/Sao_Paulo'),
+      shiftDate: getLocalDateString(new Date(), 'America/Sao_Paulo'),
       todayPunches: [],
       todayCalculation: null,
       adjustments: [],
@@ -225,7 +229,7 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
       .from('punch_adjustments')
       .select('*')
       .eq('employee_id', empRow.id)
-      .eq('shift_date', todayDate)
+      .in('shift_date', [previousDate(todayDate), todayDate])
       .eq('status', 'APPROVED'),
     listEmployeeAdjustments(empRow.id),
   ]);
@@ -270,21 +274,30 @@ export async function getSelfEmployeeDashboard(organizationId: string, userId: s
     timeZone: zoneOf(p.id),
   }));
 
+  // Turno noturno: depois da meia-noite, a jornada atual ainda é a que começou ontem.
+  const currentShift = resolveCurrentShift({
+    punches: cltEvents,
+    now,
+    todayDate,
+    timeZone: branch.timezone,
+    entryTime: schedule.entryTime,
+    exitTime: schedule.exitTime,
+  });
+
   const todayCalculation = calculateDay({
-    shiftDate: todayDate,
+    shiftDate: currentShift.shiftDate,
     timeZone: branch.timezone,
     schedule,
-    punches: cltEvents,
+    punches: currentShift.punches,
     adjustments: approvedAdjustments,
   });
 
-  const todayPunches = receipts.filter(
-    (r) => getLocalDateString(new Date(r.punched_at), r.branch_timezone) === todayDate,
-  );
+  const todayPunches = receipts.filter((r) => currentShift.punchIds.has(r.id));
 
   return {
     profile,
     todayDate,
+    shiftDate: currentShift.shiftDate,
     todayPunches: todayPunches.reverse(),
     todayCalculation,
     adjustments,

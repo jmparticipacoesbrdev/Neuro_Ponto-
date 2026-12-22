@@ -645,7 +645,7 @@ export function FeriasClient({
             role="dialog"
             aria-modal="true"
             aria-labelledby="dialogo-titulo"
-            className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+            className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
           >
             <h2 id="dialogo-titulo" className="text-xl font-bold text-slate-900">
               Solicitar férias

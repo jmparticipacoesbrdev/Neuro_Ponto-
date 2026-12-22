@@ -26,6 +26,20 @@ test.describe('Batida web com cerca eletronica', () => {
     });
   });
 
+  test.describe('saiu da cerca com a tela aberta', () => {
+    test.use({ geolocation: GEO.matriz });
+
+    test('a batida usa a posição de agora, não a da abertura da tela', async ({ page, context }) => {
+      await page.goto('/ponto');
+      await expect(page.getByText(/Localização disponível/)).toBeVisible();
+      await context.setGeolocation(GEO.foraDaCerca);
+      // A tela aceita uma posição de até 15 s (maximumAge).
+      await page.waitForTimeout(16_000);
+      await page.getByRole('button', { name: 'Registrar ponto', exact: true }).click();
+      await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toContainText('Fora da cerca');
+    });
+  });
+
   test.describe('dentro da cerca', () => {
     test.use({ geolocation: GEO.matriz });
 

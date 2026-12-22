@@ -28,6 +28,7 @@ interface SelfAdjustmentsClientProps {
   organizationId: string;
   employeeId: string;
   todayDate: string;
+  timeZone: string;
   todayPunches: PunchOption[];
   adjustments: SelfAdjustmentItem[];
 }
@@ -36,6 +37,7 @@ export function SelfAdjustmentsClient({
   organizationId,
   employeeId,
   todayDate,
+  timeZone,
   todayPunches,
   adjustments,
 }: SelfAdjustmentsClientProps) {
@@ -121,6 +123,7 @@ export function SelfAdjustmentsClient({
             organizationId={organizationId}
             employeeId={employeeId}
             todayDate={todayDate}
+            timeZone={timeZone}
             todayPunches={todayPunches}
             initialDate={initialDate}
             onSent={(text) => {

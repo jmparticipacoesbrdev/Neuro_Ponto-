@@ -268,6 +268,7 @@ export function PontoClient({
           resolve(captured);
         },
         (err) => {
+          setCoords(null);
           setGeoState('error');
           setGeoError(err.message || 'Permissão de localização negada.');
           resolve(null);
@@ -296,10 +297,8 @@ export function PontoClient({
     }
     const idempotencyKey = pendingIdempotencyKeyRef.current;
 
-    let currentCoords = coords;
-    if (usesGps && !currentCoords) {
-      currentCoords = await captureLocation();
-    }
+    // Sempre a posição de agora: a da abertura da tela pode ser de outro lugar.
+    const currentCoords = usesGps ? await captureLocation() : null;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);

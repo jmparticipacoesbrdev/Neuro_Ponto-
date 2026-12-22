@@ -116,7 +116,8 @@ export default async function PontoPage() {
         <SelfAdjustmentsClient
           organizationId={activeOrg.organizationId}
           employeeId={profile.employeeId}
-          todayDate={today}
+          todayDate={dashboard.shiftDate}
+          timeZone={profile.branchTimezone}
           todayPunches={dashboard.todayPunches}
           adjustments={dashboard.adjustments}
         />

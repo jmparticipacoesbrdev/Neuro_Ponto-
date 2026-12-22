@@ -220,6 +220,7 @@ export function SolicitacoesClient({ organizationId, employeeId, todayDate, time
                     organizationId={organizationId}
                     employeeId={employeeId}
                     todayDate={todayDate}
+                    timeZone={timeZone}
                     todayPunches={[]}
                     initialType={preset.type}
                     initialCategory={preset.category}

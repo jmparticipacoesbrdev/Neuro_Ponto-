@@ -74,12 +74,12 @@ test('falha no logout mantém a sessão e avisa; sem falha, sai e as rotas prote
     route.fulfill({ status: 500, json: { code: 500, error_code: 'unexpected_failure', msg: 'falha' } }),
   );
   await page.getByRole('button', { name: 'Menu da conta' }).click();
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toContainText('Não foi possível sair');
   await expect(page).toHaveURL(/\/painel$/);
 
   await page.unroute('**/auth/v1/logout**');
-  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/painel');
   await expect(page).toHaveURL(/\/login$/);

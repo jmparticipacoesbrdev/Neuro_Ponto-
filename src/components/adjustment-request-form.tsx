@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateTimeInTimeZone, formatNsr } from '@/lib/formatters';
 import { apiFetch } from '@/lib/api-fetch';
+import { zonedDateTimeToUtcIso } from '@/lib/zoned-time';
 import { buttonPrimary, buttonSecondary, inputClass } from '@/components/ui';
 
 export type AdjustmentKind = 'INCLUDE_PUNCH' | 'DISREGARD_PUNCH' | 'EXCUSED_ABSENCE';
@@ -20,6 +21,8 @@ interface AdjustmentRequestFormProps {
   organizationId: string;
   employeeId: string;
   todayDate: string;
+  /** Fuso da filial: o horário pedido é o de lá, não o do aparelho. */
+  timeZone: string;
   /** Batidas de hoje, para "desconsiderar batida"; sem elas a opção não é oferecida. */
   todayPunches: PunchOption[];
   initialType?: AdjustmentKind;
@@ -36,6 +39,7 @@ export function AdjustmentRequestForm({
   organizationId,
   employeeId,
   todayDate,
+  timeZone,
   todayPunches,
   initialType = 'INCLUDE_PUNCH',
   initialCategory = 'MEDICAL_CERTIFICATE',
@@ -60,7 +64,7 @@ export function AdjustmentRequestForm({
     setError(null);
     try {
       const requestedPunchedAt =
-        adjType === 'INCLUDE_PUNCH' ? new Date(`${shiftDate}T${timeStr}:00`).toISOString() : null;
+        adjType === 'INCLUDE_PUNCH' ? zonedDateTimeToUtcIso(shiftDate, timeStr, timeZone) : null;
 
       const res = await apiFetch('/api/adjustments', {
         method: 'POST',
