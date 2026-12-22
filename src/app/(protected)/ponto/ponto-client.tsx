@@ -662,9 +662,9 @@ export function PontoClient({
                     <button
                       type="button"
                       onClick={() => showReceipt(punch)}
-                      aria-label={`Ver comprovante: ${label} às ${hhmm(punch.punched_at, punch.branch_timezone)}`}
                       className="flex min-h-13 w-full items-center gap-2 border-b border-slate-100 text-left"
                     >
+                      <span className="sr-only">Ver comprovante: </span>
                       <span className="flex-1 font-semibold text-slate-900">{label}</span>
                       <span className="tabular-nums text-slate-900">{hhmm(punch.punched_at, punch.branch_timezone)}</span>
                       <IconChevronRight size={18} className="text-slate-500" />
