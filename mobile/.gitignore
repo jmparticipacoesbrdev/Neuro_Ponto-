@@ -1,0 +1,7 @@
+node_modules/
+# Gerado por scripts/sync.mjs
+www/
+# Assinatura do app
+*.jks
+*.keystore
+keystore.properties

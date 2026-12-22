@@ -1,0 +1,27 @@
+{
+  "name": "neuro-ponto-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "android:usb": "adb reverse tcp:3000 tcp:3000 && adb reverse tcp:54421 tcp:54421",
+    "android:open": "cap open android",
+    "android:run": "cap run android --no-sync",
+    "android:apk": "cd android && gradlew assembleDebug",
+    "ios:open": "cap open ios"
+  }
+}

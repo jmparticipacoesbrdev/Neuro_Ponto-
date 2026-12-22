@@ -22,6 +22,10 @@ SaaS Multi-Tenant de Controle de Ponto (**REP-P** em desenvolvimento, com homolo
    npm run dev
    ```
 
+## App Android e iOS
+
+Projeto Capacitor em [`mobile/`](mobile/README.md), com dependências próprias.
+
 ## Testes e Verificação
 
 ```bash

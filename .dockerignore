@@ -17,6 +17,7 @@ test-results
 playwright-report
 playwright
 docs
+mobile
 supabase/.temp
 supabase/.branches
 *.log

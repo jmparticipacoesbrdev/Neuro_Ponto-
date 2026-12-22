@@ -29,5 +29,5 @@
     "**/*.tsx",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".agents"]
+  "exclude": ["node_modules", ".agents", "mobile"]
 }

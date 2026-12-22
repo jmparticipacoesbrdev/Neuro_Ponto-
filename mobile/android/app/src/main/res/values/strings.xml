@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Neuro Ponto</string>
+    <string name="title_activity_main">Neuro Ponto</string>
+    <string name="package_name">br.com.neuroponto.app</string>
+    <string name="custom_url_scheme">br.com.neuroponto.app</string>
+    <string name="download_started">Download iniciado. Veja nas notificações.</string>
+    <string name="download_failed">Não foi possível baixar o arquivo.</string>
+    <string name="download_unsupported">Baixe este arquivo pelo navegador do computador.</string>
+</resources>
