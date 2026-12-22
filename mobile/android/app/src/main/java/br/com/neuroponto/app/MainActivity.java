@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        OpeningScreen.show(this, getBridge());
 
         // O WebView ignora downloads por padrão: sem isto, baixar espelho ou comprovante não faz nada.
         WebView webView = getBridge().getWebView();

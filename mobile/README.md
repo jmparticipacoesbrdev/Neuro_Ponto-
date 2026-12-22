@@ -37,6 +37,13 @@ não deve ser commitado. O identificador `br.com.neuroponto.app` não pode mudar
 No Mac: `npm install`, `npm run sync` (com `CAP_SERVER_URL`) e `npm run ios:open`. No Windows, o `sync`
 atualiza só o Android.
 
+## Abertura animada
+
+É o arquivo `resources/splash.html` (só CSS e SVG; abra no navegador para ver). O app a mostra por cima
+do site e a retira quando ele termina de carregar, depois de no mínimo 2,6 s. O tempo e a saída ficam em
+`OpeningScreen.java` (Android) e `CapacitorView.swift` (iOS). Depois de mudar, rode `npm run sync` e gere
+uma nova versão do app.
+
 ## Limitações
 
 - Não funciona sem internet: aparece uma tela de aviso com "Tentar de novo".

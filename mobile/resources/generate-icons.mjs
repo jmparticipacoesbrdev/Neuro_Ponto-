@@ -1,7 +1,6 @@
-// Ícones e telas de abertura a partir da marca do site (IconBrandBrain em src/components/icons.tsx).
+// Ícones do app a partir da marca do site (IconBrandBrain em src/components/icons.tsx).
 // Rodar só quando a marca mudar: node resources/generate-icons.mjs (usa o sharp do projeto raiz).
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const sharp = createRequire(new URL('../../package.json', import.meta.url))('sharp');
@@ -27,7 +26,6 @@ function svg({ w, h = w, mark, color, bg, shape = 'square' }) {
   );
 }
 const BLUE = '#2563eb';
-const BG = '#f2f5fb';
 
 for (const [dpi, k] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })) {
   const icon = { w: 48 * k, mark: 32 * k, color: '#fff', bg: BLUE };
@@ -35,17 +33,6 @@ for (const [dpi, k] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3,
   await sharp(svg({ ...icon, shape: 'circle' })).png().toFile(res(`mipmap-${dpi}/ic_launcher_round.png`));
   await sharp(svg({ w: 108 * k, mark: 50 * k, color: '#fff', shape: 'none' })).png()
     .toFile(res(`mipmap-${dpi}/ic_launcher_foreground.png`));
-}
-
-const splashes = [
-  ...['', '-land-mdpi', '-land-hdpi', '-land-xhdpi', '-land-xxhdpi', '-land-xxxhdpi',
-    '-port-mdpi', '-port-hdpi', '-port-xhdpi', '-port-xxhdpi', '-port-xxxhdpi'].map((d) => res(`drawable${d}/splash.png`)),
-  ...['', '-1', '-2'].map((n) => ios(`Splash.imageset/splash-2732x2732${n}.png`)),
-].filter((f) => existsSync(f));
-for (const file of splashes) {
-  const { width: w, height: h } = await sharp(file).metadata();
-  const image = await sharp(svg({ w, h, mark: Math.min(w, h) * 0.22, color: BLUE, bg: BG })).png().toBuffer();
-  await sharp(image).toFile(file);
 }
 
 // A App Store recusa ícone com transparência.

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand_blue">#1D4ED8</color>
+    <!-- Igual ao fundo inicial de resources/splash.html. -->
+    <color name="splash_navy">#001A5E</color>
 </resources>

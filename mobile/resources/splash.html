@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Neuro Ponto</title>
+    <!--
+      Abertura animada. O app mostra esta tela por cima do site e a retira quando ele termina de
+      carregar (OpeningScreen no Android, CapacitorView no iOS). Só CSS, sem script nem rede.
+      A cor do body é a mesma da abertura do sistema (splash_navy), para não haver corte entre as duas.
+    -->
+    <style>
+      @font-face { font-family: Figtree; font-weight: 300 900; src: url(data:font/woff2;base64,__FONT__) format('woff2'); }
+      /* 1u = 1% da largura do desenho; em telas largas quem manda é a altura. */
+      :root { --u: min(1vw, 0.5625vh); --out: cubic-bezier(0.22, 1, 0.36, 1); }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; background: #001a5e; color: #fff;
+        font-family: Figtree, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+
+      .bg { position: absolute; inset: 0; animation: show 700ms ease-out both;
+        background:
+          radial-gradient(95% 40% at 106% 40%, #0a62f0, #0a62f000),
+          radial-gradient(75% 28% at -6% 81%, #0050dc, #0050dc00),
+          radial-gradient(120% 26% at 45% 64%, #0339bbcc, #0339bb00),
+          linear-gradient(165deg, #011048, #001a5e 24%, #00309c 52%, #00237f 76%, #011e62); }
+
+      .deco { position: absolute; overflow: visible; fill: none; stroke-linecap: round; }
+      .net { stroke: #1f6fe8; stroke-width: 3; }
+      .net path { opacity: 0.4; stroke-dasharray: 1; animation: draw 1500ms ease-out both; }
+      .net circle { fill: #1e8bff; stroke: #1e8bff55; stroke-width: 10; transform-box: fill-box; transform-origin: center;
+        animation: pop 600ms var(--out) both, glow 2800ms ease-in-out 1800ms infinite alternate; }
+      .n1 { left: 0; top: 0; width: calc(51 * var(--u)); }
+      .n2 { right: 0; bottom: 0; width: calc(61 * var(--u)); }
+      .dial { stroke: #1a6cf0; animation: show 900ms ease-out 200ms both; opacity: 0.6; }
+      .dial g { transform-origin: 300px 300px; animation: turn 60s linear infinite; }
+      .d1 { width: calc(64 * var(--u)); right: calc(-38 * var(--u)); top: calc(-14 * var(--u)); }
+      .d2 { width: calc(46 * var(--u)); left: calc(-26 * var(--u)); top: calc(50% + 35.3 * var(--u)); }
+
+      .center { position: absolute; left: 0; right: 0; top: 43.4%; transform: translateY(-50%); text-align: center; }
+      .logo { display: block; width: calc(44.6 * var(--u)); margin: 0 auto; overflow: visible;
+        fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+      /* pathLength=1: o traço começa todo escondido e vai sendo desenhado. */
+      .logo .line { stroke-dasharray: 1 2; animation: draw var(--t, 600ms) cubic-bezier(0.5, 0, 0.3, 1) var(--d) both,
+        show 1ms linear var(--d) both; }
+      .logo .dot { fill: #fff; stroke: none; transform-box: fill-box; transform-origin: center;
+        animation: pop 500ms cubic-bezier(0.34, 1.7, 0.5, 1) var(--d) both; }
+      .logo .hand { transform-origin: 898px 587px; animation: spin 1300ms var(--out) 1050ms both, show 200ms linear 1050ms both; }
+      .logo .minute { --from: -400deg; }
+      .logo .hour { --from: -110deg; }
+
+      h1 { font-size: calc(13.2 * var(--u)); line-height: 1; font-weight: 700; letter-spacing: -0.01em;
+        animation: rise 700ms var(--out) 1150ms both; }
+      .tag { margin-top: calc(1.6 * var(--u)); font-size: calc(5.5 * var(--u)); line-height: 1.2; font-weight: 350;
+        animation: rise 700ms var(--out) 1350ms both; }
+
+      .wait { position: absolute; left: 0; right: 0; top: 83.8%; text-align: center; font-size: calc(3.4 * var(--u));
+        animation: show 500ms ease-out 500ms both; }
+      .dots { display: flex; justify-content: center; gap: calc(2.1 * var(--u)); margin-bottom: calc(3.4 * var(--u)); }
+      .dots i { width: calc(2.3 * var(--u)); height: calc(2.3 * var(--u)); border-radius: 50%; background: #fff;
+        animation: beat 1200ms ease-in-out infinite both; }
+      .dots i:nth-child(2) { animation-delay: 200ms; }
+      .dots i:nth-child(3) { animation-delay: 400ms; }
+      .slow { margin-top: calc(1.6 * var(--u)); color: #cfe0ff; animation: show 500ms ease-out 10s both; }
+
+      @keyframes show { from { opacity: 0; } }
+      @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes pop { from { transform: scale(0); } }
+      @keyframes glow { to { opacity: 0.45; } }
+      @keyframes turn { to { transform: rotate(360deg); } }
+      @keyframes spin { from { transform: rotate(var(--from)); } }
+      @keyframes rise { from { opacity: 0; transform: translateY(calc(4 * var(--u))); } }
+      @keyframes beat { 0%, 70%, 100% { opacity: 0.45; transform: scale(0.85); } 35% { opacity: 1; transform: scale(1.1); } }
+
+      /* Quem pede menos movimento vê o desenho pronto. */
+      @media (prefers-reduced-motion: reduce) {
+        *:not(.slow) { animation: none !important; }
+        .dots i { opacity: 0.8; }
+      }
+    </style>
+  </head>
+  <body>
+    <div aria-hidden="true">
+      <div class="bg"></div>
+
+      <svg class="deco net n1" viewBox="0 0 480 390">
+        <path pathLength="1" d="M46 47C90 85 145 100 201 102C255 90 275 40 276 0" />
+        <path pathLength="1" d="M46 47C80 110 95 190 105 267C130 180 160 120 201 102C250 135 300 160 352 187" />
+        <path pathLength="1" d="M201 102C290 95 370 70 443 28C435 100 410 165 352 187C270 210 200 205 105 267" />
+        <path pathLength="1" d="M443 28L480 0M46 47L38 0M46 47C25 65 10 100 0 132M0 255C35 254 70 258 105 267C75 330 40 365 0 388" />
+        <circle cx="46" cy="47" r="9" style="animation-delay: 150ms, 1.8s" />
+        <circle cx="201" cy="102" r="10" style="animation-delay: 350ms, 2.4s" />
+        <circle cx="443" cy="28" r="9" style="animation-delay: 550ms, 2s" />
+        <circle cx="105" cy="267" r="9" style="animation-delay: 450ms, 2.7s" />
+        <circle cx="352" cy="187" r="9" style="animation-delay: 700ms, 2.2s" />
+      </svg>
+
+      <svg class="deco net n2" viewBox="367 1260 574 412">
+        <path pathLength="1" d="M367 1672C400 1640 440 1615 481 1600C555 1570 630 1552 706 1546C775 1540 850 1525 916 1523" />
+        <path pathLength="1" d="M481 1600C535 1620 590 1640 638 1664C645 1620 670 1580 706 1546C770 1500 775 1420 823 1384" />
+        <path pathLength="1" d="M916 1523C880 1480 855 1425 823 1384C850 1330 890 1285 941 1260M823 1384C860 1365 900 1354 941 1355" />
+        <path pathLength="1" d="M916 1523C905 1580 875 1635 830 1672M916 1523L941 1510M916 1523L941 1555" />
+        <circle cx="481" cy="1600" r="9" style="animation-delay: 300ms, 2.1s" />
+        <circle cx="706" cy="1546" r="9" style="animation-delay: 500ms, 2.6s" />
+        <circle cx="823" cy="1384" r="9" style="animation-delay: 700ms, 1.9s" />
+        <circle cx="916" cy="1523" r="9" style="animation-delay: 600ms, 2.4s" />
+        <circle cx="638" cy="1664" r="7" style="animation-delay: 400ms, 2.9s" />
+      </svg>
+
+      <svg class="deco dial d1" viewBox="0 0 600 600">
+        <circle cx="300" cy="300" r="290" stroke-width="16" opacity="0.6" />
+        <g stroke-width="10"><path d="M300 66V30M417 97L435 66M503 183L534 165M534 300H570M503 417L534 435M417 503L435 534M300 534V570M183 503L165 534M97 417L66 435M66 300H30M97 183L66 165M183 97L165 66" /></g>
+      </svg>
+      <svg class="deco dial d2" viewBox="0 0 600 600">
+        <circle cx="300" cy="300" r="290" stroke-width="18" opacity="0.6" />
+        <g stroke-width="11" style="animation-direction: reverse"><path d="M300 66V30M417 97L435 66M503 183L534 165M534 300H570M503 417L534 435M417 503L435 534M300 534V570M183 503L165 534M97 417L66 435M66 300H30M97 183L66 165M183 97L165 66" /></g>
+      </svg>
+    </div>
+
+    <div class="center">
+      <!-- Cérebro com relógio. -->
+      <svg class="logo" viewBox="0 20 1260 1010" stroke-width="50" aria-hidden="true">
+        <g class="lines">
+          <path class="line" pathLength="1" style="--d: 150ms; --t: 350ms" d="M911 275V215C911 130 845 76 772 76C716 76 676 106 653 143" />
+          <path class="line" pathLength="1" style="--d: 380ms; --t: 350ms" d="M653 143C625 98 580 72 529 72C450 72 388 135 387 215" />
+          <path class="line" pathLength="1" style="--d: 600ms; --t: 350ms" d="M382 198C370 193 355 192 340 192C265 192 208 252 208 330C208 370 235 398 272 412" />
+          <path class="line" pathLength="1" style="--d: 900ms; --t: 400ms" d="M272 412C300 402 365 402 395 405C462 415 470 500 518 515" />
+          <path class="line" pathLength="1" style="--d: 880ms; --t: 350ms" d="M222 383C130 383 70 460 70 545C70 612 112 662 174 680" />
+          <path class="line" pathLength="1" style="--d: 1150ms; --t: 300ms" d="M174 680C168 765 240 817 318 817C362 817 400 800 428 772" />
+          <path class="line" pathLength="1" style="--d: 1370ms; --t: 350ms" d="M430 785C447 845 500 880 565 878C608 915 610 965 625 985Q630 989 640 989H690Q697 989 697 978L706 830" />
+          <g stroke-width="34">
+            <path class="line" pathLength="1" style="--d: 1120ms; --t: 250ms" d="M405 405C455 385 485 325 528 264" />
+            <path class="line" pathLength="1" style="--d: 1200ms; --t: 250ms" d="M178 680C195 650 235 622 295 602" />
+            <path class="line" pathLength="1" style="--d: 1420ms; --t: 150ms" stroke-width="46" d="M430 775L447 745" />
+          </g>
+          <circle class="dot" cx="529" cy="264" r="48" style="--d: 1300ms" />
+          <circle class="dot" cx="295" cy="602" r="49" style="--d: 1380ms" />
+          <circle class="dot" cx="450" cy="742" r="37" style="--d: 1480ms" />
+        </g>
+        <circle class="line" pathLength="1" style="--d: 450ms; --t: 800ms" cx="897" cy="576" r="296" stroke-width="52" transform="rotate(-90 897 576)" />
+        <g stroke-width="34">
+          <path class="line" pathLength="1" style="--d: 950ms; --t: 200ms" d="M900 346V385" />
+          <path class="line" pathLength="1" style="--d: 1020ms; --t: 200ms" d="M1118 579H1079" />
+          <path class="line" pathLength="1" style="--d: 1090ms; --t: 200ms" d="M900 806V765" />
+          <path class="line" pathLength="1" style="--d: 1160ms; --t: 200ms" d="M678 579H718" />
+          <path class="hand hour" d="M898 587L811 521" />
+          <path class="hand minute" d="M898 587L1036 472" />
+        </g>
+        <circle class="dot" cx="898" cy="587" r="47" style="--d: 1000ms" />
+      </svg>
+      <h1>Neuro Ponto</h1>
+      <p class="tag">Sua jornada, mais simples.</p>
+    </div>
+
+    <div class="wait" role="status">
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p>Preparando sua experiência</p>
+      <p class="slow">Está demorando mais que o normal. Verifique sua internet.</p>
+    </div>
+  </body>
+</html>

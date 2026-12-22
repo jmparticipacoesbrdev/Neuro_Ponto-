@@ -19,7 +19,8 @@ const config: CapacitorConfig = {
     errorPath: 'error.html',
   },
   plugins: {
-    SplashScreen: { launchAutoHide: true, launchShowDuration: 800, backgroundColor: '#f2f5fb' },
+    // A abertura é a tela animada (resources/splash.html), que cada app mostra por conta própria.
+    SplashScreen: { launchShowDuration: 0 },
     // DARK = ícones claros, porque o topo do site é azul.
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover', style: 'DARK' },
   },
